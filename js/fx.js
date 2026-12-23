@@ -422,7 +422,7 @@ window.CC = window.CC || {};
   var chunks = null, streaks = null;
 
   // ---------------------------------------------------------------- ribbons (lightning, beams)
-  var BOLTS = 24, MAIN = 32, BR = 4, BRSEG = 8;
+  var BOLTS = 72, MAIN = 32, BR = 4, BRSEG = 8;
   var MAXSEG = BOLTS * (MAIN + BR * BRSEG) * 2;
   var bolts = [], ribbon = null, rPos, rCol, rSide, rAPos, rACol, rASide, rv = 0, ribbonDrawn = 0;
 

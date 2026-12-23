@@ -110,8 +110,8 @@ window.CC = window.CC || {};
       sodium.push(s); snd('throw', m.o[0], m.o[1], m.o[2]);
     },
     slug(p, m) {
-      const s = CC.bodies.spawn({ shape: 'sphere', size: 0.26, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(56), spin: d.set(0, 0, 9), mat: 'steel', life: 16, owner: p.id, tag: 'slug' });
-      if (!s) return;
+      const s = CC.bodies.spawn({ shape: 'sphere', size: 0.26, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(56), spin: d.set(0, 0, 9), mat: 'steel', owner: p.id, tag: 'slug' }); // they stay for the whole match
+      if (!s) return; thin();
       s.onHit = (body, h) => {
         if (body.done) return; body.done = true;
         CC.fx.sparks(h.x, h.y, h.z, 10, 0xffd9a0); snd('clang', h.x, h.y, h.z, 0.7);
@@ -165,8 +165,8 @@ window.CC = window.CC || {};
     },
     well(p, m) { wells.push({ p, x: m.at[0], y: m.at[1] + 1.3, z: m.at[2], t: 0, mesh: null }); snd('wave', m.at[0], m.at[1], m.at[2], 0.9, 0.35); },
     scrap(p, m) { // the magnet tears iron out of the ground when there is none lying about
-      const s = CC.bodies.spawn({ shape: 'box', size: [0.42, 0.3, 0.42], pos: a.fromArray(m.o), vel: b.set(0, 7, 0), spin: d.set(3, 2, 4), mat: 'steel', life: 14, owner: p.id, tag: 'debris' });
-      if (s) { CC.fx.dust(m.o[0], m.o[1], m.o[2], 5, 0x9a8a7a); snd('clang', m.o[0], m.o[1], m.o[2], 0.35, 1.3); }
+      const s = CC.bodies.spawn({ shape: 'sphere', size: 0.26, pos: a.fromArray(m.o), vel: b.set(0, 7, 0), spin: d.set(3, 2, 4), mat: 'steel', owner: p.id, tag: 'slug' });
+      if (s) { thin(); CC.fx.dust(m.o[0], m.o[1], m.o[2], 5, 0x9a8a7a); snd('clang', m.o[0], m.o[1], m.o[2], 0.35, 1.3); }
     },
     fling(p, m) {
       let n = 0;
@@ -266,26 +266,37 @@ window.CC = window.CC || {};
     if (hit.kind === 'player') zap(hit.player, D('volt', 0));
     if (hit.kind === 'water') CC.world.electrify(end.x, end.z, 2.6, p.id);
     if (hit.kind === 'none') return;
-    const start = hit.body || hit.block;
-    if (hit.kind === 'player' || (start && (start.conductive || start.mat === 'steel'))) {
-      const seen = new Set(start ? [start] : []);
-      let from = end;
-      for (let i = 0; i < 4; i++) {
-        const q = zapped ? null : CC.foes(p).find(f => f.alive && f.hp > 0 && from.distanceTo(c.set(f.pos.x, f.pos.y + f.height * 0.45, f.pos.z)) < 5);
-        if (q) {
-          CC.fx.bolt(from.clone(), c.clone(), col); zap(q, D('volt', 0) * 0.8); break;
-        }
-        const n = CC.bodies.nearestConductor(from.x, from.y, from.z, 6, seen);
-        if (!n) break;
-        seen.add(n.body || n.block);
-        const to = new THREE.Vector3(n.x, n.y, n.z);
-        CC.fx.bolt(from.clone(), to, col); from = to;
-        if (n.body) n.body.charge = 1;
-        const wd = CC.world.waterDepth(to.x, to.z);
-        if (wd > 0.06 && to.y < CC.world.surface(to.x, to.z) + 0.8) CC.world.electrify(to.x, to.z, 2.6, p.id);
+    conduct(p, end, D('volt', 0) * 0.8, zapped ? [hit.player] : [], hit.kind === 'player' ? 6 : 2);
+  }
+  // The current runs through every piece of metal it can reach, ball to ball, and shocks whoever stands near any of it
+  const HOP = 6;
+  function conduct(p, from, dmg, done, reach) {
+    const left = CC.bodies.list.concat(CC.bodies.blocks).filter(k => k.alive && k.conductive), lit = [], q = [{ at: from, deep: 0 }], col = { color: 0x9fc4ff, width: 0.08, life: 0.2, branches: 1 };
+    let wet = 0;
+    while (q.length) {
+      const n = q.shift(), lim = n.deep ? HOP : reach;
+      for (let i = left.length - 1; i >= 0; i--) {
+        const k = left[i], x = k.pos.x - n.at.x, y = k.pos.y - n.at.y, z = k.pos.z - n.at.z, far = lim + (k.half || 0); if (x * x + y * y + z * z > far * far) continue;
+        left.splice(i, 1); const at = k.pos.clone(), f = n.at; lit.push(at); q.push({ at, deep: n.deep + 1 });
+        if (!k.half) k.charge = 1;
+        delayed.push({ t: n.deep * 0.035, fn: () => { CC.fx.bolt(f, at, col); CC.fx.sparks(at.x, at.y, at.z, 2, 0xbfd8ff); } }); // you see it spread outward
+        if (wet < 6 && CC.world.waterDepth(at.x, at.z) > 0.06 && at.y < CC.world.surface(at.x, at.z) + 0.8) { wet++; CC.world.electrify(at.x, at.z, 2.6, p.id); }
       }
     }
+    if (!lit.length) return;
+    if (lit.length > 5) { snd('thunder', from.x, from.y, from.z, Math.min(0.8, 0.2 + lit.length * 0.02), 1.6); CC.fx.flashLight(from.x, from.y + 2, from.z, 0x8fb4ff, 6, 0.2); }
+    for (const f of CC.foes(p)) {
+      if (!f.alive || f.hp <= 0) continue;
+      const mid = new THREE.Vector3(f.pos.x, f.pos.y + f.height * 0.45, f.pos.z); let near = 0, bd = 5 + f.radius, best = null;
+      for (const at of lit) { const l = at.distanceTo(mid); if (l < 5 + f.radius) near++; if (l < bd) { bd = l; best = at; } }
+      if (!best || done.includes(f) && near < 2) continue;
+      CC.fx.bolt(best, mid, { color: 0xcfe0ff, width: 0.12, life: 0.22, branches: 3 });
+      CC.damage(f, dmg * (done.includes(f) ? 0 : 1) + dmg * Math.min(1, (near - 1) * 0.1), { owner: p.id, kind: 'electric', x: best.x, y: best.y, z: best.z }); // more balls around them, more current
+      if (!f.isRemote) f.shock = Math.max(f.shock, 0.5 + f.wet * 0.5);
+    }
   }
+  const SLUGS = 150; // plenty of balls, but not so many that the game slows down
+  function thin() { let n = 0, old = null; for (const s of CC.bodies.list) if (s.alive && s.tag === 'slug') { n++; if (!old && s.held == null) old = s; } if (n > SLUGS && old) CC.bodies.remove(old); }
 
   function skyStrike(s) {
     // the tallest steel nearby pulls the bolt off target
@@ -306,6 +317,7 @@ window.CC = window.CC || {};
       if (r < 3.6) { CC.damage(p, D('volt', 1) * Math.min(1, 1.35 - r / 3.6) * (1 + p.wet * 0.25), { owner: s.p.id, kind: 'electric', x, y, z }); if (!p.isRemote) p.shock = Math.max(p.shock, 1); }
     }
     igniteGas(x, y, z, 5, s.p.id);
+    conduct(s.p, new THREE.Vector3(x, y, z), D('volt', 0), [], 5);
   }
 
   CC.bus.on('fissure', e => {
@@ -530,10 +542,10 @@ window.CC = window.CC || {};
       if (s.held != null && s.held !== p.id) continue;
       b.copy(a).sub(s.pos); const r = b.length();
       if (s.held !== p.id) {
-        if (n > 7 || r > 15) continue;
+        if (n > 17 || r > 15) continue;
         c.copy(s.pos).sub(eye).normalize(); if (c.dot(dir) < 0.55 && r > 4) continue;
       }
-      if (n++ > 9) { s.held = null; continue; }
+      if (n++ > 19) { s.held = null; continue; }
       s.held = p.id; s.owner = p.id;
       const ang = CC.time * 3 + n * 2.1; b.x += Math.cos(ang) * 0.6; b.y += Math.sin(ang) * 0.6;
       // damped spring, softer with distance like a real pole
@@ -610,6 +622,10 @@ window.CC = window.CC || {};
   // ---- world-side stepping shared by both players
   function stepAll(dt) {
     CC.weapons.clock += dt;
+    for (const s of CC.bodies.list) if (s.tag === 'slug' && s.alive && !CC.inside(s.pos.x, s.pos.z, 0.6)) { // balls stay in the arena
+      CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
+      if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
+    }
     stepWild(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
