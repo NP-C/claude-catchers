@@ -1,0 +1,266 @@
+// Trainers: movement, health and the state effects of water, fire and charge.
+window.CC = window.CC || {};
+(() => {
+  const CC = window.CC;
+  const nrm = { x: 0, y: 1, z: 0 }, wv = { x: 0, z: 0 };
+
+  CC.makePlayer = (id, opts) => ({
+    id, name: opts.name || 'Rival', pos: new THREE.Vector3(), vel: new THREE.Vector3(),
+    yaw: 0, pitch: 0, hp: CC.MAXHP, maxHp: CC.MAXHP, hpOf: opts.crabs.map(() => CC.MAXHP), slowK: 1, down: 0, safe: 0, swapCd: 0, pop: 0, debris: 0,
+    alive: true, onGround: true, radius: 0.5, height: 1.2,
+    crabs: opts.crabs.slice(), cur: 0, energy: 100, burn: 0, burnOwner: null, shock: 0, wet: 0,
+    isBot: !!opts.isBot, isLocal: !!opts.isLocal, isRemote: !!opts.isRemote,
+    score: 0, nets: 1, netTimer: 0, input: CC.blankInput(), muzzle: new THREE.Vector3(), rig: null,
+    cds: {}, cool: { primary: 0, alt: 0 }, fireGlow: 0, altGlow: 0, stepAcc: 0, hurtGlow: 0, lastHitBy: '',
+  });
+  CC.EYE = 0.95;
+  CC.OPEN = 6; // seconds a trainer takes double damage after their crab faints
+  // Swapping is a commitment: stand by your trainer, hold off attacking, and do not get hit
+  CC.SWAP = { near: 9, time: 1.6, cd: 15, fail: 4, hurt: 5 };
+  CC.swapBlock = (p, i) => { // why slot i cannot be sent out now, or ''
+    if (p.hpOf[i] <= 0) return CC.crabById[p.crabs[i]].name + ' is out for this match';
+    if (p.swapCd > 0) return 'You can swap again in ' + Math.ceil(p.swapCd) + ' seconds';
+    const h = p.human;
+    if (h && Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z) > CC.SWAP.near) return 'Get next to your trainer to swap';
+    return '';
+  };
+  CC.blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, fire: false, alt: false, net: false, grab: false, guard: false, swap: -1 });
+
+  CC.eye = (p, out) => { out.x = p.pos.x; out.y = p.pos.y + CC.EYE; out.z = p.pos.z; return out; };
+  CC.aim = (p, out) => {
+    const c = Math.cos(p.pitch);
+    out.x = -Math.sin(p.yaw) * c; out.y = Math.sin(p.pitch); out.z = -Math.cos(p.yaw) * c;
+    return out;
+  };
+
+  // Send out the crab in slot i
+  CC.sendOut = (p, i) => {
+    if (p.hp > 0) p.hpOf[p.cur] = p.hp;
+    p.cur = i; p.hp = p.hpOf[i]; p.burn = p.shock = p.chill = 0; p.pop = 0; p.swapT = 0.4; p.swapCd = CC.SWAP.cd; p.swapWait = 0;
+  };
+  const nextUp = p => p.crabs.findIndex((_, i) => p.hpOf[i] > 0);
+
+  CC.spawnPlayer = p => {
+    const s = CC.spawns[p.id];
+    p.hpOf = p.crabs.map(() => p.maxHp); p.cur = 0; p.swapWait = 0; p.pick = -1; p.chill = p.stag = p.stagCd = p.slowT = p.poise = 0; p.sinceHit = 9; p.hold = null; p.out = false; p.open = p.down = p.swapCd = p.pop = p.debris = 0; p.safe = 1;
+    p.pos.set(s.x, CC.world.height(s.x, s.z), s.z);
+    p.vel.set(0, 0, 0);
+    p.yaw = s.yaw; p.pitch = 0; p.hp = p.maxHp; p.alive = true; p.energy = 100;
+    p.burn = p.shock = p.wet = 0; p.nets = 1; p.netTimer = 0; p.cds = {}; p.cool.primary = p.cool.alt = 0;
+    p.burnOwner = null; p.magnet = false; p.lastHitBy = '';
+    p.input = CC.blankInput();
+    if (p.human) CC.human.spawn(p.human);
+  };
+
+  const BY_KIND = { fire: 'ember', water: 'tide', earth: 'fault', electric: 'volt', ice: 'rime', wind: 'gale', gravity: 'orbit' };
+
+  // A knockout leaves that side's trainer open, and pumps up the crab that is still standing
+  function faint(p) {
+    p.open = CC.OPEN;
+    const q = CC.players[1 - p.id];
+    if (q && !q.isRemote && q.alive && q.hp > 0) { q.hp = Math.min(q.maxHp, q.hp + 20); q.energy = 100; q.burn = 0; }
+    CC.bus.emit('faint', { p, id: CC.crabOf(p) });
+  }
+
+  // Hits push a crab back, and enough of them at once stagger it: no attacking for a moment
+  CC.STAGGER = { need: 11, time: 0.55, immune: 2.6 };
+  function deter(p, amount, src) {
+    const q = CC.players[1 - p.id], x = src.x != null ? src.x : q ? q.pos.x : p.pos.x, z = src.z != null ? src.z : q ? q.pos.z : p.pos.z;
+    const dx = p.pos.x - x, dz = p.pos.z - z, l = Math.hypot(dx, dz) || 1;
+    p.vel.x += dx / l * amount * 0.38; p.vel.z += dz / l * amount * 0.38; p.slowT = Math.max(p.slowT || 0, 0.3);
+    if (p.stagCd > 0) return;
+    if ((p.poise = (p.poise || 0) + amount) < CC.STAGGER.need) return;
+    p.poise = 0; p.stag = CC.STAGGER.time; p.stagCd = CC.STAGGER.immune;
+    p.vel.x += dx / l * 5; p.vel.z += dz / l * 5; p.vel.y += 2.5; p.onGround = false; p.jumped = 0.2;
+    CC.fx.sparks(p.pos.x, p.pos.y + 1, p.pos.z, 10, 0xffe08a);
+    if (p === CC.me) CC.ui.toast('Staggered!', '#d97757');
+  }
+
+  // The victim's own screen decides its health; hits on a remote player only show a marker here.
+  CC.damage = (p, amount, src) => {
+    if (!p || !p.alive || CC.state !== 'play' && CC.state !== 'menu' || !(amount > 0)) return;
+    const owner = src && src.owner != null ? src.owner : null;
+    const ownerId = owner && typeof owner === 'object' ? owner.id : owner;
+    if (p.isHuman && ownerId === p.side) return; // no friendly fire on your trainer
+    if (p.down > 0 || p.safe > 0 || p.hp <= 0) return;
+    if (src.debris) { // flying scrap shares one budget, so a pile is not a one-shot
+      amount = Math.min(amount, 14 - p.debris); if (amount <= 0) return; p.debris += amount;
+    }
+    const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level();
+    const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
+    amount *= eff;
+    if (p.isHuman) {
+      if (p.owner.open > 0) amount *= 2;
+      if (p.watched) amount *= 0.7; // your crab is right there
+      const g = p.guard;
+      if (g && g.hp > 0) { const k = atk ? CC.effect(atk, g.id) : 1, take = Math.min(amount, g.hp / k); if (!p.isRemote) g.hp -= take * k; amount -= take; g.flash = 1; if (amount < 0.01) return; }
+    }
+    if (p.boss) { if (ownerId === p.id || src.kind === 'fall') return; amount = CC.boss.struck(p, amount); }
+    if (ownerId === p.id && src.kind !== 'fall') amount *= 0.5;
+    if (CC.me && ownerId === CC.me.id && p !== CC.me) {
+      CC.game.dealt(p, amount, src, eff);
+    }
+    if (p.isRemote) return;
+    p.hp -= amount; p.sinceHit = 0;
+    if (!p.isHuman && !p.boss && ownerId !== p.id && src.kind !== 'fall') deter(p, amount, src);
+    p.hurtGlow = 1;
+    p.lastHitBy = src.kind;
+    if (p === CC.me && CC.state === 'play') {
+      let ang = null;
+      if (src.x != null) ang = p.yaw - Math.atan2(-(src.x - p.pos.x), -(src.z - p.pos.z));
+      CC.ui.hurt(amount, ang);
+      if (amount > 2.5) { CC.audio.play('hurt', { vol: Math.min(1, amount / 14) }); CC.fx.shake(Math.min(0.4, amount / 40)); }
+    }
+    if (p.isHuman) {
+      if (p.owner === CC.me && CC.state === 'play' && !(p.warnAt > CC.time - 7)) { p.warnAt = CC.time; CC.ui.toast('Your trainer is under attack!'); }
+      if (p.hp <= 0) { p.hp = 0; p.alive = false; p.owner.alive = false; CC.bus.emit('death', { p: p.owner, kind: src.kind, owner: ownerId }); }
+      return;
+    }
+    if (p.boss) { if (p.hp <= 0) { p.hp = p.hpOf[0] = 0; p.alive = false; CC.bus.emit('death', { p, kind: src.kind, owner: ownerId }); } return; }
+    if (p.hp <= 0) {
+      if (CC.mode === 'practice' && p.isLocal) { p.hp = p.maxHp; return; }
+      p.hp = 0; p.hpOf[p.cur] = 0;
+      faint(p);
+      p.down = 2.5; p.swapWait = 0; p.pick = -1; // out for good
+    } else if (p.swapWait > 0 && ownerId !== p.id && (p.swapHurt += amount) >= CC.SWAP.hurt) {
+      p.swapWait = 0; p.swapCd = CC.SWAP.fail;
+      if (p === CC.me) { CC.ui.toast('Swap interrupted!', '#d97757'); CC.audio.play('empty', {}); }
+    }
+  };
+
+  // Cold slows; cold on wet freezes solid for a moment
+  CC.freeze = (p, secs) => {
+    if (p.isRemote || p.safe > 0 || (p.guard && p.guard.hp > 0)) return;
+    if (p.boss) { p.chill = Math.max(p.chill || 0, secs * 0.6); return; }
+    if (p.wet > 0.35 && !(p.iceCd > CC.time)) { p.iceCd = CC.time + 5; p.stag = 1.3; p.stagCd = 3; p.wet = 0; p.vel.x = p.vel.z = 0; CC.fx.dust(p.pos.x, p.pos.y + 0.7, p.pos.z, 18, 0xdff6ff); CC.audio.play('glass', { x: p.pos.x, y: p.pos.y, z: p.pos.z, rate: 0.6 }); if (p === CC.me) CC.ui.toast('Frozen solid!', '#7fcdf0'); }
+    p.chill = Math.max(p.chill || 0, secs); p.burn = 0;
+  };
+
+  CC.stepPlayer = (p, dt) => {
+    const I = p.input, W = CC.world;
+    p.hurtGlow = Math.max(0, p.hurtGlow - dt * 3);
+    const depth = p.boss ? 0 : W.waterDepth(p.pos.x, p.pos.z), hell = CC.map === 'hell'; // bosses wade straight through
+    const ground = W.height(p.pos.x, p.pos.z);
+    const inWater = p.pos.y < ground + depth - 0.05;
+    const sub = inWater ? CC.clamp(ground + depth - p.pos.y, 0, 1.8) : 0;
+    p.pop = Math.min(1, p.pop + dt * 3.2);
+    p.debris = Math.max(0, p.debris - 12 * dt);
+    p.safe = Math.max(0, p.safe - dt);
+    p.open = Math.max(0, (p.open || 0) - dt);
+    if (p.crabs.length) { p.out = CC.standing(p) === 0; if (p.out) p.open = Math.max(p.open, 0.5); } // no crabs left: the trainer stays exposed
+    if (p.isRemote) {
+      if (!p.isHuman) { const out = p.hp <= 0; if (out && !p.wasOut && p.alive) faint(p); p.wasOut = out; }
+      return;
+    }
+    p.swapCd = Math.max(0, p.swapCd - dt);
+    if (p.crabs.length) {
+      p.stag = Math.max(0, (p.stag || 0) - dt); p.stagCd = Math.max(0, (p.stagCd || 0) - dt); p.slowT = Math.max(0, (p.slowT || 0) - dt); p.poise = Math.max(0, (p.poise || 0) - dt * 5);
+      p.sinceHit = (p.sinceHit || 0) + dt; const H = CC.HEAL;
+      if (p.hp > 0 && p.sinceHit > H.wait && !p.boss) p.hp = Math.min(p.maxHp, p.hp + H.rate * dt);
+      for (let i = 0; i < p.crabs.length; i++) if (i !== p.cur && p.hpOf[i] > 0) p.hpOf[i] = Math.min(p.maxHp, p.hpOf[i] + H.bench * dt); // resting on the bench, never back from a knockout
+    }
+    if (p.down > 0) {
+      const D = p.drive = p.drive || {}; D.mx = I.mx; D.mz = I.mz; D.jump = I.jump; D.sprint = I.sprint; // steers the trainer once every crab is out
+      if (I.swap >= 0 && p.hpOf[I.swap] > 0) { p.pick = I.swap; if (p === CC.me) CC.ui.toast(CC.crabById[p.crabs[p.pick]].name + ' is up next'); }
+      I.mx = I.mz = 0; I.fire = I.alt = I.jump = I.net = false; I.swap = -1;
+      if ((p.down -= dt) <= 0) { // the trainer sends out the next crab from their side
+        const s = CC.spawns[p.id], i = p.hpOf[p.pick] > 0 ? p.pick : nextUp(p);
+        if (i < 0) { p.down = 0.05; return; } // nobody left: the trainer is on their own
+        p.pos.set(s.x, W.height(s.x, s.z), s.z); p.vel.set(0, 0, 0);
+        CC.sendOut(p, Math.max(0, i)); p.energy = 100; p.safe = 1.2; p.swapCd = 4;
+      }
+    }
+
+    if (p.alive) {
+      const slow = (p.shock > 0 ? 0.55 : 1) * (p.chill > 0 ? 0.6 : 1) * (1 - 0.45 * CC.clamp(sub / 1.2, 0, 1)) * (p.magnet ? 0.8 : 1) * (p.swapWait > 0 ? 0.35 : 1) * (p.stag > 0 ? 0.25 : p.slowT > 0 ? 0.75 : 1) * (p.hold ? 0.85 : 1) * p.slowK;
+      const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow;
+      let mx = I.mx, mz = I.mz;
+      const m = Math.hypot(mx, mz);
+      if (m > 1) { mx /= m; mz /= m; }
+      const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
+      let tx = (cy * mx - sy * mz) * top, tz = (-sy * mx - cy * mz) * top;
+      if (p.onGround) { // steep walls of a crack are slow to climb
+        W.normal(p.pos.x, p.pos.z, nrm);
+        const up = -(tx * nrm.x + tz * nrm.z);
+        if (up > 0 && nrm.y < 0.8 && p.pos.y < ground + 0.1) { const f = CC.clamp(nrm.y * 1.1, 0.35, 1); tx *= f; tz *= f; }
+      }
+      const k = 1 - Math.exp(-(p.onGround ? 13 : sub > 0.5 ? 5 : 1.6) * dt);
+      if (p.onGround || m > 0.05 || sub > 0.5) { p.vel.x += (tx - p.vel.x) * k; p.vel.z += (tz - p.vel.z) * k; }
+      if (I.jump && p.onGround) {
+        p.vel.y = 7; p.onGround = false; p.jumped = 0.25;
+        CC.audio.play('jump', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 });
+      }
+      if (sub > 1) p.vel.y += (I.jump ? 26 : 13) * dt; // float, swim up
+    } else {
+      p.vel.x *= Math.exp(-4 * dt); p.vel.z *= Math.exp(-4 * dt);
+    }
+    p.jumped = Math.max(0, (p.jumped || 0) - dt);
+    if (sub > 0.2) {
+      W.waterVel(p.pos.x, p.pos.z, wv);
+      const c = Math.min(1, sub) * 2.2 * dt;
+      p.vel.x += (wv.x) * c; p.vel.z += (wv.z) * c;
+      p.vel.y *= Math.exp(-1.8 * sub * dt);
+    }
+    p.vel.y -= CC.G * dt;
+    const sp = p.vel.length();
+    if (sp > 40) p.vel.multiplyScalar(40 / sp);
+    const wasGround = p.onGround, vy = p.vel.y;
+    p.pos.x += p.vel.x * dt; p.pos.y += p.vel.y * dt; p.pos.z += p.vel.z * dt;
+    const bx = p.pos.x, bz = p.pos.z;
+    if (CC.keepIn(p.pos)) { if (p.pos.x !== bx) p.vel.x *= 0.5; if (p.pos.z !== bz) p.vel.z *= 0.5; }
+
+    p.onGround = false;
+    CC.bodies.collidePlayer(p);
+    const h = W.height(p.pos.x, p.pos.z);
+    if (p.pos.y <= h) {
+      p.pos.y = h; if (p.vel.y < 0) p.vel.y = 0; p.onGround = true;
+    } else if (wasGround && p.jumped <= 0 && vy <= 0.5 && p.pos.y - h < 0.35 && !p.onGround) {
+      p.pos.y = h; p.vel.y = 0; p.onGround = true; // stick to gentle slopes
+    }
+    // Squeezed under or into a cover block (a crater opened beneath it): slide out the nearest side
+    for (const k of CC.bodies.blocks) {
+      const dx = p.pos.x - k.x, dz = p.pos.z - k.z, H = k.half;
+      if (Math.abs(dx) > H + 0.1 || Math.abs(dz) > H + 0.1 || p.pos.y > k.y + H - 0.1 || p.pos.y + p.height < k.y - H + 0.05) continue;
+      if (Math.abs(dx) > Math.abs(dz)) p.pos.x += (dx < 0 ? -1 : 1) * 5 * dt; else p.pos.z += (dz < 0 ? -1 : 1) * 5 * dt;
+    }
+    if (p.onGround && !wasGround && vy < -15 && p.alive) {
+      CC.damage(p, (-vy - 15) * 1.2, { kind: 'fall' });
+    }
+
+    if (p.onGround && p.alive) {
+      p.stepAcc += Math.hypot(p.vel.x, p.vel.z) * dt;
+      if (p.stepAcc > 2.3) {
+        p.stepAcc = 0;
+        CC.audio.play(sub > 0.08 ? 'splash' : 'step', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: sub > 0.08 ? 0.25 : 0.3 });
+        if (sub > 0.08) CC.fx.splash(p.pos.x, h + depth, p.pos.z, 0.4);
+      }
+    }
+    if (!p.alive) return;
+
+    // What the arena does to you
+    if (hell && sub > 0.08) { p.wet = 0; p.burn = Math.max(p.burn, 1.2); p.burnOwner = 1 - (p.isHuman ? p.side : p.id); CC.damage(p, 9 * dt, { owner: p.burnOwner, kind: 'fire', atk: 'fable' }); if (Math.random() < 0.2) CC.fx.sparks(p.pos.x, h + depth, p.pos.z, 2, 0xffa03c); }
+    if (sub > 0.15 && !hell) p.wet = 1; else p.wet = Math.max(0, p.wet - dt * 0.12);
+    p.shock = Math.max(0, p.shock - dt); p.chill = p.burn > 0 ? 0 : Math.max(0, (p.chill || 0) - dt);
+    if (p.chill > 0 && Math.random() < 0.12) CC.fx.dust(p.pos.x, p.pos.y + 0.7, p.pos.z, 1, 0xe9fbff);
+    const feet = p.pos.y - h < 0.5;
+    if (feet && depth < 0.1) {
+      const f = W.fireAt(p.pos.x, p.pos.z);
+      if (f > 0.2 && p.wet < 0.6) { p.burn = Math.max(p.burn, 1.6); p.burnOwner = W.fireOwner(p.pos.x, p.pos.z); }
+    }
+    if (p.burn > 0) {
+      p.burn -= dt;
+      if ((sub > 0.3 && !hell) || p.wet > 0.85) { p.burn = 0; CC.world.boil && CC.fx.steam(p.pos.x, p.pos.y + 1, p.pos.z, 0.6); CC.audio.play('steam', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 }); }
+      else CC.damage(p, 1.4 * dt, { owner: p.burnOwner, kind: 'fire' });
+    }
+    if (inWater && depth > 0.05 && !hell) {
+      const c = W.chargeAt(p.pos.x, p.pos.z);
+      if (c > 0.08) {
+        p.shock = Math.max(p.shock, 0.35);
+        CC.damage(p, 5 * c * dt, { owner: W.chargeOwner(p.pos.x, p.pos.z), kind: 'electric' });
+      }
+    }
+    p.netTimer += dt;
+    if (p.nets < 1 && p.netTimer > 1) p.nets = 1; // nets never run out
+    p.energy = Math.min(100, p.energy + CC.REGEN * dt);
+  };
+})();

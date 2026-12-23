@@ -1,0 +1,222 @@
+// The two boss crabs. Opus fights with every element in the snow; Fable burns the place down.
+// A boss is a player with p.boss set: no trainer, no swapping, one big health bar. Boss fights are never online.
+window.CC = window.CC || {};
+(() => {
+  const CC = window.CC, V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), UP = { x: 0, y: 1, z: 0 };
+  const T = CC.BOSS = {
+    opus: { name: 'Opus', hp: 620, stun: 85, speed: 0.72, scale: 2.7, gap: [1.5, 1.05, 0.7], map: 'grove', winter: true, tint: 0xd97757,
+      hint: 'Make it charge into rock or steel to stun it', moves: [['swipe', 'charge', 'slam', 'volley'], ['swipe', 'charge', 'slam', 'volley', 'element', 'element'], ['swipe', 'charge', 'slam', 'volley', 'element', 'element', 'nova']],
+      calls: ['Opus is getting serious!', 'Opus is furious!'] },
+    fable: { name: 'Fable', hp: 760, stun: 105, speed: 0.86, scale: 3, gap: [1.15, 0.8, 0.5], map: 'hell', tint: 0xff4a1c,
+      hint: 'Weak to water and ice', moves: [['swipe', 'charge', 'slam', 'volley', 'breath'], ['swipe', 'charge', 'slam', 'breath', 'meteors', 'nova'], ['swipe', 'charge', 'slam', 'breath', 'meteors', 'meteors', 'nova', 'volley']],
+      calls: ['The lava is rising!', 'All hell breaks loose!'] },
+  };
+  const LEVEL = { easy: { hp: 0.7, dmg: 0.7, gap: 1.35 }, normal: { hp: 1, dmg: 1, gap: 1 }, hard: { hp: 1.25, dmg: 1.25, gap: 0.75 } };
+  const lvl = () => LEVEL[CC.settings.difficulty] || LEVEL.normal;
+  const snd = (n, p, vol = 1, rate = 1) => CC.audio.play(n, { x: p.x, y: p.y, z: p.z, vol, rate });
+  let S = null, marks = [], later = [];
+
+  for (const id in T) CC.crabById[id] = { id, name: T[id].name, element: id === 'fable' ? 'Hellfire' : 'Everything', color: id === 'fable' ? '#5a1512' : '#d97757', color2: id === 'fable' ? '#ff6a1f' : '#faf0e2', blurb: '', primary: { name: '', cooldown: 0, cost: 0, dmg: 0 }, alt: { name: '', cooldown: 0, cost: 0, dmg: 0 } };
+  const eff = CC.effect;
+  CC.effect = (atk, def) => def === 'fable' ? (atk === 'tide' || atk === 'rime' ? CC.STRONG : atk === 'ember' ? 0.5 : 1) : atk === 'fable' ? 1 : eff(atk, def);
+
+  function setup(p, id) {
+    const t = T[id]; p.boss = id; p.maxHp = Math.round(t.hp * lvl().hp); p.radius = 0.5 * t.scale; p.height = 1.15 * t.scale; p.slowK = t.speed; p.bv = V(); p.stunMax = t.stun; p.crabs = [id];
+  }
+  function reset() {
+    for (const m of marks) CC.scene.remove(m.mesh); marks = []; later = [];
+    S = { move: null, t: 0, cool: 2, phase: 0, last: '', crush: 0, lava: 0, lavaTo: 0 };
+  }
+
+  // ---- warnings painted on the ground
+  function mark(x, z, r, time, fn, color) {
+    const y = CC.world.surface(x, z) + 0.12, g = new THREE.Group(), M = o => new THREE.MeshBasicMaterial({ color: color || 0xff3a1c, transparent: true, opacity: o, depthWrite: false, depthTest: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.94, r, 40), M(0.85)), fill = new THREE.Mesh(new THREE.CircleGeometry(r, 40), M(0.28));
+    g.add(ring, fill); g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.renderOrder = 3; ring.renderOrder = fill.renderOrder = 3; CC.scene.add(g);
+    marks.push({ mesh: g, fill, t: 0, time, fn });
+  }
+  function lane(p, len, wide, time) {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(wide, len), new THREE.MeshBasicMaterial({ color: 0xff3a1c, transparent: true, opacity: 0.32, depthWrite: false, depthTest: false }));
+    g.rotation.set(-Math.PI / 2, 0, p.yaw, 'YXZ'); g.rotation.order = 'YXZ'; g.rotation.set(-Math.PI / 2, p.yaw, 0); g.renderOrder = 3;
+    g.position.set(p.pos.x - Math.sin(p.yaw) * len / 2, p.pos.y + 0.25, p.pos.z - Math.cos(p.yaw) * len / 2); CC.scene.add(g);
+    marks.push({ mesh: g, fill: null, t: 0, time, fn: null });
+  }
+  function stepMarks(dt) {
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const m = marks[i]; m.t += dt; if (m.fill) m.fill.scale.setScalar(Math.min(1, m.t / m.time));
+      if (m.t >= m.time) { CC.scene.remove(m.mesh); m.mesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); marks.splice(i, 1); if (m.fn) m.fn(); }
+    }
+    for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { const f = later[i].fn; later.splice(i, 1); f(); }
+  }
+  const soon = (t, fn) => later.push({ t, fn });
+
+  // ---- hitting things
+  const kindOf = p => p.boss === 'fable' ? 'fire' : 'impact';
+  function hurt(p, q, dmg, push, up, from) {
+    CC.damage(q, dmg, { owner: p.id, kind: kindOf(p), atk: 'fable', x: from.x, y: from.y, z: from.z });
+    if (q.safe > 0) return;
+    const x = q.pos.x - from.x, z = q.pos.z - from.z, l = Math.hypot(x, z) || 1, k = q.isHuman ? 0.6 : 1;
+    q.vel.x += x / l * push * k; q.vel.z += z / l * push * k; q.vel.y = Math.max(q.vel.y, up * k); q.onGround = false; q.jumped = 0.2;
+    if (p.boss === 'fable' && q.wet < 0.5) { q.burn = Math.max(q.burn, 1.5); q.burnOwner = p.id; }
+  }
+  const foes = p => CC.foes(p).filter(q => q.alive && q.hp > 0);
+  const flat = (p, q) => Math.hypot(q.pos.x - p.x, q.pos.z - p.z);
+  const low = q => q.pos.y - CC.world.height(q.pos.x, q.pos.z) < 1.1;
+  // Smash scenery close by. Returns true if it was rock or steel, which stops a charge
+  function crush(p, r, dmg) {
+    let solid = false;
+    for (const k of CC.bodies.blocks.slice()) {
+      if (!k.alive || Math.hypot(k.x - p.pos.x, k.z - p.pos.z) > r + k.half || k.y - k.half > p.pos.y + p.height || k.y + k.half < p.pos.y + 0.3) continue;
+      if (k.mat === 'steel' || k.mat === 'stone') solid = true;
+      a.set(k.x - p.pos.x, 0, k.z - p.pos.z).normalize(); CC.bodies.hitBlock(k, dmg, a, p.id);
+    }
+    return solid;
+  }
+  function stun(p, secs) {
+    S.move = 'stun'; S.t = 0; S.len = secs; p.poise = 0; p.flaming = false; p.vel.x *= 0.1; p.vel.z *= 0.1;
+    CC.fx.sparks(p.pos.x, p.pos.y + p.height, p.pos.z, 30, 0xffe08a); CC.fx.shake(0.35); snd('bigboom', p.pos, 0.5, 1.5);
+    CC.ui.toast(T[p.boss].name + ' is stunned! Hit it now', '#e3a68d');
+  }
+  // Called from CC.damage. Returns the damage to take
+  function struck(p, amount) {
+    if (S.move === 'stun') return amount * 1.6;
+    p.poise = (p.poise || 0) + amount; return amount;
+  }
+
+  // ---- moves. Each runs until it returns true
+  const face = (p, x, z, rate, dt) => { const e = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)) - p.yaw; p.yaw += CC.clamp(Math.atan2(Math.sin(e), Math.cos(e)), -rate * dt, rate * dt); };
+  const dirTo = (p, spread = 0) => { const w = p.yaw + spread; return [-Math.sin(w), 0, -Math.cos(w)]; };
+  const front = (p, d, up) => [p.pos.x - Math.sin(p.yaw) * d, p.pos.y + up, p.pos.z - Math.cos(p.yaw) * d].map(n => +n.toFixed(3));
+  const inside = (x, z, m) => { const o = { x, z }; CC.keepIn(o, m); return o; };
+  const MOVES = {
+    swipe(p, q, dt) {
+      p.altGlow = 1; if (S.t < 0.5) face(p, q.pos.x, q.pos.z, 4, dt); p.pitch = S.t < 0.5 ? 0.5 : -0.4;
+      if (S.t >= 0.5 && !S.did) {
+        S.did = true; snd('throw', p.pos, 1, 0.45); CC.fx.shake(0.15); crush(p, p.radius + 2.6, 160);
+        for (const f of foes(p)) if (flat(p.pos, f) < p.radius + 3.4 && f.pos.y < p.pos.y + p.height) { a.set(f.pos.x - p.pos.x, 0, f.pos.z - p.pos.z).normalize(); if (a.x * -Math.sin(p.yaw) + a.z * -Math.cos(p.yaw) > 0.2) hurt(p, f, 12, 15, 5, p.pos); }
+        for (let i = -3; i <= 3; i++) { const d = dirTo(p, i * 0.28); CC.fx.dust(p.pos.x + d[0] * 4, p.pos.y + 0.8, p.pos.z + d[2] * 4, 4, T[p.boss].tint); }
+      }
+      return S.t > 0.95;
+    },
+    charge(p, q, dt) {
+      if (S.t < 0.95) { face(p, q.pos.x, q.pos.z, S.t < 0.7 ? 3 : 0, dt); p.pitch = 0.35; if (S.t > 0.7 && !S.lane) { S.lane = true; lane(p, 20, p.radius * 2, 0.35); snd('rock', p.pos, 1, 0.5); } if (Math.random() < 0.4) CC.fx.dust(p.pos.x, p.pos.y + 0.2, p.pos.z, 2, 0xffffff); S.hit = {}; return false; }
+      const d = dirTo(p), sp = 17; p.vel.x = d[0] * sp; p.vel.z = d[2] * sp; p.pitch = -0.2; p.keepVel = true;
+      CC.fx.dust(p.pos.x, p.pos.y + 0.2, p.pos.z, 2, p.boss === 'fable' ? 0xff7a2a : 0xffffff);
+      if (p.boss === 'fable' && Math.random() < 0.5) CC.world.addFire(p.pos.x, p.pos.z, 1, 3, p.id);
+      for (const f of foes(p)) if (!S.hit[f.id] && flat(p.pos, f) < p.radius + f.radius + 0.5 && f.pos.y < p.pos.y + p.height) { S.hit[f.id] = 1; hurt(p, f, 17, 17, 6, p.pos); CC.fx.shake(0.3); snd('thud', p.pos, 1, 0.6); }
+      a.set(p.pos.x, 0, p.pos.z);
+      if (crush(p, p.radius + 0.45, 500)) { stun(p, 3.4); return false; }
+      if (!CC.inside(p.pos.x + d[0] * 0.6, p.pos.z + d[2] * 0.6, 0.4)) { stun(p, 2.2); return false; }
+      return S.t > 2.1;
+    },
+    slam(p, q, dt) {
+      if (S.t < 0.35) { face(p, q.pos.x, q.pos.z, 5, dt); p.pitch = 0.4; return false; }
+      if (!S.air) {
+        const o = inside(q.pos.x + q.vel.x * 0.5, q.pos.z + q.vel.z * 0.5, p.radius), t = 1.05; S.air = true; S.x = o.x; S.z = o.z;
+        p.vel.set((o.x - p.pos.x) / t, CC.G * t / 2 + (CC.world.height(o.x, o.z) - p.pos.y) / t, (o.z - p.pos.z) / t); p.onGround = false; p.jumped = 0.3; p.keepVel = true;
+        mark(o.x, o.z, 4.8, t); snd('jump', p.pos, 1, 0.4); return false;
+      }
+      p.keepVel = true;
+      if (S.t > 0.75 && p.onGround && !S.did) {
+        S.did = true; S.end = S.t + 0.55; p.vel.x = p.vel.z = 0; const x = p.pos.x, y = p.pos.y, z = p.pos.z;
+        CC.fx.shake(0.6); snd('bigboom', p.pos, 0.9, 0.7); crush(p, 3.6, 400); CC.world.dig(x, z, 2.8, 0.5); CC.bodies.blast(x, y, z, 6, 260);
+        for (let i = 0; i < 16; i++) CC.fx.dust(x + Math.cos(i * 0.4) * 3.5, y + 0.3, z + Math.sin(i * 0.4) * 3.5, 4, p.boss === 'fable' ? 0xff7a2a : 0xe8eef0);
+        for (const f of foes(p)) { const r = flat(p.pos, f); if (r < 5.2 && low(f)) hurt(p, f, 20 * (1 - r / 5.2 * 0.6), 13, 7, p.pos); }
+        if (p.boss === 'fable') CC.world.addFire(x, z, 3.4, 4, p.id);
+      }
+      return S.did ? S.t > S.end : S.t > 3;
+    },
+    volley(p, q, dt) {
+      face(p, q.pos.x, q.pos.z, 4, dt); p.fireGlow = 1; const n = 3 + S.phase;
+      if (S.t > 0.5 && (S.n || 0) < n && S.t > 0.5 + (S.n || 0) * 0.22) {
+        S.n = (S.n || 0) + 1; const o = front(p, p.radius + 0.8, p.height * 0.75), type = p.boss === 'fable' ? 'fireball' : 'boulder', sp = type === 'fireball' ? 20 : 30;
+        const t = Math.hypot(q.pos.x - o[0], q.pos.z - o[2]) / sp; b.set(q.pos.x + q.vel.x * t * 0.7, q.pos.y + q.height * 0.5 + CC.G * t * t / 2, q.pos.z + q.vel.z * t * 0.7).sub(a.fromArray(o)); b.x += (Math.random() - 0.5) * 3; b.z += (Math.random() - 0.5) * 3; b.normalize();
+        CC.weapons.act(p, type, { o, d: [b.x, b.y, b.z] });
+      }
+      return S.t > 0.9 + n * 0.22;
+    },
+    element(p, q, dt) { // Opus borrows a move from one of your crabs
+      face(p, q.pos.x, q.pos.z, 3, dt); p.altGlow = 1; p.pitch = 0.45;
+      const L = [['fissure', 'Earth'], ['wave', 'Water'], ['twister', 'Wind'], ['strike', 'Electricity'], ['well', 'Gravity'], ['frost', 'Ice']];
+      if (!S.el) { let i; do i = (Math.random() * L.length) | 0; while (L[i][0] === S.lastEl); S.el = L[i]; S.lastEl = L[i][0]; CC.ui.toast('Opus uses ' + S.el[1].toLowerCase() + '!', '#d97757'); CC.fx.catchRing(p.pos.x, p.pos.y + 1.5, p.pos.z, T.opus.tint); }
+      if (S.t > 0.8 && !S.did) {
+        S.did = true; const k = S.el[0], o = front(p, p.radius + 1, 0);
+        if (k === 'fissure' || k === 'wave') for (const s of [-0.38, 0, 0.38]) CC.weapons.act(p, k, { o, d: dirTo(p, s) });
+        else if (k === 'twister') for (const s of S.phase > 1 ? [-0.5, 0.5] : [0]) CC.weapons.act(p, k, { o, d: dirTo(p, s) });
+        else if (k === 'frost') for (const s of [-0.3, 0, 0.3]) { const d = dirTo(p, s); CC.weapons.act(p, k, { o: front(p, p.radius + 1, p.height * 0.7), d: [d[0] * 0.97, 0.22, d[2] * 0.97] }); }
+        else if (k === 'well') CC.weapons.act(p, k, { at: [q.pos.x, CC.world.height(q.pos.x, q.pos.z), q.pos.z] });
+        else for (let i = 0; i < 3 + S.phase; i++) soon(i * 0.45, () => { const f = aimAt(p), g = inside(f.pos.x + f.vel.x * 0.4, f.pos.z + f.vel.z * 0.4, 0.5); mark(g.x, g.z, 2.2, 0.7, null, 0x9fc4ff); CC.weapons.act(p, 'strike', { at: [g.x, CC.world.height(g.x, g.z), g.z] }); });
+      }
+      return S.t > 1.5;
+    },
+    nova(p, q, dt) { // a ring that rolls outward: jump over it
+      p.pitch = S.t < 0.8 ? 0.5 : -0.3; p.altGlow = 1;
+      if (S.t < 0.8) { if (!S.lane) { S.lane = true; mark(p.pos.x, p.pos.z, 4, 0.8); CC.ui.toast('Jump!', '#e3a68d'); } return false; }
+      if (!S.did) { S.did = true; S.r = 1.5; S.hit = {}; S.x = p.pos.x; S.z = p.pos.z; CC.fx.shake(0.45); snd('bigboom', p.pos, 0.9, 0.5); }
+      S.r += 10.5 * dt; c.set(S.x, p.pos.y, S.z);
+      for (let i = 0; i < 5; i++) { const t = Math.random() * 6.283, x = S.x + Math.cos(t) * S.r, z = S.z + Math.sin(t) * S.r; if (!CC.inside(x, z)) continue; const y = CC.world.surface(x, z); if (p.boss === 'fable') { a.set(x, y + 0.2, z); CC.fx.flame(a, b.set(Math.cos(t) * 3, 3.5, Math.sin(t) * 3), 0.8); if (i === 0) CC.world.addFire(x, z, 0.6, 1.2, p.id); } else CC.fx.dust(x, y + 0.3, z, 5, 0xf2f6f8); }
+      for (const f of foes(p)) if (!S.hit[f.id] && Math.abs(flat(c, f) - S.r) < 0.8 && low(f) && f.pos.y - CC.world.height(f.pos.x, f.pos.z) < 0.7) { S.hit[f.id] = 1; hurt(p, f, 14, 9, 6, c); }
+      return S.r > CC.ARENA * 1.2;
+    },
+    breath(p, q, dt) {
+      face(p, q.pos.x, q.pos.z, S.t < 0.7 ? 3 : 0.95, dt); p.pitch = S.t < 0.7 ? 0.5 : -0.1; p.fireGlow = 1;
+      if (S.t < 0.7) { if (Math.random() < 0.5) CC.fx.sparks(...front(p, p.radius + 0.4, p.height * 0.5), 2, 0xff8a2a); return false; }
+      p.flaming = true; const o = front(p, p.radius + 0.3, p.height * 0.5), R = 12, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      for (let i = 0; i < 4; i++) { a.fromArray(o); const s = (Math.random() - 0.5) * 0.7, w = p.yaw + s; b.set(-Math.sin(w) * 17, -1.2 + Math.random() * 1.5, -Math.cos(w) * 17); CC.fx.flame(a, b, 0.9); }
+      for (const f of foes(p)) {
+        const x = f.pos.x - p.pos.x, z = f.pos.z - p.pos.z, l = Math.hypot(x, z) || 1; if (l > R || (x * fx + z * fz) / l < 0.92) continue;
+        a.fromArray(o); b.set(f.pos.x, f.pos.y + f.height * 0.5, f.pos.z).sub(a); const len = b.length(); b.normalize(); const h = CC.bodies.raycast(a, b, len); if (h && h.block && h.t < len - 0.8) continue; // walls stop it
+        CC.damage(f, 19 * dt, { owner: p.id, kind: 'fire', atk: 'fable', x: p.pos.x, y: p.pos.y, z: p.pos.z }); if (f.wet < 0.5) { f.burn = Math.max(f.burn, 1); f.burnOwner = p.id; }
+      }
+      S.tick = (S.tick || 0) + dt; if (S.tick > 0.18) { S.tick = 0; const k = 3 + Math.random() * 8; CC.world.addFire(p.pos.x + fx * k, p.pos.z + fz * k, 1, 2.2, p.id); a.fromArray(o); b.set(fx, -0.05, fz); const h = CC.bodies.raycast(a, b, R); if (h && h.block) CC.bodies.hitBlock(h.block, 9, b, p.id); }
+      return S.t > 3;
+    },
+    meteors(p, q, dt) {
+      p.pitch = 0.6; p.altGlow = 1; if (S.did) return S.t > 1.4; if (S.t < 0.4) return false;
+      S.did = true; CC.ui.toast('Meteors!', '#d97757'); const n = 6 + S.phase * 3;
+      for (let i = 0; i < n; i++) soon(i * 0.26, () => {
+        const f = i % 3 === 0 ? foes(p)[1] || aimAt(p) : aimAt(p), w = i % 3 === 2 ? 9 : 2.5, g = inside(f.pos.x + f.vel.x * 0.6 + (Math.random() - 0.5) * w, f.pos.z + f.vel.z * 0.6 + (Math.random() - 0.5) * w, 0.6);
+        const y = CC.world.surface(g.x, g.z); mark(g.x, g.z, 2.6, 1.15, () => { if (p.alive) CC.explode({ x: g.x, y: y + 0.2, z: g.z, radius: 2.7, dmg: 13, impulse: 6, kind: 'fire', owner: p.id }); });
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0xff7a2a })); m.position.set(g.x + 6, y + 26, g.z + 4); CC.scene.add(m); marks.push({ mesh: m, t: 0, time: 1.15, fly: { x: g.x, y, z: g.z } });
+      });
+      return false;
+    },
+  };
+  const RANGE = { swipe: d => d < 5.5 ? 3.5 : 0, charge: d => d > 6 ? 1.6 : 0.3, slam: d => d > 3.5 ? 1.3 : 0.6, volley: d => d > 6 ? 1.2 : 0.2, breath: d => d < 11 ? 1.6 : 0.3 };
+
+  function aimAt(p) { const me = CC.players[1 - p.id], h = me.human; return h && h.alive && (me.hp <= 0 || me.down > 0 || S && S.hunt) ? h : me; }
+  function pickMove(p, d) {
+    const L = T[p.boss].moves[S.phase], W = L.map(m => (m === S.last ? 0.25 : 1) * (RANGE[m] ? RANGE[m](d) : 1)); let r = Math.random() * W.reduce((x, y) => x + y, 0), i = 0;
+    while (i < L.length - 1 && (r -= W[i]) > 0) i++;
+    S = { cool: 0, phase: S.phase, crush: 0, lava: S.lava, lavaTo: S.lavaTo, lastEl: S.lastEl, hunt: S.hunt, move: L[i], last: L[i], t: 0 };
+  }
+
+  function think(p, dt) {
+    const t = T[p.boss]; if (!S) reset();
+    // too heavy to be thrown around
+    if (!p.keepVel) { p.vel.x = CC.lerp(p.bv.x, p.vel.x, 0.12); p.vel.z = CC.lerp(p.bv.z, p.vel.z, 0.12); p.vel.y = Math.min(p.vel.y, Math.max(p.bv.y, 0) + 0.5); }
+    p.keepVel = false; p.burn = p.shock = 0; p.wet = 0; p.stag = 0; p.fireGlow = Math.max(0, p.fireGlow - dt * 4); p.altGlow = Math.max(0, p.altGlow - dt * 4); p.pitch *= 1 - Math.min(1, dt * 6);
+    const I = p.input; I.mx = I.mz = 0; I.jump = I.sprint = false; p.flaming = false;
+    stepMarks(dt);
+    for (const m of marks) if (m.fly) { const k = m.t / m.time; m.mesh.position.set(m.fly.x + 6 * (1 - k), m.fly.y + 26 * (1 - k), m.fly.z + 4 * (1 - k)); m.mesh.rotation.x += dt * 5; CC.fx.flame(a.copy(m.mesh.position), b.set(1, 2, 1), 0.8); }
+    if (S.lava < S.lavaTo) { S.lava = Math.min(S.lavaTo, S.lava + dt * 0.05); CC.world.lava(S.lava); }
+    const left = p.hp / p.maxHp, ph = left > 0.62 ? 0 : left > 0.3 ? 1 : 2;
+    if (ph > S.phase) {
+      S.phase = ph; CC.ui.toast(t.calls[ph - 1], '#d97757'); CC.fx.shake(0.6); snd('thunder', p.pos, 1, 0.7); CC.fx.catchRing(p.pos.x, p.pos.y + 1.5, p.pos.z, t.tint); if (p.boss === 'fable') S.lavaTo += 0.26;
+    }
+    if (p.poise >= p.stunMax && S.move !== 'stun' && p.onGround) stun(p, 3.6); else if (S.move !== 'stun') p.poise = Math.max(0, (p.poise || 0) - dt * 3);
+
+    S.t += dt;
+    if (S.move === 'stun') { p.stag = 0.1; p.pitch = -0.3; if (Math.random() < 0.3) CC.fx.sparks(p.pos.x, p.pos.y + p.height, p.pos.z, 1, 0xffe08a); if (S.t > S.len) { S.move = null; S.cool = 0.4; } return; }
+    S.huntT = (S.huntT || 0) - dt; if (S.huntT <= 0) { S.huntT = 5; S.hunt = Math.random() < 0.3; }
+    const q = aimAt(p), d = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z);
+    if (S.move) { if (MOVES[S.move](p, q, dt) && S.move !== 'stun') { S.move = null; S.cool = t.gap[S.phase] * lvl().gap * (0.8 + Math.random() * 0.5); } return; }
+    // stalk
+    face(p, q.pos.x, q.pos.z, 2.6, dt); if (d > p.radius + 2.6) I.mz = 1;
+    if ((S.crush += dt) > 0.25) { S.crush = 0; crush(p, p.radius + 0.35, 60); }
+    if ((S.cool -= dt) <= 0) pickMove(p, d);
+  }
+  const after = p => p.bv.copy(p.vel);
+
+  CC.boss = { level: () => lvl().dmg, setup, reset, think, after, struck, get state() { return S; } };
+})();

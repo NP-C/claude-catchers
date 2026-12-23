@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claude Catchers</title>
+<meta name="claude:search" content="Claude Catchers is a 3D one-on-one crab battle game in the spirit of monster-catching RPGs. You pick three elemental crabs, control them directly in real time and use fire, water, earth, electricity, chemistry and metal attacks with type matchups. Your crabs protect your trainer while hunting the rival trainer. Six maps: a quiet grove, a sunny island, snowy woods, a red canyon, a moonlit reef and hell. Two giant boss crabs, Opus and Fable. Play the computer, practice, or duel a friend online with a code, and net wild crabs mid-battle.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+  <div id="vignette"></div>
+  <div id="arcs" aria-hidden="true"></div>
+  <div id="markers" aria-hidden="true"></div>
+
+  <div id="crosshair" aria-hidden="true"></div>
+  <div id="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+  <div id="topbar">
+    <div class="pips" id="pips-me" aria-label="Your crabs still standing"><i></i><i></i><i></i><i></i></div>
+    <div id="timer"></div>
+    <div class="pips foe" id="pips-foe" aria-label="Rival crabs still standing"><i></i><i></i><i></i><i></i></div>
+    <div id="rival">
+      <span class="who" id="rival-who">Rival trainer</span>
+      <div class="bar big"><b id="rival-trainer"></b></div>
+      <span id="rival-name">Rival</span>
+      <div class="bar"><b id="rival-hp"></b></div>
+    </div>
+  </div>
+
+  <div id="feed" aria-live="polite"></div>
+
+  <div id="vitals">
+    <div id="chips">
+      <span class="chip burn" id="chip-burn" hidden>Burning</span>
+      <span class="chip wet" id="chip-wet" hidden>Soaked</span>
+      <span class="chip shock" id="chip-shock" hidden>Shocked</span>
+    </div>
+    <div class="meter"><span>Your trainer</span><strong id="tr-num">400</strong><div class="bar tr"><b id="tr-bar"></b></div></div>
+    <div class="meter"><span id="hp-label">Health</span><strong id="hp-num">100</strong><div class="bar hp"><b id="hp-bar"></b></div></div>
+    <div class="meter"><span>Energy</span><strong id="en-num">100</strong><div class="bar en"><b id="en-bar"></b></div></div>
+  </div>
+
+  <div id="slots"></div>
+
+  <div id="attacks">
+    <div id="aid"></div>
+    <div id="nets">Crabs <strong id="net-num">0</strong></div>
+    <div class="attack" id="atk-primary"><span class="dial"><kbd>Left click</kbd></span><span class="atk-name"></span></div>
+    <div class="attack" id="atk-alt"><span class="dial"><kbd>Right click</kbd></span><span class="atk-name"></span></div>
+  </div>
+
+  <div id="prompt" hidden></div>
+  <div id="countdown" aria-live="assertive"></div>
+</div>
+<div id="toast" aria-live="polite"></div>
+
+<div id="touch" hidden>
+  <div id="look"></div>
+  <div id="stick-zone"><div id="stick"><i></i></div></div>
+  <button type="button" class="tbtn" id="t-fire">Fire</button>
+  <button type="button" class="tbtn" id="t-alt">Alt</button>
+  <button type="button" class="tbtn" id="t-jump">Jump</button>
+  <button type="button" class="tbtn" id="t-net">Net</button>
+  <button type="button" class="tbtn" id="t-grab">Grab</button>
+  <button type="button" class="tbtn" id="t-guard">Guard</button>
+  <button type="button" class="tbtn" id="t-heal">Potion</button>
+  <button type="button" class="tbtn" id="t-order">Trainer</button>
+  <button type="button" class="tbtn" id="t-swap">Swap</button>
+  <button type="button" class="tbtn" id="t-pause">Pause</button>
+</div>
+
+<main id="screens">
+  <section class="screen" id="screen-title" aria-labelledby="h-title">
+    <canvas id="menu-snow" aria-hidden="true"></canvas>
+    <div class="title-col">
+      <h1 id="h-title">Claude Catchers</h1>
+      <p class="lede">Take control of your crabs, guard your trainer and take down your rival's.</p>
+      <canvas id="menu-scene" role="img" aria-label="Small pixel crabs in the snow with Opus, a big orange one"></canvas>
+      <div class="composer">
+        <div class="seg" role="group" aria-label="Computer difficulty">
+          <button type="button" data-diff="easy" aria-pressed="false">Easy</button>
+          <button type="button" data-diff="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-diff="hard" aria-pressed="false">Hard</button>
+        </div>
+        <div class="seg maps" role="group" aria-label="Map">
+          <button type="button" data-map="grove" aria-pressed="true">Quiet Grove</button>
+          <button type="button" data-map="island" aria-pressed="false">Sunny Island</button>
+          <button type="button" data-map="snow" aria-pressed="false">Snowy Woods</button>
+          <button type="button" data-map="canyon" aria-pressed="false">Red Canyon</button>
+          <button type="button" data-map="reef" aria-pressed="false">Moonlit Reef</button>
+          <button type="button" data-map="hell" aria-pressed="false">Hell</button>
+        </div>
+        <button type="button" class="btn primary" data-go="bot">Fight the computer</button>
+        <button type="button" class="btn bossbtn" data-go="opus"><canvas data-boss="opus" width="40" height="27" aria-hidden="true"></canvas><span>Fight Opus<small>Boss</small></span></button>
+        <button type="button" class="btn bossbtn hell" data-go="fable"><canvas data-boss="fable" width="40" height="27" aria-hidden="true"></canvas><span>Fight Fable<small>Hell</small></span></button>
+      </div>
+      <div class="menu">
+        <button type="button" class="btn" data-go="practice">Practice</button>
+        <button type="button" class="btn" data-go="online">Play a friend online</button>
+        <button type="button" class="btn" data-go="help">How to play</button>
+      </div>
+      <details id="settings">
+        <summary>Settings</summary>
+        <label>Mouse sensitivity <output id="o-sens">1.0</output>
+          <input type="range" id="s-sens" min="0.2" max="3" step="0.1" value="1"></label>
+        <label>Volume <output id="o-vol">70%</output>
+          <input type="range" id="s-vol" min="0" max="1" step="0.05" value="0.7"></label>
+        <label>Quality
+          <select id="s-quality"><option value="high">High</option><option value="low">Low</option></select></label>
+      </details>
+      <p id="loading" class="note">Loading…</p>
+      <p id="nogl" class="note bad" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <section class="screen scrim" id="screen-pick" aria-labelledby="h-pick" hidden>
+    <div class="wrap">
+      <h2 id="h-pick">Pick three crabs</h2>
+      <p class="lede">You control them one at a time. A crab that faints is out for the match. Net wild ones in battle to add as many as you like.</p>
+      <div id="cards"></div>
+      <div class="row">
+        <button type="button" class="btn ghost" data-back>Back</button>
+        <span id="pick-count" class="note" aria-live="polite">0 of 3 picked</span>
+        <button type="button" class="btn primary" id="pick-go" disabled>Start the fight</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen scrim" id="screen-online" aria-labelledby="h-online" hidden>
+    <div class="wrap narrow">
+      <h2 id="h-online">Play a friend</h2>
+      <p id="online-status" class="note" role="status">Checking the connection…</p>
+      <div id="online-forms">
+        <button type="button" class="btn primary" id="host-btn">Host a match</button>
+        <p class="note">You fight on the map the host picked.</p>
+        <div id="code-box" hidden>
+          <span>Share this code with your friend</span>
+          <output id="code"></output>
+        </div>
+        <form id="join-form">
+          <label for="join-code">Or enter your friend's code</label>
+          <div class="row">
+            <input id="join-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+            <button type="submit" class="btn">Join</button>
+          </div>
+        </form>
+      </div>
+      <div class="row"><button type="button" class="btn ghost" data-back>Back</button></div>
+    </div>
+  </section>
+
+  <section class="screen scrim" id="screen-help" aria-labelledby="h-help" hidden>
+    <div class="wrap">
+      <h2 id="h-help">How to play</h2>
+      <p class="lede">You play as the crab. Take down the rival trainer to win, and keep your own alive. Knock out the rival's crab and their trainer takes double damage for 6 seconds, while your crab gets 20 health and full energy. Hits push a crab back, and several at once stagger it. Get away for 3.5 seconds and it starts to heal. A crab that faints is out for the whole match. Lose all of them and you play as the trainer, taking double damage. Run to a wild crab to pick it up and fight on.</p>
+      <div class="cols">
+        <div>
+          <h3>Controls</h3>
+          <dl class="keys">
+            <dt><kbd>W A S D</kbd></dt><dd>Move</dd>
+            <dt><kbd>Mouse</kbd></dt><dd>Look around</dd>
+            <dt><kbd>Left click</kbd></dt><dd>Main attack</dd>
+            <dt><kbd>Right click</kbd></dt><dd>Second attack</dd>
+            <dt><kbd>Space</kbd></dt><dd>Jump</dd>
+            <dt><kbd>Shift</kbd></dt><dd>Sprint</dd>
+            <dt><kbd>E</kbd></dt><dd>Net a wild crab. There's no limit on how many you can catch.</dd>
+            <dt><kbd>F</kbd></dt><dd>Guard your trainer. Each crab does it differently.</dd>
+            <dt><kbd>Q</kbd></dt><dd>Grab a crate, barrel, fuel tank or rubble, then fire to throw it</dd>
+            <dt><kbd>1 to 9</kbd> or wheel</dt><dd>Swap crab. Stand by your trainer for 1.6 seconds without attacking or being hit. Then wait 15 seconds to swap again.</dd>
+            <dt><kbd>G</kbd></dt><dd>Ask your trainer for a potion</dd>
+            <dt><kbd>R</kbd></dt><dd>Trainer follows you or takes cover</dd>
+            <dt><kbd>V</kbd></dt><dd>Crab's-eye view</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Pause</dd>
+          </dl>
+          <p class="note">On a phone, use the left stick to move, drag the right side to look, and tap the buttons.</p>
+        </div>
+        <div>
+          <h3>Type matchups</h3>
+          <ul class="combos" id="types">
+            <li><b>Electricity</b> beats water, fire and wind.</li>
+            <li><b>Water</b> beats fire, chemistry and gravity.</li>
+            <li><b>Fire</b> beats chemistry, metal and ice.</li>
+            <li><b>Chemistry</b> beats metal, earth and gravity.</li>
+            <li><b>Metal</b> beats earth, electricity and ice.</li>
+            <li><b>Earth</b> beats electricity, water and wind.</li>
+            <li><b>Ice</b> beats water, earth and wind.</li>
+            <li><b>Wind</b> beats fire, chemistry and gravity.</li>
+            <li><b>Gravity</b> beats metal, electricity and ice.</li>
+          </ul>
+          <p class="note">A good matchup does 1.5 times the damage, a bad one about two thirds. A star marks your crabs with the advantage.</p>
+          <h3>Bosses</h3>
+          <ul class="combos">
+            <li><b>Opus</b> is a giant crab that uses every element. When it charges, get rock or steel between you and it. The crash stuns it.</li>
+            <li><b>Fable</b> fights in hell. The lava burns and keeps rising. Water and ice hurt Fable most, and ice turns lava to rock.</li>
+            <li><b>Fill the stun bar</b> with fast damage and a boss drops its guard. Red circles show where the next hit lands, and you can jump over shockwaves.</li>
+          </ul>
+          <h3>Protect your trainer</h3>
+          <ul class="combos">
+            <li><b>Stand close.</b> They take 30% less damage, and your crab blocks shots with its body.</li>
+            <li><b>Metal, Earth and Ice</b> build a real wall. Building a new one shakes the old one loose, ready to throw.</li>
+            <li><b>Water</b> wraps them in a shell that puts out fire. <b>Fire</b> rings them with flames.</li>
+            <li><b>Electricity</b> zaps anyone who gets near. <b>Chemistry</b> heals them.</li>
+            <li><b>Wind</b> and <b>Gravity</b> bend shots away from them.</li>
+          </ul>
+          <h3>Wreck the arena</h3>
+          <p class="note">Damage stays for the whole match. Trees, craters and rubble do not reset.</p>
+          <ul class="combos">
+            <li><b>Shoot a tree</b> and it falls away from you, onto whoever is behind it.</li>
+            <li><b>Hit a boulder</b> on the slope and it rolls down at your rival.</li>
+            <li><b>Red fuel tanks</b> explode when hit or burnt. You can also pick one up and throw it.</li>
+            <li><b>Break a beaver dam</b> in the grove to flood the stream, then electrify it.</li>
+            <li><b>Set tall grass alight</b> and the fire spreads. Wet grass will not burn.</li>
+          </ul>
+          <h3>Physics combos</h3>
+          <ul class="combos">
+            <li><b>Water and electricity.</b> Zap a pool and everyone in the connected water gets shocked.</li>
+            <li><b>Hydrogen.</b> Electrified water gives off gas. Fire detonates it.</li>
+            <li><b>Sodium.</b> A sodium lump explodes when it hits water.</li>
+            <li><b>Water and ice.</b> A wet rival hit by ice freezes solid. Ice on water makes rafts.</li>
+            <li><b>Fire tornado.</b> Send a twister through flames.</li>
+            <li><b>Boiling.</b> Fire boils water away.</li>
+            <li><b>Cracks.</b> Fissures drain pools and trip people.</li>
+            <li><b>Steel.</b> It conducts lightning, and magnets can throw it.</li>
+            <li><b>Wood.</b> It floats, and it burns.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="row"><button type="button" class="btn primary" data-back>Back</button></div>
+    </div>
+  </section>
+
+  <section class="screen scrim" id="screen-pause" aria-labelledby="h-pause" hidden>
+    <div class="wrap narrow">
+      <h2 id="h-pause">Paused</h2>
+      <p id="pause-note" class="note" hidden>Online matches keep running while you are here.</p>
+      <div class="menu">
+        <button type="button" class="btn primary" id="resume-btn">Resume</button>
+        <button type="button" class="btn" data-go="help">How to play</button>
+        <button type="button" class="btn ghost" data-quit>Quit to title</button>
+      </div>
+      <div id="pause-settings"></div>
+    </div>
+  </section>
+
+  <section class="screen banner" id="screen-roundEnd" aria-labelledby="h-round" hidden>
+    <div class="wrap">
+      <h2 id="h-round" class="huge">Round over</h2>
+      <p id="round-score" class="score"></p>
+    </div>
+  </section>
+
+  <section class="screen scrim" id="screen-matchEnd" aria-labelledby="h-match" hidden>
+    <div class="wrap narrow">
+      <h2 id="h-match" class="huge">Match over</h2>
+      <p id="match-score" class="score"></p>
+      <div class="menu">
+        <button type="button" class="btn primary" id="rematch-btn">Rematch</button>
+        <button type="button" class="btn ghost" data-quit>Quit to title</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var ok=false;
+  try{var c=document.createElement('canvas');ok=!!(window.WebGLRenderingContext&&(c.getContext('webgl')||c.getContext('experimental-webgl')));}catch(e){}
+  function fail(t){var n=document.getElementById('nogl');n.textContent=t;n.hidden=false;document.getElementById('loading').hidden=true;document.body.classList.add('broken');}
+  if(!ok)fail('This game needs WebGL, and this browser has it turned off or does not support it. Try another browser or turn on hardware acceleration.');
+  window.addEventListener('load',function(){
+    if(ok&&!window.THREE)fail('The 3D library did not load. Check your connection and reload the page.');
+  });
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/bodies.js"></script>
+<script src="js/env.js"></script>
+<script src="js/crabs.js"></script>
+<script src="js/player.js"></script>
+<script src="js/human.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/p2p.js"></script>
+<script src="js/net.js"></script>
+<script src="js/boss.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
