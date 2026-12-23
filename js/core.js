@@ -1,4 +1,4 @@
-// Shared state, helpers and the nine crabs.
+// Shared state, helpers and the ten crabs.
 window.CC = window.CC || {};
 (() => {
   const CC = window.CC;
@@ -67,7 +67,12 @@ window.CC = window.CC || {};
       blurb: 'Bends the pull of the ground itself.',
       primary: { name: 'Dark star', text: 'A drifting orb that yanks its target towards you.', cost: 14, cooldown: 0.75 },
       alt: { name: 'Gravity well', text: 'Drags everything nearby to one spot, then slams it down.', cost: 36, cooldown: 4.5 } },
+    { id: 'tempo', name: 'Tempo', element: 'Time', color: '#ff6fa8', color2: '#ffe9a8',
+      blurb: 'Weak on its own. Winds your whole team up.',
+      primary: { name: 'Tick', text: 'A tiny pebble that barely hurts.', cost: 10, cooldown: 0.5 },
+      alt: { name: 'Overclock', text: 'Unlimited energy and double attack speed for 30 seconds. It lasts when you swap crabs.', cost: 40, cooldown: 60 } },
   ];
+  CC.BOOST = 30; // seconds of Overclock
   CC.crabById = {};
   CC.CRABS.forEach(c => { CC.crabById[c.id] = c; });
 
@@ -76,7 +81,7 @@ window.CC = window.CC || {};
   // Second attack: damage in proportion to the energy it costs.
   CC.DPS = 16; CC.DRAIN = 20; CC.REGEN = 12; CC.MAXHP = 45; CC.HEAL = { wait: 3.5, rate: 8, bench: 4 }; /* seconds without a hit, then health a second */ CC.TEAM = 3;
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
-  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.3, magna: 1.6, rime: 1.3, orbit: 1.15 };
+  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.3, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);

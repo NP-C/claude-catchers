@@ -151,6 +151,22 @@ window.CC = window.CC || {};
       shots.push({ s, kind: 'ice' }); snd('throw', m.o[0], m.o[1], m.o[2]);
     },
     twister(p, m) { twisters.push({ p, x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, fire: 0, wet: 0, mesh: null }); snd('wave', m.o[0], m.o[1], m.o[2], 1, 0.6); },
+    tick(p, m) {
+      const s = CC.bodies.spawn({ shape: 'sphere', size: 0.12, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(40), mat: 'stone', life: 3, owner: p.id, tag: 'tick' });
+      if (!s) return;
+      s.onHit = (body, h) => {
+        if (body.done) return; body.done = true; const o = h.other;
+        CC.fx.sparks(h.x, h.y, h.z, 4, 0xffe9a8);
+        if (o && o.input) CC.damage(o, D('tempo', 0), { owner: p.id, kind: 'impact', atk: 'tempo', x: m.o[0], y: h.y, z: m.o[2] });
+        delayed.push({ t: 0, fn: () => CC.bodies.remove(body) });
+      };
+      shots.push({ s, kind: 'tick' }); snd('throw', m.o[0], m.o[1], m.o[2], 0.4, 2);
+    },
+    rush(p) { // Overclock belongs to the player, so it carries over to whichever crab comes out next
+      p.boost = CC.BOOST; p.energy = 100; const o = p.pos;
+      CC.fx.catchRing(o.x, o.y + 0.4, o.z, 0xffe9a8); CC.fx.flashLight(o.x, o.y + 2, o.z, 0xff6fa8, 6, 0.4); snd('catch', o.x, o.y, o.z, 1, 1.5);
+      if (p === CC.me) CC.ui.toast('Overclock!', '#ff6fa8'); else if (CC.state === 'play') CC.ui.kill('Rival is overclocked');
+    },
     orb(p, m) {
       const s = CC.bodies.spawn({ shape: 'sphere', size: 0.26, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(21), mat: 'stone', life: 2.6, owner: p.id, tag: 'orb' });
       if (!s) return; s.hidden = true;
@@ -335,7 +351,7 @@ window.CC = window.CC || {};
   CC.bus.on('steam', e => { CC.fx.steam(e.x, e.y, e.z, e.amount); if (Math.random() < 0.15) snd('steam', e.x, e.y, e.z, 0.35); });
 
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
-  const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['nitro', 'sodium'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'] };
+  const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['nitro', 'sodium'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
   function perform(p, type, m) { if (DO[type]) DO[type](p, m); }
   function act(p, type, data) {
@@ -357,7 +373,8 @@ window.CC = window.CC || {};
     const I = p.input, id = p.crabs[p.cur] || p.crabs[0], def = CC.crabById[id];
     if (!def) return;
     const cd = p.cds[id] || (p.cds[id] = [0, 0]);
-    for (const k in p.cds) { p.cds[k][0] = Math.max(0, p.cds[k][0] - dt); p.cds[k][1] = Math.max(0, p.cds[k][1] - dt); }
+    const fast = p.boost > 0 ? 2 : 1; // Overclock: everything reloads twice as fast, except Overclock itself
+    for (const k in p.cds) { p.cds[k][0] = Math.max(0, p.cds[k][0] - dt * fast); p.cds[k][1] = Math.max(0, p.cds[k][1] - dt * (k === 'tempo' ? 1 : fast)); }
     p.cool.primary = def.primary.cooldown ? cd[0] / def.primary.cooldown : 0;
     p.cool.alt = def.alt.cooldown ? cd[1] / def.alt.cooldown : 0;
     p.fireGlow = Math.max(0, p.fireGlow - dt * 5); p.altGlow = Math.max(0, p.altGlow - dt * 4);
@@ -392,14 +409,14 @@ window.CC = window.CC || {};
     }
     const held = k => I[k] && (p.isRemote || spend(p, def[k === 'fire' ? 'primary' : 'alt'].cost * dt));
     let flame = false, water = false, mag = false, wind = false;
-    if (id === 'ember' && held('fire')) { flame = true; flameJet(p, dt); p.fireGlow = 1; }
-    if (id === 'tide' && held('fire')) { water = true; waterJet(p, dt); p.fireGlow = 1; }
-    if (id === 'gale' && held('fire')) { wind = true; gust(p, dt); p.fireGlow = 1; }
+    if (id === 'ember' && held('fire')) { flame = true; flameJet(p, dt * fast); p.fireGlow = 1; }
+    if (id === 'tide' && held('fire')) { water = true; waterJet(p, dt * fast); p.fireGlow = 1; }
+    if (id === 'gale' && held('fire')) { wind = true; gust(p, dt * fast); p.fireGlow = 1; }
     if (id === 'magna' && I.alt && held('alt')) { mag = true; magnet(p, dt); p.altGlow = 1; }
     if (p.magnet && !mag) release(p);
     p.magnet = mag; p.flaming = flame; p.jetting = water; p.gusting = wind;
   }
-  function spend(p, n) { if (p.energy < n) { if (p === CC.me && !(p.emptyAt > CC.time - 0.6)) { p.emptyAt = CC.time; CC.audio.play('empty', {}); } return false; } p.energy -= n; return true; }
+  function spend(p, n) { if (p.boost > 0) return true; if (p.energy < n) { if (p === CC.me && !(p.emptyAt > CC.time - 0.6)) { p.emptyAt = CC.time; CC.audio.play('empty', {}); } return false; } p.energy -= n; return true; }
   function release(p) {
     if (!p.magnet) return;
     p.magnet = false;
@@ -622,6 +639,11 @@ window.CC = window.CC || {};
   // ---- world-side stepping shared by both players
   function stepAll(dt) {
     CC.weapons.clock += dt;
+    for (const p of CC.players) if (p.boost > 0) {
+      p.boost = Math.max(0, p.boost - dt); p.energy = 100;
+      if (p.alive && p.hp > 0 && Math.random() < 0.35) CC.fx.sparks(p.pos.x + (Math.random() - 0.5), p.pos.y + 0.3 + Math.random() * 0.7, p.pos.z + (Math.random() - 0.5), 1, Math.random() < 0.5 ? 0xffe9a8 : 0xff6fa8);
+      if (p === CC.me && p.boost <= 0) CC.ui.toast('Overclock is over');
+    }
     for (const s of CC.bodies.list) if (s.tag === 'slug' && s.alive && !CC.inside(s.pos.x, s.pos.z, 0.6)) { // balls stay in the arena
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);

@@ -3,12 +3,12 @@ window.CC = window.CC || {};
 'use strict';
 var CC = window.CC;
 
-var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit'];
+var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo'];
 var FALLBACK = {
   ember: ['#ff5a2c', '#ffc23d'], tide: ['#1c8fe0', '#a8f0ff'], fault: ['#a4714a', '#e0b04a'],
   volt: ['#ffd21f', '#4a3cff'], alka: ['#39c25a', '#e8ff6a'], magna: ['#8d9bb0', '#e0314a'],
   opus: ['#d97757', '#faf0e2'], fable: ['#5a1512', '#ff6a1f'],
-  rime: ['#7fcdf0', '#f4fdff'], gale: ['#e6edf0', '#1fb39c'], orbit: ['#6d4cc2', '#f3a6ff']
+  rime: ['#7fcdf0', '#f4fdff'], gale: ['#e6edf0', '#1fb39c'], orbit: ['#6d4cc2', '#f3a6ff'], tempo: ['#ff6fa8', '#ffe9a8']
 };
 function colorsOf(id) {
   var d = CC.crabById && CC.crabById[id], f = FALLBACK[id] || FALLBACK.ember;
@@ -379,6 +379,19 @@ function featureGeometry(id, c1, c2, B, G, Gl) {
     B.add(new THREE.CylinderGeometry(0.07, 0.12, 0.08, 10), '#2b1658', [0, topY(0, 0.1, 0.02), 0.1]);
     var stars = [[-0.3, -0.05], [0.31, 0.02], [-0.2, -0.16], [0.18, -0.15], [-0.36, 0.1], [0.36, 0.13], [0, -0.2]];
     for (i = 0; i < stars.length; i++) G.ball([stars[i][0], topY(stars[i][0], stars[i][1], 0.002), stars[i][1]], 0.014 + (i % 3) * 0.006, c2, [1, 0.6, 1], null, 6);
+  } else if (id === 'tempo') { // a wind-up alarm clock
+    var ty = topY(0, 0.12, 0.17), ink = '#5a2340';
+    B.add(new THREE.CylinderGeometry(0.2, 0.2, 0.11, 24), c1, [0, ty, 0.12], [Math.PI / 2 - 0.42, 0, 0]);
+    var face = function (dx, dy, out) { return [dx, ty + dy * 0.913 + out * 0.408, 0.12 - dy * 0.408 + out * 0.913]; };
+    B.add(new THREE.CylinderGeometry(0.168, 0.168, 0.02, 24), '#fffaf0', face(0, 0, 0.056), [Math.PI / 2 - 0.42, 0, 0]);
+    G.add(new THREE.TorusGeometry(0.185, 0.02, 8, 30), c2, face(0, 0, 0.055), [-0.42, 0, 0]);
+    for (i = 0; i < 12; i++) { a = i * Math.PI / 6; B.ball(face(Math.sin(a) * 0.138, Math.cos(a) * 0.138, 0.068), i % 3 ? 0.008 : 0.015, ink, null, null, 6); }
+    B.rod(face(0, 0, 0.074), face(0.05, 0.075, 0.074), 0.013, 0.01, ink, 6);
+    B.rod(face(0, 0, 0.078), face(-0.035, 0.115, 0.078), 0.009, 0.007, '#e0314a', 6);
+    B.ball(face(0, 0, 0.078), 0.018, ink, null, null, 8);
+    for (s = -1; s <= 1; s += 2) { G.ball(face(s * 0.12, 0.215, 0), 0.062, c2, [1, 0.8, 1], null, 10); B.rod(face(s * 0.08, 0.16, 0), face(s * 0.12, 0.2, 0), 0.014, 0.014, ink, 6); }
+    B.rod(face(0, 0, -0.05), face(0, 0, -0.14), 0.018, 0.018, '#d9b45a', 6);
+    for (s = -1; s <= 1; s += 2) B.add(new THREE.TorusGeometry(0.04, 0.015, 6, 14), '#d9b45a', face(s * 0.045, 0, -0.16), [-0.42, 0, 0]);
   } else { // magna
     var steel = '#c3cbd8', dk = '#59657a';
     var plate = [[-0.25, 0.13, 0.11], [0.25, 0.13, 0.11], [0, -0.08, 0.1]];
@@ -550,6 +563,9 @@ function crabGeo(id) {
     G.orbit = X.geo();
   } else if (id === 'orbit') {
     for (i = 0; i < 3; i++) { a = i * Math.PI * 2 / 3; X.add(new THREE.DodecahedronGeometry(0.036 + i * 0.008, 0), ['#c9b6ff', '#f3a6ff', '#8f7bd0'][i], [Math.cos(a) * 0.44, 0.05 * Math.sin(a * 2), Math.sin(a) * 0.34], [a, a, 0]); }
+    G.orbit = X.geo();
+  } else if (id === 'tempo') {
+    for (i = 0; i < 4; i++) { a = i * Math.PI / 2; X.ball([Math.cos(a) * 0.44, 0.03 * Math.sin(a * 2), Math.sin(a) * 0.34], 0.022, i % 2 ? c2 : '#ffffff', null, null, 8); }
     G.orbit = X.geo();
   }
   G.glowColor = id === 'volt' ? '#9a8cff' : (id === 'magna' ? '#7fe3ff' : c2);
@@ -1099,6 +1115,10 @@ function icon(id, size) {
     oval(50, 26, 17, 17, '#40217d'); line([39, 20, 60, 18], '#7a55c9', 2);
     x.beginPath(); x.ellipse(50, 26, 32, 8, -0.3, 0, PI * 2); x.strokeStyle = ink; x.lineWidth = 7; x.stroke(); x.strokeStyle = c2; x.lineWidth = 3.5; x.stroke();
     oval(84, 14, 4, 4, '#c9b6ff', 2); oval(18, 36, 3, 3, '#c9b6ff', 2);
+  } else if (id === 'tempo') {
+    oval(35, 9, 8, 6, c2, 2.5, -0.5); oval(65, 9, 8, 6, c2, 2.5, 0.5);
+    oval(50, 27, 21, 21, c2); oval(50, 27, 16, 16, '#fffaf0', 2);
+    x.strokeStyle = ink; x.lineWidth = 3; path([50, 16, 50, 27, 58, 31]); x.stroke();
   } else {
     x.beginPath(); x.arc(50, 30, 19, PI, 0); x.lineTo(69, 48); x.lineTo(59, 48); x.lineTo(59, 30);
     x.arc(50, 30, 9, 0, PI, true); x.lineTo(41, 48); x.lineTo(31, 48); x.closePath(); fillStroke(c2);
@@ -1140,6 +1160,7 @@ function icon(id, size) {
   else if (id === 'rime') { for (i = 0; i < 5; i++) oval(32 + i * 9, 49 + Math.abs(i - 2) * 2, 5, 3, '#ffffff', 1.2); }
   else if (id === 'gale') line([28, 60, 36, 55, 42, 60, 50, 55, 58, 60, 64, 55, 72, 60], c2, 2);
   else if (id === 'orbit') { oval(30, 60, 2, 2, c2, 0.8); oval(70, 60, 2.4, 2.4, c2, 0.8); oval(37, 75, 1.8, 1.8, c2, 0.8); oval(64, 74, 2, 2, c2, 0.8); }
+  else if (id === 'tempo') { oval(30, 62, 2.5, 2.5, c2, 1); oval(70, 62, 2.5, 2.5, c2, 1); }
   else { oval(29, 62, 3, 3, '#eef2fa', 1.5); oval(71, 62, 3, 3, '#eef2fa', 1.5); oval(33, 73, 3, 3, '#eef2fa', 1.5); oval(67, 73, 3, 3, '#eef2fa', 1.5); }
   // eyes, mouth, cheeks
   for (s = -1; s <= 1; s += 2) {

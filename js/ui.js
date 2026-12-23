@@ -138,7 +138,7 @@ window.CC = window.CC || {};
         });
         var beats = CC.beats(c.id).map(function (d) { return crabInfo(d).element.toLowerCase(); });
         var st = span('atk strong'), sb = document.createElement('b'); sb.textContent = 'Strong against ';
-        st.appendChild(sb); st.appendChild(document.createTextNode(beats.slice(0, -1).join(', ') + ' and ' + beats[beats.length - 1] + '.')); b.appendChild(st);
+        st.appendChild(sb); if (!beats.length) sb.textContent = 'No strengths or weaknesses.'; else st.appendChild(document.createTextNode(beats.slice(0, -1).join(', ') + ' and ' + beats[beats.length - 1] + '.')); b.appendChild(st);
         b.addEventListener('click', function () {
           var i = picked.indexOf(c.id);
           if (i >= 0) picked.splice(i, 1);
@@ -319,6 +319,7 @@ window.CC = window.CC || {};
     rime: { n: [0, 60, 120, 180, 240, 300], gap: 11, grow: 7 },
     gale: { n: [45, 165, 285], ring: true, gap: 13, grow: 12 },
     orbit: { n: [0, 180], ring: true, dot: true, gap: 14, grow: 6 },
+    tempo: { n: [0, 60], ring: true, dot: true, gap: 10, grow: 5 },
     none: { n: [0, 90, 180, 270], dot: true, gap: 8, grow: 8 }
   };
   function buildCross(id) {
@@ -370,7 +371,7 @@ window.CC = window.CC || {};
       el.firstElementChild.style.setProperty('--cd', q);
       el.classList.toggle('cooling', q > 0);
     }
-    var poor = !!(def && def.cost && me.energy < def.cost);
+    var poor = !(me.boost > 0) && !!(def && def.cost && me.energy < def.cost);
     if (changed(which + 'poor', poor)) el.classList.toggle('poor', poor);
     text(which + 'name', el.lastElementChild, (def && def.name) || '');
   }
@@ -418,7 +419,7 @@ window.CC = window.CC || {};
     var max = me.maxHp || 100, hp = Math.max(0, me.hp || 0);
     var hu = me.human; if (hu) { text('trn', els.trNum, Math.ceil(hu.hp)); bar('trb', els.trBar, hu.hp / hu.maxHp); text('aid', els.aid, (hu.potionCd > 0 ? 'Potion in ' + Math.ceil(hu.potionCd) : 'Potion ready') + ' (G)\nTrainer ' + (hu.order === 'follow' ? 'following' : 'hiding') + ' (R)\nGuard ' + (me.guardCd > 0 ? 'in ' + Math.ceil(me.guardCd) : 'ready (F)') + '\nSwap ' + (me.out ? 'gone' : me.swapCd > 0 ? 'in ' + Math.ceil(me.swapCd) : 'ready')); }
     text('hpl', els.hpLabel, crabInfo(CC.crabOf(me)).name); text('hp', els.hpNum, Math.ceil(hp)); bar('hpb', els.hpBar, hp / max);
-    text('en', els.enNum, Math.floor(me.energy || 0)); bar('enb', els.enBar, (me.energy || 0) / 100);
+    text('en', els.enNum, me.boost > 0 ? 'Unlimited ' + Math.ceil(me.boost) + 's' : Math.floor(me.energy || 0)); bar('enb', els.enBar, (me.energy || 0) / 100);
     show('burn', els.burn, me.burn > 0);
     show('wet', els.wet, me.wet > 0.35);
     show('shock', els.shock, me.shock > 0);

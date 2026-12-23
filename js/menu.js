@@ -1,4 +1,4 @@
-// The title screen: snow, the nine crabs as pixel art, and Opus, the big one.
+// The title screen: snow, the ten crabs as pixel art, and Opus, the big one.
 (function () {
   'use strict';
   const PX = 4, H = 34; // one art pixel in CSS pixels; scene height in art pixels
@@ -107,7 +107,7 @@
     g = scene.getContext('2d'); sg = snow.getContext('2d');
     opus = { x: 0, hop: 0, wave: 2, look: 0 };
     const dark = hex => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.76).toString(16).padStart(2, '0')).join('');
-    crabs = CC.CRABS.map((c, i) => ({ color: c.color, dark: dark(c.color), x: 2 + i * 11, dir: i % 2 ? 1 : -1, speed: 5 + Math.random() * 6, ph: i * 1.7, hop: 0, walk: i % 2 === 0, wait: Math.random() * 3, on: true }));
+    crabs = CC.CRABS.map((c, i) => ({ color: c.color, dark: dark(c.color), x: 2 + i * 10, dir: i % 2 ? 1 : -1, speed: 5 + Math.random() * 6, ph: i * 1.7, hop: 0, walk: i % 2 === 0, wait: Math.random() * 3, on: true }));
     document.querySelectorAll('[data-boss]').forEach(portrait);
     size(); addEventListener('resize', size);
     const at = e => { const r = scene.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; };

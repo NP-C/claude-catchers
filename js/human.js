@@ -170,7 +170,7 @@ window.CC = window.CC || {};
   const KIND = {
     magna: { name: 'Steel wall', wall: 'steel' }, fault: { name: 'Rock wall', wall: 'stone' }, rime: { name: 'Ice wall', wall: 'ice' },
     tide: { name: 'Water shell', hp: 50 }, ember: { name: 'Ring of fire', hp: 25 }, volt: { name: 'Live fence', hp: 30 }, alka: { name: 'Healing mist', hp: 15 },
-    gale: { name: 'Wind shell', hp: 40 }, orbit: { name: 'Gravity shell', hp: 40 },
+    gale: { name: 'Wind shell', hp: 40 }, orbit: { name: 'Gravity shell', hp: 40 }, tempo: { name: 'Time bubble', hp: 35 },
   };
   function guard(p, free) { // free: the trainer called for it, so it costs the crab no energy
     const h = p.human, me = p === CC.me, foe = CC.players[1 - p.id]; if (!h || !h.alive || p.hp <= 0) return;

@@ -42,7 +42,7 @@ window.CC = window.CC || {};
 
   CC.spawnPlayer = p => {
     const s = CC.spawns[p.id];
-    p.hpOf = p.crabs.map(() => p.maxHp); p.cur = 0; p.swapWait = 0; p.pick = -1; p.chill = p.stag = p.stagCd = p.slowT = p.poise = 0; p.sinceHit = 9; p.hold = null; p.out = false; p.open = p.down = p.swapCd = p.pop = p.debris = 0; p.safe = 1;
+    p.hpOf = p.crabs.map(() => p.maxHp); p.boost = 0; p.cur = 0; p.swapWait = 0; p.pick = -1; p.chill = p.stag = p.stagCd = p.slowT = p.poise = 0; p.sinceHit = 9; p.hold = null; p.out = false; p.open = p.down = p.swapCd = p.pop = p.debris = 0; p.safe = 1;
     p.pos.set(s.x, CC.world.height(s.x, s.z), s.z);
     p.vel.set(0, 0, 0);
     p.yaw = s.yaw; p.pitch = 0; p.hp = p.maxHp; p.alive = true; p.energy = 100;

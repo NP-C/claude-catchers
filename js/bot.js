@@ -27,7 +27,7 @@ window.CC = window.CC || {};
   // Launch speeds (m/s) and gravity factor used for aiming. speed 0 = aim straight.
   var BALL = {
     fireball: { v: 24, g: 1 }, boulder: { v: 30, g: 1 }, nitro: { v: 22, g: 1 },
-    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, jet: { v: 0, g: 0 }
+    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, tick: { v: 40, g: 1 }, jet: { v: 0, g: 0 }
   };
 
   // range/min in metres; hold = held stream; need = energy wanted if crabs.js data is missing
@@ -50,9 +50,11 @@ window.CC = window.CC || {};
     gale: [W('gale', false, { kind: 'direct', min: 0, range: 12, hold: true, need: 12 }),
            W('gale', true, { kind: 'flat', speed: 6, min: 0, range: 13, need: 34 })],
     orbit: [W('orbit', false, { kind: 'arc', ball: 'orb', min: 0, range: 26, need: 14 }),
-            W('orbit', true, { kind: 'strike', delay: 0.8, min: 5, range: 24, need: 36 })]
+            W('orbit', true, { kind: 'strike', delay: 0.8, min: 5, range: 24, need: 36 })],
+    tempo: [W('tempo', false, { kind: 'arc', ball: 'tick', min: 0, range: 24, need: 10 }),
+            W('tempo', true, { kind: 'direct', min: 0, range: 60, need: 40 })]
   };
-  var PREF = { ember: 6, tide: 10, fault: 14, volt: 14, alka: 14, magna: 20, rime: 14, gale: 9, orbit: 15 };
+  var PREF = { ember: 6, tide: 10, fault: 14, volt: 14, alka: 14, magna: 20, rime: 14, gale: 9, orbit: 15, tempo: 16 };
 
   var STEER = [0, 0.5, -0.5, 1.0, -1.0, 1.55, -1.55, 2.3, -2.3, PI];
 
@@ -270,6 +272,7 @@ window.CC = window.CC || {};
   function has(p, id) { return p.crabs ? p.crabs.indexOf(id) : -1; }
   function curId(p) { return p.crabs && p.crabs[p.cur]; }
 
+  function rushReady(p) { return !(p.boost > 0) && !(p.cds && p.cds.tempo && p.cds.tempo[1] > 0); }
   function targetWet(e) {
     return (e.wet || 0) > 0.3 || depth(e.pos.x, e.pos.z) > 0.1;
   }
@@ -289,6 +292,7 @@ window.CC = window.CC || {};
     else if (id === 'rime') s = (d < 26 ? 6 : 3) + (wet ? 4 : 0);
     else if (id === 'gale') s = d < 12 ? 7 : d < 16 ? 4 : 1;
     else if (id === 'orbit') s = d < 22 ? 6 : 3;
+    else if (id === 'tempo') s = rushReady(p) ? 11 : -3; // wind up, then hand over to a real fighter
     if (wet && id === 'ember') s -= 3;
     var w = WEAPONS[id];
     if (w && en < Math.min(need(w[0]), need(w[1]))) s -= 5;
@@ -345,6 +349,7 @@ window.CC = window.CC || {};
     else if (id === 'magna') pick = (S.steel || d < 9) && r < 0.35 ? b : a;
     else if (id === 'rime') pick = d > b.min && d < b.range && (wet || r < 0.25) ? b : a;
     else if (id === 'gale' || id === 'orbit') pick = d > b.min && d < b.range && r < 0.32 ? b : a;
+    else if (id === 'tempo') pick = rushReady(p) ? b : a;
     var en = p.energy == null ? 100 : p.energy;
     if (d > pick.range || d < pick.min || en < need(pick)) {
       pick = pick === a ? b : a;
@@ -422,7 +427,7 @@ window.CC = window.CC || {};
       // one short tap per shot
       S.tap = 0.07; S.tapAlt = w.alt;
       S.weapon = null;
-      S.pause = cooldown(w) + rnd(k.pause[0], k.pause[1]);
+      S.pause = (w.crab === 'tempo' && w.alt ? 0.4 : cooldown(w)) * (p.boost > 0 ? 0.5 : 1) + rnd(k.pause[0], k.pause[1]);
     }
   }
 
