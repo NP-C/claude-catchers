@@ -102,8 +102,8 @@ window.CC = window.CC || {};
       CC.game.dealt(p, amount, src, eff);
     }
     if (p.isRemote) return;
-    p.hp -= amount; p.sinceHit = 0;
-    if (!p.isHuman && !p.boss && ownerId !== p.id && src.kind !== 'fall') deter(p, amount, src);
+    p.hp -= amount; p.sinceHit = src.nibble ? Math.min(p.sinceHit, 2.5) : 0; // healing starts a second after the last nibble
+    if (!p.isHuman && !p.boss && ownerId !== p.id && src.kind !== 'fall' && !src.nibble) deter(p, amount, src);
     p.hurtGlow = 1;
     p.lastHitBy = src.kind;
     if (p === CC.me && CC.state === 'play') {
@@ -113,7 +113,7 @@ window.CC = window.CC || {};
       if (amount > 2.5) { CC.audio.play('hurt', { vol: Math.min(1, amount / 14) }); CC.fx.shake(Math.min(0.4, amount / 40)); }
     }
     if (p.isHuman) {
-      if (p.owner === CC.me && CC.state === 'play' && !(p.warnAt > CC.time - 7)) { p.warnAt = CC.time; CC.ui.toast('Your trainer is under attack!'); }
+      if (p.owner === CC.me && CC.state === 'play' && !src.nibble && !(p.warnAt > CC.time - 7)) { p.warnAt = CC.time; CC.ui.toast('Your trainer is under attack!'); }
       if (p.hp <= 0) { p.hp = 0; p.alive = false; p.owner.alive = false; CC.bus.emit('death', { p: p.owner, kind: src.kind, owner: ownerId }); }
       return;
     }
@@ -123,7 +123,7 @@ window.CC = window.CC || {};
       p.hp = 0; p.hpOf[p.cur] = 0;
       faint(p);
       p.down = 2.5; p.swapWait = 0; p.pick = -1; // out for good
-    } else if (p.swapWait > 0 && ownerId !== p.id && (p.swapHurt += amount) >= CC.SWAP.hurt) {
+    } else if (p.swapWait > 0 && ownerId !== p.id && !src.nibble && (p.swapHurt += amount) >= CC.SWAP.hurt) {
       p.swapWait = 0; p.swapCd = CC.SWAP.fail;
       if (p === CC.me) { CC.ui.toast('Swap interrupted!', '#d97757'); CC.audio.play('empty', {}); }
     }

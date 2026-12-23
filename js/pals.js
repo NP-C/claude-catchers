@@ -16,10 +16,12 @@
     return (geo = b.geo(0.075));
   }
   const tinyMat = () => CC.rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 0.7);
-  function add(m) { if (minis.length >= MAX) { const i = minis.findIndex(q => q.life < 1e8); if (i < 0) return null; minis.splice(i, 1); } m = Object.assign({ y: CC.world.surface(m.x, m.z), vx: 0, vy: 0, vz: 0, yaw: rnd(0, 6.28), s: rnd(0.8, 1.15), c: TINTS[Math.floor(Math.random() * TINTS.length)], life: 1e9, air: false, burn: 0, wait: rnd(0, 3), tx: m.x, tz: m.z, cd: rnd(0, 0.5), ph: rnd(0, 6), walk: 0 }, m); minis.push(m); return m; }
+  let pots = [];
+  const army = p => minis.reduce((n, m) => n + (m.p === p ? 1 : 0), 0), pot = p => pots[p.id] || (pots[p.id] = { left: 1 });
+  function add(m) { if (m.p && army(m.p) >= CC.NIBBLE.max) minis.splice(minis.findIndex(q => q.p === m.p), 1); if (minis.length >= MAX) return null; m = Object.assign({ y: CC.world.surface(m.x, m.z), vx: 0, vy: 0, vz: 0, yaw: rnd(0, 6.28), s: rnd(0.8, 1.15), c: TINTS[Math.floor(Math.random() * TINTS.length)], life: 1e9, air: false, burn: 0, wait: rnd(0, 3), tx: m.x, tz: m.z, cd: rnd(0, 0.5), ph: rnd(0, 6), walk: 0 }, m); minis.push(m); return m; }
   const hot = (x, z) => CC.world.fireAt(x, z) > 0.2 || CC.map === 'hell' && CC.world.waterDepth(x, z) > 0.04;
   function launch(x, y, z, r, k, skip) {
-    for (const m of minis) { if (skip != null && m.p && m.p.id === skip) continue; const dx = m.x - x, dz = m.z - z, l = Math.hypot(dx, m.y - y, dz); if (l > r) continue; const f = (1.2 - l / r) * k, h = Math.hypot(dx, dz) || 1; m.vx += dx / h * f; m.vz += dz / h * f; m.vy = Math.max(m.vy, 3 + f * 0.8); m.air = true; m.spin = rnd(-9, 9); }
+    for (const m of minis) { if (skip != null && m.p && m.p.id === skip) continue; const dx = m.x - x, dz = m.z - z, l = Math.hypot(dx, m.y - y, dz); if (l > r) continue; const f = (1.2 - l / r) * k, h = Math.hypot(dx, dz) || 1; m.vx += dx / h * f; m.vz += dz / h * f; m.vy = Math.max(m.vy, 3 + f * 0.8); m.air = true; m.spin = rnd(-9, 9); if (m.p) m.stun = 5; }
   }
   const boom = CC.explode; CC.explode = e => { boom(e); launch(e.x, e.y, e.z, e.radius * 1.5, 9); };
   CC.bus.on('faint', () => { cheer = 2.2; });
@@ -32,17 +34,20 @@
   let settled = false;
 
   function stepMini(m, dt) {
-    const W = CC.world; m.life -= dt; m.cd -= dt; let sp = 0, dx = 0, dz = 0;
+    const W = CC.world; m.life -= dt; m.cd -= dt; m.stun = Math.max(0, (m.stun || 0) - dt); m.wasLit = Math.max(0, (m.wasLit || 0) - dt); let sp = 0, dx = 0, dz = 0;
+    const foe = m.p && CC.players[1 - m.p.id]; // jets, flames and gusts drive them back for a while
+    if (foe && (foe.gusting || foe.jetting || foe.flaming)) { const x = m.x - foe.pos.x, z = m.z - foe.pos.z, l = Math.hypot(x, z) || 1; if (l < 9 && (-Math.sin(foe.yaw) * x - Math.cos(foe.yaw) * z) / l > 0.85) { m.vx = x / l * 9; m.vz = z / l * 9; m.vy = 4; m.air = true; m.spin = 8; m.stun = 4; } }
     for (const t of K.twisters) { const x = m.x - t.x, z = m.z - t.z, l = Math.hypot(x, z) || 1; if (l > 3 || m.y > 6) continue; m.air = true; m.spin = 9; m.vy += 30 * dt; m.vx += (-z / l * 30 - x / l * 16) * dt; m.vz += (x / l * 30 - z / l * 16) * dt; }
     if (m.air) { m.vy -= CC.G * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.roll = (m.roll || 0) + m.spin * dt; }
     else {
-      if (m.p) { // on the attack
+      if (m.stun > 0) m.vx = m.vz = 0; // dazed
+      else if (m.p) { // on the attack, for the rest of the match
         let t = null, bd = 60; for (const f of CC.foes(m.p)) if (f.alive && f.hp > 0) { const l = Math.hypot(f.pos.x - m.x, f.pos.z - m.z) + (f.isHuman ? 5 : 0); if (l < bd) { bd = l; t = f; } }
         if (t) {
           const a = m.ph * 2 + CC.time * 0.8, gap = t.radius + 0.15; dx = t.pos.x + Math.cos(a) * gap - m.x; dz = t.pos.z + Math.sin(a) * gap - m.z; sp = 6.8;
           if (Math.hypot(t.pos.x - m.x, t.pos.z - m.z) < t.radius + 0.85 && Math.abs(t.pos.y - m.y) < 1.7 && m.cd <= 0) {
-            m.cd = 0.7; m.vy = 3.6; m.vx = m.vz = 0; m.air = true; m.spin = 0; const hit = Math.min(m.pot.bite, m.pot.left);
-            if (hit > 0.05) { m.pot.left -= hit; CC.damage(t, hit, { owner: m.p.id, kind: 'swarm', x: m.x, y: m.y, z: m.z }); if (m.burn > 0 && !t.isRemote && t.wet < 0.5) { t.burn = Math.max(t.burn, 1.5); t.burnOwner = m.p.id; } if (Math.random() < 0.4) snd('thud', m.x, m.y, m.z, 0.25, 2.4); }
+            m.cd = CC.NIBBLE.every * rnd(0.9, 1.1); m.vy = 3.6; m.vx = m.vz = 0; m.air = true; m.spin = 0; const b = pot(m.p), hit = CC.NIBBLE.bite;
+            if (b.left >= hit) { b.left -= hit; CC.damage(t, hit, { owner: m.p.id, kind: 'swarm', nibble: true, x: m.x, y: m.y, z: m.z }); if (m.burn > 0 && !t.isRemote && t.wet < 0.5 && Math.random() < 0.25) { t.burn = Math.max(t.burn, 1.5); t.burnOwner = m.p.id; } if (Math.random() < 0.4) snd('thud', m.x, m.y, m.z, 0.25, 2.4); }
           }
         }
       } else { // pottering about
@@ -52,7 +57,7 @@
         for (const p of CC.players) if (p.alive && p.hp > 0) { const x = m.x - p.pos.x, z = m.z - p.pos.z, l = Math.hypot(x, z); if (l < 1.5) { m.tx = m.x + x / (l || 1) * 2; m.tz = m.z + z / (l || 1) * 2; m.run = 1; m.wait = 0.8; } }
         dx = m.tx - m.x; dz = m.tz - m.z; sp = m.run ? 5 : 1.7;
       }
-      if (m.burn > 0) { sp = 7; if (!m.p) { dx = Math.cos(m.ph + CC.time * 5); dz = Math.sin(m.ph + CC.time * 5); } }
+      if (m.burn > 0 && !m.stun) { sp = 7; if (!m.p) { dx = Math.cos(m.ph + CC.time * 5); dz = Math.sin(m.ph + CC.time * 5); } }
       const l = Math.hypot(dx, dz), k = l > 0.12 ? Math.min(l, sp * dt) / l : 0, nx = m.x + dx * k, nz = m.z + dz * k; m.walk = k ? sp / 5 : 0;
       if (!m.p && !m.burn && hot(nx, nz) && !hot(m.x, m.z)) { m.tx = m.x; m.tz = m.z; } else { m.x = nx; m.z = nz; }
       if (k) { const e = Math.atan2(-dx, -dz) - m.yaw; m.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 10); }
@@ -65,9 +70,9 @@
     if (m.air) { if (m.y <= g && m.vy <= 0) { m.y = g; if (m.vy < -7) { m.vy *= -0.35; m.vx *= 0.5; m.vz *= 0.5; } else { m.air = false; m.vx = m.vy = m.vz = 0; m.roll = 0; if (!m.p) { m.tx = m.x; m.tz = m.z; } } } }
     else if (m.y - g > 0.5) { m.air = true; m.spin = 0; m.vy = 0; } else m.y += (g - m.y) * Math.min(1, dt * 14);
     const wet = W.waterDepth(m.x, m.z) > 0.05;
-    if (m.burn > 0) { m.burn = wet && CC.map !== 'hell' ? 0 : Math.max(0, m.burn - dt); if (Math.random() < 0.35) CC.fx.flame(v.set(m.x, m.y + 0.4, m.z), w.set(0, 2, 0), 0.3); if (m.p && Math.random() < dt * 2.5) W.addFire(m.x, m.z, 0.5, 2.5, m.p.id); }
-    else if (m.y < g + 0.4 && hot(m.x, m.z)) { m.burn = m.p ? 6 : 2; if (m.p && !m.pot.lit) { m.pot.lit = 1; CC.foam.react(m.p.id, 'clawds', 'Flaming Clawds!', '#ff5a2c'); } }
-    if (m.p && wet && W.chargeAt(m.x, m.z) > 0.1) m.life = 0;
+    if (m.burn > 0) { m.burn = wet && CC.map !== 'hell' ? 0 : Math.max(0, m.burn - dt); m.wasLit = 12; if (Math.random() < 0.35) CC.fx.flame(v.set(m.x, m.y + 0.4, m.z), w.set(0, 2, 0), 0.3); if (m.p && Math.random() < dt * 2.5) W.addFire(m.x, m.z, 0.5, 2.5, m.p.id); }
+    else if (m.y < g + 0.4 && !(m.p && m.wasLit > 0) && hot(m.x, m.z)) { m.burn = m.p ? 6 : 2; if (m.p) { CC.foam.react(m.p.id, 'clawds', 'Flaming Clawds!', '#ff5a2c'); } }
+    if (m.p && wet && !m.stun && W.chargeAt(m.x, m.z) > 0.1) { m.stun = 5; m.vy = 5; m.air = true; m.spin = 9; }
     if (m.life <= 0) { CC.fx.dust(m.x, m.y + 0.3, m.z, 4, 0xf0bca6); return true; }
     return false;
   }
@@ -83,12 +88,12 @@
       snd('throw', m.o[0], m.o[1], m.o[2], 0.7, 1.7);
       toss(p, m, 28, 0.24, 'bop', (h, q) => {
         if (q) { CC.damage(q, D('haiku', 0), { owner: p.id, kind: 'swarm', x: m.o[0], y: h.y, z: m.o[2] }); shove(q, m.d, 3, 1); } snd('thud', h.x, h.y, h.z, 0.5, 2);
-        const x = h.x - m.d[0] * 0.4, z = h.z - m.d[2] * 0.4; add({ x, z, y: h.y, vx: -m.d[0] * 3, vz: -m.d[2] * 3, vy: 5, air: true, spin: 9, life: 5, p, pot: { left: D('haiku', 0) * 0.35, bite: 0.9 } });
+        const x = h.x - m.d[0] * 0.4, z = h.z - m.d[2] * 0.4; add({ x, z, y: h.y, vx: -m.d[0] * 3, vz: -m.d[2] * 3, vy: 5, air: true, spin: 9, p });
       });
     },
     swarm(p, m) {
-      const n = 10, pot = { left: D('haiku', 1) * 1.25, bite: D('haiku', 1) / 12 }; snd('catch', m.o[0], m.o[1], m.o[2], 1, 1.4); CC.fx.catchRing(m.o[0], m.o[1] + 0.4, m.o[2], 0xf0a58a);
-      for (let i = 0; i < n; i++) { const a = i / n * 6.28; add({ x: m.o[0] + Math.cos(a) * 0.9, z: m.o[2] + Math.sin(a) * 0.9, y: m.o[1] + 0.3, vx: m.d[0] * 5 + Math.cos(a) * 2, vz: m.d[2] * 5 + Math.sin(a) * 2, vy: rnd(4, 7), air: true, spin: 6, life: rnd(9, 11), p, pot }); }
+      const n = 10; snd('catch', m.o[0], m.o[1], m.o[2], 1, 1.4); CC.fx.catchRing(m.o[0], m.o[1] + 0.4, m.o[2], 0xf0a58a);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.28; add({ x: m.o[0] + Math.cos(a) * 0.9, z: m.o[2] + Math.sin(a) * 0.9, y: m.o[1] + 0.3, vx: m.d[0] * 5 + Math.cos(a) * 2, vz: m.d[2] * 5 + Math.sin(a) * 2, vy: rnd(4, 7), air: true, spin: 6, p }); }
     },
     chord(p, m) {
       chords.push({ o: m.o, d: m.d, t: 0 }); snd('clang', m.o[0], m.o[1], m.o[2], 0.5, 0.7 + (K.beat = ((K.beat || 0) + 1) % 4) * 0.22);
@@ -131,7 +136,7 @@
 
   function step(dt) {
     if (!settled) { settled = true; people(); } cheer = Math.max(0, cheer - dt);
-    minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
+    for (const b of pots) if (b) b.left = Math.min(2, b.left + CC.NIBBLE.rate * dt); minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
     for (const f of flying) if (f.tag === 'leaf') { // leaves ride the air: hardly any drop, and a slight curve towards a rival ahead
       const s = f.s; s.vel.y += CC.G * dt * 0.9; const sp = s.vel.length() || 1;
       for (const q of CC.foes(f.p)) { if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(s.pos); const l = v.length() || 1; if (l > 14 || v.dot(s.vel) / l / sp < 0.93) continue; s.vel.addScaledVector(v, 110 * dt / l).multiplyScalar(sp / (s.vel.length() || 1)); break; }
@@ -166,7 +171,7 @@
   function sync() {
     if (!mini) { const cube = new THREE.BoxGeometry(1, 1, 1); mini = inst(tiny(), tinyMat(), MAX + 20); glow = inst(cube, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), 500); solid = inst(cube, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 1100); mini.castShadow = solid.castShadow = mini.receiveShadow = solid.receiveShadow = true; }
     let n = 0; nG = nS = 0; const T = CC.time;
-    for (const m of minis) { const st = Math.sin(T * 22 + m.ph) * m.walk; put(n++, m.x, m.y + Math.abs(st) * 0.07, m.z, m.s * Math.min(1, m.life * 2), m.yaw, m.roll || 0, st * 0.14, m.burn > 0 ? '#8a4a34' : m.c); }
+    for (const m of minis) { const st = Math.sin(T * 22 + m.ph) * m.walk; put(n++, m.x, m.y + Math.abs(st) * 0.07, m.z, m.s * Math.min(1, m.life * 2), m.yaw, m.roll || 0, st * 0.14 + (m.stun > 0 && !m.air ? Math.sin(T * 9 + m.ph) * 0.35 : 0), m.burn > 0 ? '#8a4a34' : m.c); }
     for (const f of flying) { const s = f.s.pos; if (f.tag === 'bop' && n < mini.max) put(n++, s.x, s.y - 0.2, s.z, 1.15, T * 9, T * 14, 0, f.c); else { box(solid, s.x, s.y, s.z, 0.12, 0.12, 0.5, '#5fae74', Math.atan2(f.s.vel.x, f.s.vel.z), T * 20); box(glow, s.x, s.y, s.z, 0.14, 0.14, 0.14, '#ff9fc0', T * 9); } }
     for (const c of chords) { const k = c.t / 0.42, r = 0.4 + k * 2.6, at = v.fromArray(c.o).addScaledVector(w.fromArray(c.d), 1 + k * 11), l = Math.hypot(c.d[0], c.d[2]) || 1, sx = c.d[2] / l, sz = -c.d[0] / l, s = 0.2 * (1 - k * 0.5); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; box(glow, at.x + sx * Math.cos(a) * r, at.y + Math.sin(a) * r, at.z + sz * Math.cos(a) * r, s, s, s, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
     for (const q of drops) { const r = q.t * 15, N = 44; for (let i = 0; i < N; i++) { const a = i / N * 6.28, x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (!CC.inside(x, z)) continue; const h = 0.5 + 0.7 * Math.abs(Math.sin(i * 2.4 + T * 20)); box(glow, x, CC.world.surface(x, z) + h / 2, z, 0.34, h, 0.34, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
@@ -177,6 +182,6 @@
     for (const b of beams) { if (nG >= glow.max) break; v.copy(b.b).sub(b.a); const l = v.length(); if (l < 0.05) continue; o.position.copy(b.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(b.b); const q = b.w * (1 + Math.sin(T * 60) * 0.25); o.scale.set(q, q, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin('#fff6cf')); }
     mini.count = n; glow.count = nG; solid.count = nS; for (const m of [mini, glow, solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  function reset() { minis = []; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
-  CC.pals = { step, sync, reset, beam, tiny, tinyMat, TINTS, lin, count: () => minis.length };
+  function reset() { minis = []; pots = []; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
+  CC.pals = { step, sync, reset, beam, tiny, tinyMat, TINTS, lin, count: () => minis.length, army };
 })();

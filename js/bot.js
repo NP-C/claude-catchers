@@ -300,7 +300,7 @@ window.CC = window.CC || {};
     else if (id === 'rime') s = (d < 26 ? 6 : 3) + (wet ? 4 : 0);
     else if (id === 'gale') s = d < 12 ? 7 : d < 16 ? 4 : 1;
     else if (id === 'orbit') s = d < 22 ? 6 : 3;
-    else if (id === 'haiku') s = d < 24 ? 6.5 : 3;
+    else if (id === 'haiku') s = CC.pals.army(p) > 19 ? 1 : d < 24 ? 8 : 5; // build the swarm, then let someone else fight
     else if (id === 'sonnet') s = d < 11 ? 8 : d < 15 ? 4 : 1;
     else if (id === 'bloom') s = (d < 26 ? 6 : 3) + (p.hp < 25 ? 2 : 0);
     else if (id === 'lumen') s = d < 26 ? 6 : 2;
