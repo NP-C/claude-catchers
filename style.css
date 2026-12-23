@@ -268,11 +268,9 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
 .scrim .lede,#screen-title .lede{font-weight:600;color:#c2c0b6;text-shadow:none}
 .scrim .score{text-shadow:none}
 #screen-title{padding:24px 20px}
-#menu-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .title-col{position:relative;margin:auto;max-width:640px;text-align:center}
 #screen-title h1{font-size:clamp(40px,8vw,68px);line-height:1.05;margin:0 0 10px}
 .title-col .lede{margin-bottom:14px}
-#menu-scene{display:block;width:100%;height:136px;image-rendering:pixelated;touch-action:manipulation}
 .composer{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#30302e;border:1px solid #4a4945;border-radius:20px;padding:14px}
 .composer .btn{grid-column:1/-1}
 #screen-title .btn,.scrim .btn{font:700 17px/1.2 var(--text);background:#30302e;color:var(--foam);border-radius:12px;padding:13px 20px;box-shadow:inset 0 0 0 1px #4a4945}
@@ -295,7 +293,7 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
 .scrim .card .elem{color:#c2c0b6}
 .scrim .card .badge{color:var(--ink);font:800 15px/1 var(--text)}
 @media (max-width:560px){.composer,#screen-title .menu{grid-template-columns:1fr}}
-@media (max-height:640px){#menu-scene{height:102px;width:75%;margin:0 auto}#screen-title{padding:12px 20px}#screen-title h1{font-size:38px}.title-col .lede{margin-bottom:4px}}
+@media (max-height:640px){#screen-title{padding:12px 20px}#screen-title h1{font-size:38px}.title-col .lede{margin-bottom:4px}}
 
 /* ---- Claude look during a match ---- */
 #hud{text-shadow:0 1px 3px rgba(20,20,19,.75)}
@@ -338,7 +336,7 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
 #hud.boss #rival .bar:not(.big) b{background:#e8c468}
 .bossbtn{display:flex;align-items:center;justify-content:center;gap:12px;text-align:left}
 .composer .btn.bossbtn{grid-column:auto;padding:9px 12px;background:#1f1e1d}
-.bossbtn canvas{width:60px;height:40px;image-rendering:pixelated;flex:none}
+.bossbtn img{width:52px;height:52px;margin:-6px 0;image-rendering:pixelated;flex:none}
 .bossbtn small{display:block;font-size:13px;font-weight:700;color:#c2c0b6}
 .composer .btn.bossbtn:hover:not(:disabled){background:#3d3d3a}
 .composer .btn.bossbtn.hell{background:#2b1210;box-shadow:inset 0 0 0 1px #8e2415}
@@ -354,3 +352,28 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
 
 /* the air glows when a lot is on fire */
 #heat{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:linear-gradient(rgba(255,96,20,.26),rgba(255,70,10,.07) 55%,rgba(120,20,0,.2)),radial-gradient(ellipse at center,transparent 45%,rgba(190,40,0,.42))}
+
+/* ---- the title sits beside a live 3D scene ---- */
+#screen-title{background:linear-gradient(90deg,rgba(20,20,19,.84) 0,rgba(20,20,19,.66) 400px,rgba(20,20,19,.2) 640px,rgba(20,20,19,0) 820px);padding:24px clamp(20px,5vw,72px)}
+#screen-title .title-col{margin:auto 0;max-width:460px;text-align:left}
+#screen-title h1{font-size:clamp(52px,6.6vw,92px);line-height:.94;letter-spacing:-.03em;margin:0 0 16px}
+#screen-title .lede{color:#e8e6dc;font-size:17px;max-width:34ch;margin-bottom:22px}
+#screen-title .composer{background:rgba(31,30,29,.72);border-color:rgba(250,249,245,.14);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#screen-title .seg{background:rgba(20,20,19,.6)}
+#screen-title .seg button{font-size:14px}
+#screen-title .menu .btn{background:rgba(48,48,46,.82);font-size:15px}
+#screen-title .menu .btn:hover:not(:disabled){background:#3d3d3a}
+#screen-title .menu{grid-template-columns:1fr 1.45fr 1fr}
+#screen-title .btn.primary{font:500 23px/1.2 var(--display);padding:14px 20px}
+#settings summary{margin:0;width:max-content}
+#screen-pick,#screen-online,#screen-help{background:rgba(26,26,25,.86)}
+@media (max-width:760px),(max-aspect-ratio:21/20){
+  #screen-title{background:linear-gradient(0deg,rgba(20,20,19,.9) 0,rgba(20,20,19,.62) 52%,rgba(20,20,19,0) 72%);padding:18px 16px 14px}
+  #screen-title .title-col{margin:auto auto 0;padding-top:31vh;max-width:520px;text-align:center}
+  #screen-title h1{font-size:clamp(40px,12vw,64px);margin-bottom:8px;text-shadow:0 2px 24px rgba(20,20,19,.7)}
+  #screen-title .lede{margin:0 auto 14px;font-size:15px;text-shadow:0 1px 10px rgba(20,20,19,.9)}
+  #settings summary{margin:0 auto}
+}
+@media (max-width:560px){#screen-title .composer,#screen-title .menu{grid-template-columns:1fr 1fr}#screen-title .menu [data-go=online]{order:-1;grid-column:1/-1}#screen-title .btn{padding:10px}#screen-title .btn.primary{padding:11px;font-size:20px}#screen-title .composer{padding:10px;gap:8px}#screen-title .seg button{font-size:13px;padding:6px 2px}#screen-title .menu{gap:8px;margin-top:8px}#screen-title .bossbtn span{font-size:15px}.bossbtn{gap:8px}.bossbtn img{width:42px;height:42px}}
+@media (max-height:640px) and (min-aspect-ratio:21/20){#screen-title h1{font-size:40px}#screen-title .lede{display:none}#screen-title .composer{padding:10px;gap:7px}#screen-title .btn{padding:9px 12px}}
+@media (max-width:1100px) and (min-aspect-ratio:21/20){#screen-title .title-col{max-width:380px}#screen-title .seg button{font-size:13px;padding:7px 2px}#screen-title .bossbtn{gap:6px;padding:9px 6px}#screen-title .bossbtn img{width:40px;height:40px}#screen-title .menu .btn{font-size:14px;padding:12px 4px}#screen-title{background:linear-gradient(90deg,rgba(20,20,19,.8) 0,rgba(20,20,19,.5) 380px,rgba(20,20,19,0) 600px)}}

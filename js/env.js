@@ -281,7 +281,7 @@ window.CC = window.CC || {};
     const g = new THREE.Group(), bark = mat(0x7a5a43), trunk = new THREE.Mesh(geo.trunk, bark), crown = new THREE.Group();
     trunk.castShadow = trunk.receiveShadow = true; g.add(trunk);
     const cols = CC.winter ? ['#6f9488', '#c9d8da', '#eef4f3', '#ffffff'] : k < 0.4 ? PINKS : GREENS;
-    const kind = CC.winter ? 'w' : k < 0.4 ? 'p' : 'g', id = kind + Math.floor(k * 97) % 3, m = new THREE.Mesh(geo[id] = geo[id] || CC.vox.crown([[0, 5, 0, 1.75], [1.2, 4.3, 0.4, 1.2], [-1, 4.4, 0.75, 1.25], [0.1, 4.3, -1.15, 1.2], [0.2, 6.2, 0.1, 1.1]], 0.27, cols, id.charCodeAt(1)), mat(0xffffff, { vertexColors: true, flatShading: false }));
+    const kind = CC.winter ? 'w' : k < 0.4 ? 'p' : 'g', id = kind + Math.floor(k * 97) % 3, m = new THREE.Mesh(geo[id] = geo[id] || CC.vox.crown([[0, 5, 0, 1.75], [1.2, 4.3, 0.4, 1.2], [-1, 4.4, 0.75, 1.25], [0.1, 4.3, -1.15, 1.2], [0.2, 6.2, 0.1, 1.1]], 0.27, cols, id.charCodeAt(1)), CC.sway(mat(0xffffff, { vertexColors: true, flatShading: false }), 0.07));
     m.castShadow = m.receiveShadow = true; m.userData.c = m.material.color.clone(); crown.add(m);
     g.add(crown); g.crown = crown; g.trunk = trunk; g.rotation.y = 0; return g;
   }
@@ -293,7 +293,7 @@ window.CC = window.CC || {};
       v.box(-1, 0, -1, 3, 2, 3, '#a9c97c'); [[-1, -1, 1], [1, -1, 0], [0, -1, -1]].forEach(c => v.box(c[0], c[1], c[2], 1, 1, 1, '#7a4f3a'));
       geo.palm = v.geo(0.27, { x: 0.5, z: 0.5 });
     }
-    const m = new THREE.Mesh(geo.palm, mat(0xffffff, { vertexColors: true, flatShading: false })); m.position.y = 4.55; m.rotation.y = Math.floor(k * 8) * Math.PI / 4; m.castShadow = m.receiveShadow = true; m.userData.c = m.material.color.clone(); crown.add(m);
+    const m = new THREE.Mesh(geo.palm, CC.sway(mat(0xffffff, { vertexColors: true, flatShading: false }), 0.09)); m.position.y = 4.55; m.rotation.y = Math.floor(k * 8) * Math.PI / 4; m.castShadow = m.receiveShadow = true; m.userData.c = m.material.color.clone(); crown.add(m);
     g.add(crown); g.crown = crown; g.trunk = trunk; return g;
   }
   function tankMesh() {
@@ -361,5 +361,5 @@ window.CC = window.CC || {};
   CC.bus.on('fissure', e => { // a crack under the roots tips the tree
     for (const p of props) if (p.up && Math.hypot(p.x - e.x, p.z - e.z) < 1.9) { p.by = e.owner; p.hp = 0; want(p, e.dx, e.dz, e.owner); }
   });
-  CC.env = { init, reset, step, sync, hit, lost, act, tall, strike, trick, carry, bang, tankMesh, by(o) { lastBy = o; }, get props() { return props; } };
+  CC.env = { init, reset, step, sync, hit, lost, act, tall, strike, trick, carry, bang, tankMesh, palmMesh, by(o) { lastBy = o; }, get props() { return props; } };
 })();

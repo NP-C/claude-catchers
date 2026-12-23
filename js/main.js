@@ -310,16 +310,20 @@ window.CC = window.CC || {};
       eyeY = null;
     }
     CC.fx.sync(dt); if (CC.me) CC.ui.sync(dt);
-    CC.renderer.render(CC.scene, C);
+    const o = CC.world.mood(); o.hot = CC.weapons.tornadoes().map(w => ({ x: w.x, y: CC.world.surface(w.x, w.z) + 3, z: w.z })); o.hurt = CC.me ? Math.max(0, Math.min(1, CC.me.hurtGlow || 0)) : 0;
+    CC.post.render(CC.scene, C, dt, o);
   }
   let camR = 4.3, eyeY = null, lastQ = 'high';
 
   let warm = 0;
   function frame(now) {
     requestAnimationFrame(frame);
-    if (CC.state !== 'menu' || CC.mode === 'online') warm = Math.min(warm, 60); // menus cover the 3D scene, so rest once it has warmed up
-    else if (++warm > 90) { if (warm === 91) stopLoops(); last = now; return; }
-    tick(Math.min(0.1, (now - last) / 1000)); last = now;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (CC.state !== 'menu') { warm = Math.min(warm, 60); return tick(dt); }
+    // the title has its own little world; the arena behind it rests once it has warmed up
+    if (CC.mode === 'online' || ++warm <= 90) tick(dt); else if (warm === 91) stopLoops();
+    if (CC.settings.quality !== lastQ) { lastQ = CC.settings.quality; size(); }
+    CC.menu.draw(dt);
   }
   function tick(dt) {
     if (CC.settings.quality !== lastQ) { lastQ = CC.settings.quality; size(); }

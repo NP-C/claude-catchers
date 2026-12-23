@@ -80,7 +80,7 @@ CC.vox = { Vox: Vox, crown: crown, boulder: boulder, cloud: cloud, tower: tower 
 var MATS = null;
 function mats() {
   return MATS || (MATS = {
-    paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }),
+    paint: CC.rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }), 0.8), metal: CC.rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }), 1),
     ice: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0, transparent: true, opacity: 0.88 }), glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, transparent: true, opacity: 0.4, depthWrite: false })
   });
 }

@@ -797,11 +797,15 @@ var WATER_FS = [
   '  c *= 0.82 + 0.25 * clamp(dot(n, uSun), 0.0, 1.0);',
   '  c = mix(c, uSky, fres * 0.6);',
   '  float spec = pow(clamp(dot(reflect(-uSun, n), v), 0.0, 1.0), 90.0);',
-  '  float nz = ns(p*2.6 + vec2(t*0.35, -t*0.27)) * 0.6 + ns(p*6.0 - vec2(t*0.8, t*0.5)) * 0.4;',
+  '  vec2 pp = floor(p*6.0)/6.0;', // foam and glints sit on a grid of small squares, like the ground
+  '  float nz = ns(pp*2.6 + vec2(t*0.35, -t*0.27)) * 0.6 + ns(pp*6.0 - vec2(t*0.8, t*0.5)) * 0.4;',
   '  float edge = 1.0 - smoothstep(0.015, 0.11 + 0.03*sin(t*1.6 + p.x + p.y), vDepth);',
   '  float foam = max(edge * smoothstep(0.3, 0.62, nz), smoothstep(1.3, 3.4, vFlow) * smoothstep(0.38, 0.7, nz));',
   '  c = mix(c, uFoam, clamp(foam, 0.0, 1.0));',
-  '  c += vec3(spec);',
+  '  float ca = 1.0 - abs(ns(p*1.5 + vec2(t*0.3, t*0.18) + ns(p*0.9 - t*0.2)) * 2.0 - 1.0); ca *= 1.0 - abs(ns(p*2.1 - vec2(t*0.24, t*0.33)) * 2.0 - 1.0);',
+  '  c += uFoam * pow(ca, 5.0) * 0.42 * (1.0 - k*0.6);', // light dancing on the bottom
+  '  float gl = step(0.985, hs(floor(p*7.0) + floor(t*2.5 + hs(floor(p*7.0))*9.0)));',
+  '  c += vec3(spec) + uFoam * gl * (0.25 + fres) * 0.8;',
   '  float alpha = mix(0.5, 0.92, smoothstep(0.0, 1.0, vDepth));',
   '  alpha = max(alpha, foam*0.9) * smoothstep(0.004, 0.035, vDepth);',
   '  if (vCharge > 0.01) {',
@@ -842,10 +846,11 @@ function buildTerrain(scene) {
   geo.setAttribute('position', R.tPos); geo.setAttribute('normal', R.tNor); geo.setAttribute('color', R.tCol);
   geo.setIndex(new THREE.BufferAttribute(gridIndex(), 1));
   var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, flatShading: true });
-  mat.onBeforeCompile = function (s) { // the ground is made of little square tiles, each a slightly different tone
+  R.shade = { value: 0.2 };
+  mat.onBeforeCompile = function (s) { s.uniforms.uWind = CC.wind; s.uniforms.uShade = R.shade; // the ground is made of little square tiles, each a slightly different tone
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTile;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTile = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTile;\nfloat tileH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n{ float far = 1.0 - smoothstep(12.0, 42.0, length(vTile - cameraPosition)); vec3 q = floor(vTile * vec3(4.0, 3.0, 4.0) + 0.013); q.y *= 0.37; float a = tileH(q), b = tileH(floor(q / 3.0) + 9.0); diffuseColor.rgb *= 1.0 + far * ((a - 0.5) * 0.17 + (b - 0.5) * 0.1); }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTile;\nuniform float uWind, uShade;\nfloat tileH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat cloudN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(tileH(vec3(i, 1.0)), tileH(vec3(i + vec2(1, 0), 1.0)), f.x), mix(tileH(vec3(i + vec2(0, 1), 1.0)), tileH(vec3(i + vec2(1, 1), 1.0)), f.x), f.y); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ float far = 1.0 - smoothstep(12.0, 42.0, length(vTile - cameraPosition)); vec3 q = floor(vTile * vec3(4.0, 3.0, 4.0) + 0.013); q.y *= 0.37; float a = tileH(q), b = tileH(floor(q / 3.0) + 9.0); diffuseColor.rgb *= 1.0 + far * ((a - 0.5) * 0.17 + (b - 0.5) * 0.1); vec2 cp = floor(vTile.xz * 2.0) / 2.0; float cl = cloudN(cp * 0.09 + vec2(uWind * 0.05, uWind * 0.03)) * 0.65 + cloudN(cp * 0.21 + vec2(uWind * 0.07, 0.0)) * 0.35; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.78, 0.9), smoothstep(0.48, 0.66, cl) * uShade); }'); // clouds drift over
   };
   var mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true; mesh.castShadow = true; mesh.frustumCulled = false;
@@ -1166,6 +1171,7 @@ function buildGrove(scene) {
     for (n = 0; n < 4; n++) parts.push([(rng() - 0.5) * 1.7, top + (n ? rng() * 1.1 - 0.4 : 0.8), (rng() - 0.5) * 1.7, (n ? 1.1 : 1.6) * s, pal[(rng() * pal.length) | 0], rng() * 6]);
     R.woods.spots[R.woods.spots.length - 1].parts = parts; R.woods.spots[R.woods.spots.length - 1].top = top;
   }
+  CC.sway(R.woods.leaf.material, 0.12);
   // tall grass: three crossed blades per tuft
   var bl = new THREE.BufferGeometry(), p = [];
   for (i = 0; i < 5; i++) { a = i * 1.257; var bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16, wx = -Math.sin(a) * 0.05, wz = Math.cos(a) * 0.05; var gt = 0.5 + (i % 3) * 0.16, tx = bx * 1.5, tz = bz * 1.5; p.push(bx - wx, 0, bz - wz, bx + wx, 0, bz + wz, tx + wx, gt, tz + wz, bx - wx, 0, bz - wz, tx + wx, gt, tz + wz, tx - wx, gt, tz - wz); }
@@ -1235,8 +1241,14 @@ function theme() {
     W.hemi.color.set(reef ? 0x9cc4f0 : 0xffe6c8); W.hemi.groundColor.set(reef ? 0x4a5f8c : 0xb8643c); W.sun.color.set(reef ? 0xc4dcff : 0xffe0b0); W.sun.intensity = reef ? 0.6 : 0.95;
     u.uShallow.value.copy(col(reef ? 0x2fa6b8 : 0x6fc0a8)); u.uDeep.value.copy(col(reef ? 0x123a78 : 0x2f7a70)); u.uSky.value.copy(col(reef ? 0x5f8fd0 : 0xffdcb0)); plantHell(open);
   } else if (hell) plantHell('');
+  R.shade.value = hell || snow || open === 'reef' ? 0 : 1;
   if (g) plantGrove();
 }
+// how the finished picture should look on this map, for post.js
+W.mood = function () {
+  var snow = grove && CC.winter, reef = open === 'reef';
+  return { sun: R.sunDir, rays: hell ? 0 : reef ? 0.5 : snow ? 0.5 : 1.15, rayColor: reef ? 0x8fb4ff : 0xffdca0, glow: hell ? 1.5 : reef ? 1.5 : snow ? 0.7 : 1, thr: hell ? 0.72 : reef ? 0.64 : 0.8, heat: hell ? 1 : 0, sat: snow ? 1.05 : 1.12 };
+};
 // Spires around the rim, some with glowing seams
 function buildHell(scene) {
   var g = R.hell = new THREE.Group(); g.visible = false; scene.add(g);
@@ -1315,7 +1327,7 @@ W.init = function (scene) {
     canyon: { sand: col(0xc9744a), pale: col(0xe6a06a), wet: col(0x8a4a34), bed: col(0x6a5a48), burnt: col(0x2c1c18), ember: R.pal.ember, zap: R.pal.zap, strata: [col(0xa84e32), col(0xd08a58), col(0x8c3d2a), col(0xe0ab78)] },
     reef: { sand: col(0xa9b4cc), pale: col(0xd0d8e8), wet: col(0x6f86ac), bed: col(0x3a5a88), burnt: col(0x1c2030), ember: R.pal.ember, zap: R.pal.zap, strata: [col(0x5a6a90), col(0x44527a), col(0x7a88ac), col(0x384468)] },
     hell: { sand: col(0x4a3438), pale: col(0x6b4a48), wet: col(0x8a2a10), bed: col(0xc23a0c), burnt: col(0x120a0c), ember: R.pal.ember, zap: R.pal.zap, strata: [col(0x3a2529), col(0x2a1a1e), col(0x5a2a20), col(0x8a3014)] } };
-  R.sunDir = new THREE.Vector3(0.45, 0.72, 0.38).normalize();
+  R.sunDir = new THREE.Vector3(0.52, 0.56, 0.44).normalize();
   R.tmpP = new THREE.Vector3(); R.tmpV = new THREE.Vector3();
 
   scene.fog = new THREE.Fog(0xffe2bd, 70, 300);
@@ -1384,7 +1396,7 @@ W.sync = function (dt) {
   if (scanT >= 0.15) { scan(Math.min(scanT, 0.3)); scanT = 0; }
   flushTerrain();
   if (waterDirty) { updateWater(); waterDirty = false; }
-  R.waterMat.uniforms.uTime.value = visT;
+  R.waterMat.uniforms.uTime.value = CC.wind.value = visT;
   if (CC.camera) R.sky.position.copy(CC.camera.position);
   updateGas();
   if (grove) syncTufts(); syncDrift(dt);

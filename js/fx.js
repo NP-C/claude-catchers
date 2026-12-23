@@ -872,6 +872,7 @@ window.CC = window.CC || {};
   fx.explosion = function (x, y, z, radius, kind) {
     if (!ready || !okXYZ(x, y, z)) return;
     var rad = Math.max(0.5, Math.min(14, num(radius, 4)));
+    CC.post.shock(x, y, z, rad);
     var K = KINDS[kind] || KINDS.nitro;
     var k, i, u, v, h, sp;
     var gy = groundAt(x, z);
