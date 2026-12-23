@@ -320,6 +320,10 @@ window.CC = window.CC || {};
     gale: { n: [45, 165, 285], ring: true, gap: 13, grow: 12 },
     orbit: { n: [0, 180], ring: true, dot: true, gap: 14, grow: 6 },
     tempo: { n: [0, 60], ring: true, dot: true, gap: 10, grow: 5 },
+    haiku: { n: [60, 180, 300], dot: true, gap: 11, grow: 9 },
+    sonnet: { n: [90, 270], ring: true, gap: 15, grow: 12 },
+    bloom: { n: [0, 72, 144, 216, 288], dot: true, gap: 11, grow: 7 },
+    lumen: { n: [0, 45, 90, 135, 180, 225, 270, 315], dot: true, gap: 10, grow: 5 },
     none: { n: [0, 90, 180, 270], dot: true, gap: 8, grow: 8 }
   };
   function buildCross(id) {

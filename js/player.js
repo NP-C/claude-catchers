@@ -52,7 +52,7 @@ window.CC = window.CC || {};
     if (p.human) CC.human.spawn(p.human);
   };
 
-  const BY_KIND = { fire: 'ember', water: 'tide', earth: 'fault', electric: 'volt', ice: 'rime', wind: 'gale', gravity: 'orbit' };
+  const BY_KIND = { fire: 'ember', water: 'tide', earth: 'fault', electric: 'volt', ice: 'rime', wind: 'gale', gravity: 'orbit', swarm: 'haiku', sound: 'sonnet', plant: 'bloom', light: 'lumen' };
 
   // A knockout leaves that side's trainer open, and pumps up the crab that is still standing
   function faint(p) {

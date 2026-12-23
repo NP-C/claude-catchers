@@ -373,6 +373,7 @@ window.CC = window.CC || {};
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
   const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['nitro', 'sodium'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
+  const AT = ['strike', 'well', 'bramble', 'sunlet']; // attacks aimed at a spot
   const TORNADOES = 20;
   const spot = w => [+w.x.toFixed(2), 0, +w.z.toFixed(2)];
   function perform(p, type, m) { if (DO[type]) DO[type](p, m); }
@@ -385,7 +386,7 @@ window.CC = window.CC || {};
     const p = CC.players.find(q => q.isRemote);
     if (!p || CC.state !== 'play' || !data || !Object.prototype.hasOwnProperty.call(DO, type)) return;
     if (data.at && !okVec(data.at)) return;
-    if (type === 'strike' || type === 'well' ? !okVec(data.at) : !okVec(data.o) || !okVec(data.d)) return;
+    if (AT.includes(type) ? !okVec(data.at) : !okVec(data.o) || !okVec(data.d)) return;
     if (data.d) { const l = Math.hypot(...data.d); if (l < 0.5 || l > 1.05) return; }
     perform(p, type, data);
   });
@@ -435,6 +436,7 @@ window.CC = window.CC || {};
     if (id === 'tide' && held('fire')) { water = true; waterJet(p, dt * fast); p.fireGlow = 1; }
     if (id === 'gale' && held('fire')) { wind = true; gust(p, dt * fast); p.fireGlow = 1; }
     if (id === 'magna' && I.alt && held('alt')) { mag = true; magnet(p, dt); p.altGlow = 1; }
+    p.beaming = id === 'lumen' && held('fire'); if (p.beaming) { CC.pals.beam(p, dt * fast); p.fireGlow = 1; }
     if (p.magnet && !mag) release(p);
     p.magnet = mag; p.flaming = flame; p.jetting = water; p.gusting = wind;
   }
@@ -451,16 +453,16 @@ window.CC = window.CC || {};
     cd[i] = w.cooldown;
     if (i) p.altGlow = 1; else p.fireGlow = 1;
     const o = c.copy(eye).addScaledVector(dir, 0.75), m = { o: arr(o), d: arr(dir) };
-    if (type === 'wave' || type === 'fissure' || type === 'twister') {
+    if (type === 'wave' || type === 'fissure' || type === 'twister' || type === 'swarm' || type === 'drop') {
       const l = Math.hypot(dir.x, dir.z) || 1;
       m.d = [+(dir.x / l).toFixed(3), 0, +(dir.z / l).toFixed(3)];
       m.o = [+(p.pos.x + m.d[0] * 1.6).toFixed(3), +p.pos.y.toFixed(3), +(p.pos.z + m.d[2] * 1.6).toFixed(3)];
       if (type === 'twister') m.k = 1 + Math.floor(Math.random() * 1e9); // tells twisters thrown from one spot apart
-    } else if (type === 'strike' || type === 'well') {
-      const h = trace(eye, dir, type === 'well' ? 26 : 45, p, 0.3, true);
+    } else if (AT.includes(type)) {
+      const h = trace(eye, dir, type === 'strike' ? 45 : 26, p, 0.3, true);
       CC.keepIn(h); m.at = [h.x, h.y, h.z].map(n => +n.toFixed(2)); delete m.o; delete m.d;
     } else if (type !== 'arc') { // lobbed: aim slightly up so the crosshair is honest up close
-      const up = type === 'slug' || type === 'shard' || type === 'orb' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
+      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'leaf' || type === 'chord' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
     }
     act(p, type, m);
   }
@@ -695,7 +697,7 @@ window.CC = window.CC || {};
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
-    stepWild(dt);
+    stepWild(dt); CC.pals.step(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;
@@ -791,5 +793,5 @@ window.CC = window.CC || {};
       w.mesh.userData.anim(CC.time + w.ph, { walk: w.speed || 0, fire: 0 });
     }
   }
-  CC.weapons = { tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
+  CC.weapons = { kit: { DO, TYPES, trace, D, shove, delayed, snd, twisters }, tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
 })();

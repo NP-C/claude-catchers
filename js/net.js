@@ -6,7 +6,7 @@ window.CC = window.CC || {};
   // participant the room admits can play, whatever their edit rights.
   // Lost messages are harmless: unacknowledged actions ride along in every send until acked.
 
-  var PROTO = 'cc5';
+  var PROTO = 'cc6';
   var SEND_MS = 70;          // ~14 state sends a second
   var URGENT_MS = 50;        // a pending action may go out this soon after the last send
   var HANDSHAKE_MS = 200;
@@ -22,7 +22,7 @@ window.CC = window.CC || {};
   var ACT_RATE = 40, ACT_BURST = 60;   // incoming actions per second
   var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   var TEAM_MAX = 250;        // one character per crab and one for its health
-  var CRAB_IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo'];
+  var CRAB_IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen'];
 
   var roomApi = null, usePromise = null;
   var S = null;              // current session, null when not connected
@@ -281,7 +281,7 @@ window.CC = window.CC || {};
   function snapshot(s, v, st, t) {
     var p = Array.isArray(v.p) ? v.p : [], u = Array.isArray(v.v) ? v.v : [];
     var crabs = [];
-    if (typeof v.cr === 'string') for (var i = 0; i < v.cr.length && i < TEAM_MAX; i++) if (CRAB_IDS[v.cr[i]]) crabs.push(CRAB_IDS[v.cr[i]]);
+    if (typeof v.cr === 'string') for (var i = 0; i < v.cr.length && i < TEAM_MAX; i++) { var ci = CRAB_IDS[parseInt(v.cr[i], 36)]; if (ci) crabs.push(ci); } // one base-36 digit each
     var snap = {
       st: st,
       x: num(p[0], -40, 40, 0), y: num(p[1], -10, 60, 0), z: num(p[2], -40, 40, 0),
@@ -316,7 +316,7 @@ window.CC = window.CC || {};
     return {
       p: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], v: [r2(v.x), r2(v.y), r2(v.z)],
       yw: r2(p.yaw), pt: r2(p.pitch), hp: r2(p.hp), hu: p.human ? [r2(p.human.pos.x), r2(p.human.pos.y), r2(p.human.pos.z), r2(p.human.yaw), r2(p.human.hp), r2(p.human.vel.x), r2(p.human.vel.z), r2(p.human.burn), r2(p.human.wet), p.human.guard ? r2(p.human.guard.hp) : 0] : null, tm: (p.hpOf || []).slice(0, TEAM_MAX).map(function (h) { return String.fromCharCode(35 + Math.ceil(Math.max(0, Math.min(55, h)))); }).join(''), al: p.alive ? 1 : 0, og: p.onGround ? 1 : 0,
-      cr: (p.crabs || []).slice(0, TEAM_MAX).map(function (id) { return CRAB_IDS.indexOf(id); }).filter(function (k) { return k >= 0; }).join(''), cu: p.cur | 0, en: r2(p.energy), bu: r2(p.burn),
+      cr: (p.crabs || []).slice(0, TEAM_MAX).map(function (id) { return CRAB_IDS.indexOf(id); }).filter(function (k) { return k >= 0; }).map(function (k) { return k.toString(36); }).join(''), cu: p.cur | 0, en: r2(p.energy), bu: r2(p.burn),
       sh: r2(p.shock), we: r2(p.wet), f: i.fire && !busy ? 1 : 0, g: i.alt && !busy ? 1 : 0,
       sc: p.score | 0, ro: localRound()
     };

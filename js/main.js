@@ -54,7 +54,7 @@ window.CC = window.CC || {};
     build((Math.random() * 1e6) | 0);
   }
   function build(seed) {
-    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.human.clear();
+    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.human.clear();
     for (const p of CC.players) { CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
     if (CC.boss) CC.boss.reset();
     deadT = 0; over = null;
@@ -257,7 +257,7 @@ window.CC = window.CC || {};
 
   function draw(dt) {
     const C = CC.camera;
-    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
+    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
     for (const p of CC.players) if (p.rig) {
       const id = CC.crabOf(p), out = p.hp <= 0 || !p.alive, sp = Math.hypot(p.vel.x, p.vel.z);
       if (id !== p.shown) { // sent out

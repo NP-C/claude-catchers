@@ -171,6 +171,7 @@ window.CC = window.CC || {};
     magna: { name: 'Steel wall', wall: 'steel' }, fault: { name: 'Rock wall', wall: 'stone' }, rime: { name: 'Ice wall', wall: 'ice' },
     tide: { name: 'Water shell', hp: 50 }, ember: { name: 'Ring of fire', hp: 25 }, volt: { name: 'Live fence', hp: 30 }, alka: { name: 'Healing mist', hp: 15 },
     gale: { name: 'Wind shell', hp: 40 }, orbit: { name: 'Gravity shell', hp: 40 }, tempo: { name: 'Time bubble', hp: 35 },
+    haiku: { name: 'Clawd pile', hp: 45 }, sonnet: { name: 'Sound shell', hp: 35 }, bloom: { name: 'Healing leaves', hp: 20 }, lumen: { name: 'Light shell', hp: 40 },
   };
   function guard(p, free) { // free: the trainer called for it, so it costs the crab no energy
     const h = p.human, me = p === CC.me, foe = CC.players[1 - p.id]; if (!h || !h.alive || p.hp <= 0) return;
@@ -212,10 +213,10 @@ window.CC = window.CC || {};
     const foe = CC.players[1 - h.side], W = CC.world, r = foe ? Math.hypot(foe.pos.x - h.pos.x, foe.pos.z - h.pos.z) : 99;
     if (!h.isRemote) {
       if (g.id === 'tide') h.burn = 0;
-      if (g.id === 'alka') { h.hp = Math.min(h.maxHp, h.hp + 5 * dt); h.burn = 0; }
+      if (g.id === 'alka' || g.id === 'bloom') { h.hp = Math.min(h.maxHp, h.hp + 5 * dt); h.burn = 0; }
     }
     if (foe && !foe.isRemote && foe.hp > 0 && r < 4 && (g.id === 'gale' || g.id === 'tide')) { const k = 26 * dt / (r || 1); foe.vel.x += (foe.pos.x - h.pos.x) * k; foe.vel.z += (foe.pos.z - h.pos.z) * k; }
-    if (g.id === 'gale' || g.id === 'orbit') for (const b of CC.bodies.list) { // shots bend around them
+    if (g.id === 'gale' || g.id === 'orbit' || g.id === 'sonnet') for (const b of CC.bodies.list) { // shots bend around them
       if (!b.alive || b.owner !== foe.id) continue; const x = b.pos.x - h.pos.x, z = b.pos.z - h.pos.z, q = Math.hypot(x, z); if (q > 4.5 || q < 0.1) continue;
       const push = (g.id === 'gale' ? 130 : 90) * dt / q; b.vel.x += x * push - z * push * 0.8; b.vel.z += z * push + x * push * 0.8;
     }

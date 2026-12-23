@@ -1,0 +1,182 @@
+// Tiny Clawds that live in every arena, and the attacks of Haiku, Sonnet, Bloom and Lumen.
+(function () {
+  'use strict';
+  const CC = window.CC, K = CC.weapons.kit, { DO, trace, D, shove, delayed, snd } = K;
+  const TINTS = ['#d97757', '#d97757', '#e59a7e', '#f0bca6', '#6a9bcc', '#8fae6a', '#faf3e6', '#e8b45a'], MAX = 90;
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), o = new THREE.Object3D(), col = new THREE.Color();
+  const rnd = (a, b) => a + Math.random() * (b - a), H = n => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
+  const lins = {}, lin = c => lins[c] || (lins[c] = new THREE.Color(c).convertSRGBToLinear());
+  let minis = [], flying = [], chords = [], drops = [], brambles = [], suns = [], beams = [], geo, mini, glow, solid, nG = 0, nS = 0, cheer = 0;
+
+  /* ---------- the tiny Clawd ---------- */
+  function tiny() { // white, so each one can be tinted; the eyes stay dark
+    if (geo) return geo; const b = new CC.vox.Vox();
+    b.box(-3, 2, -2, 6, 4, 4, '#ffffff').box(-3, 2, -2, 6, 1, 4, '#dcd2cc').both(3, 3, -1, 1, 2, 2, '#f4ece6').both(2, 0, -2, 1, 2, 1, '#d2c6bf').both(2, 0, 1, 1, 2, 1, '#d2c6bf').both(0, 0, -1, 1, 2, 1, '#d2c6bf');
+    b.set(-2, 4, -2, '#1f1e1d').set(1, 4, -2, '#1f1e1d').set(-2, 3, -2, '#1f1e1d').set(1, 3, -2, '#1f1e1d');
+    return (geo = b.geo(0.075));
+  }
+  const tinyMat = () => CC.rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 0.7);
+  function add(m) { if (minis.length >= MAX) { const i = minis.findIndex(q => q.life < 1e8); if (i < 0) return null; minis.splice(i, 1); } m = Object.assign({ y: CC.world.surface(m.x, m.z), vx: 0, vy: 0, vz: 0, yaw: rnd(0, 6.28), s: rnd(0.8, 1.15), c: TINTS[Math.floor(Math.random() * TINTS.length)], life: 1e9, air: false, burn: 0, wait: rnd(0, 3), tx: m.x, tz: m.z, cd: rnd(0, 0.5), ph: rnd(0, 6), walk: 0 }, m); minis.push(m); return m; }
+  const hot = (x, z) => CC.world.fireAt(x, z) > 0.2 || CC.map === 'hell' && CC.world.waterDepth(x, z) > 0.04;
+  function launch(x, y, z, r, k, skip) {
+    for (const m of minis) { if (skip != null && m.p && m.p.id === skip) continue; const dx = m.x - x, dz = m.z - z, l = Math.hypot(dx, m.y - y, dz); if (l > r) continue; const f = (1.2 - l / r) * k, h = Math.hypot(dx, dz) || 1; m.vx += dx / h * f; m.vz += dz / h * f; m.vy = Math.max(m.vy, 3 + f * 0.8); m.air = true; m.spin = rnd(-9, 9); }
+  }
+  const boom = CC.explode; CC.explode = e => { boom(e); launch(e.x, e.y, e.z, e.radius * 1.5, 9); };
+  CC.bus.on('faint', () => { cheer = 2.2; });
+
+  function people() { // the ones that live here, and three that follow each trainer about
+    const n = CC.settings.quality === 'low' ? 8 : CC.map === 'grove' ? 16 : 24;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 12; k++) { const x = rnd(-1, 1) * CC.ARENA * 0.85, z = rnd(-1, 1) * CC.ARENA * 0.85; if (!CC.inside(x, z, 1) || hot(x, z) || CC.world.waterDepth(x, z) > 0.3) continue; add({ x, z, hx: x, hz: z }); break; }
+    for (const p of CC.players) if (p.human && !p.boss) for (let i = 0; i < 3; i++) add({ x: p.human.pos.x + rnd(-1.5, 1.5), z: p.human.pos.z + rnd(-1.5, 1.5), fan: p, s: rnd(0.7, 0.9), c: p.id ? '#d97757' : '#6a9bcc' });
+  }
+  let settled = false;
+
+  function stepMini(m, dt) {
+    const W = CC.world; m.life -= dt; m.cd -= dt; let sp = 0, dx = 0, dz = 0;
+    for (const t of K.twisters) { const x = m.x - t.x, z = m.z - t.z, l = Math.hypot(x, z) || 1; if (l > 3 || m.y > 6) continue; m.air = true; m.spin = 9; m.vy += 30 * dt; m.vx += (-z / l * 30 - x / l * 16) * dt; m.vz += (x / l * 30 - z / l * 16) * dt; }
+    if (m.air) { m.vy -= CC.G * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.roll = (m.roll || 0) + m.spin * dt; }
+    else {
+      if (m.p) { // on the attack
+        let t = null, bd = 60; for (const f of CC.foes(m.p)) if (f.alive && f.hp > 0) { const l = Math.hypot(f.pos.x - m.x, f.pos.z - m.z) + (f.isHuman ? 5 : 0); if (l < bd) { bd = l; t = f; } }
+        if (t) {
+          const a = m.ph * 2 + CC.time * 0.8, gap = t.radius + 0.15; dx = t.pos.x + Math.cos(a) * gap - m.x; dz = t.pos.z + Math.sin(a) * gap - m.z; sp = 6.8;
+          if (Math.hypot(t.pos.x - m.x, t.pos.z - m.z) < t.radius + 0.85 && Math.abs(t.pos.y - m.y) < 1.7 && m.cd <= 0) {
+            m.cd = 0.7; m.vy = 3.6; m.vx = m.vz = 0; m.air = true; m.spin = 0; const hit = Math.min(m.pot.bite, m.pot.left);
+            if (hit > 0.05) { m.pot.left -= hit; CC.damage(t, hit, { owner: m.p.id, kind: 'swarm', x: m.x, y: m.y, z: m.z }); if (m.burn > 0 && !t.isRemote && t.wet < 0.5) { t.burn = Math.max(t.burn, 1.5); t.burnOwner = m.p.id; } if (Math.random() < 0.4) snd('thud', m.x, m.y, m.z, 0.25, 2.4); }
+          }
+        }
+      } else { // pottering about
+        if (m.fan && m.fan.human) { const h = m.fan.human.pos; m.hx = h.x; m.hz = h.z; if (Math.hypot(h.x - m.x, h.z - m.z) > 3.4 && m.wait > 0.2) { m.wait = 1; m.tx = h.x + rnd(-1.6, 1.6); m.tz = h.z + rnd(-1.6, 1.6); m.run = 1; } }
+        if ((m.wait -= dt) < 0) { m.wait = rnd(1.2, 4.5); m.run = 0; if (Math.random() < 0.7) { const a = rnd(0, 6.28), r = rnd(0.5, m.fan ? 2 : 4); m.tx = m.hx + Math.cos(a) * r; m.tz = m.hz + Math.sin(a) * r; } else { m.vy = 3; m.air = true; m.spin = 0; m.vx = m.vz = 0; } }
+        if (cheer > 0 && Math.random() < dt * 3) { m.vy = rnd(3, 4.5); m.vx = m.vz = 0; m.air = true; m.spin = 0; }
+        for (const p of CC.players) if (p.alive && p.hp > 0) { const x = m.x - p.pos.x, z = m.z - p.pos.z, l = Math.hypot(x, z); if (l < 1.5) { m.tx = m.x + x / (l || 1) * 2; m.tz = m.z + z / (l || 1) * 2; m.run = 1; m.wait = 0.8; } }
+        dx = m.tx - m.x; dz = m.tz - m.z; sp = m.run ? 5 : 1.7;
+      }
+      if (m.burn > 0) { sp = 7; if (!m.p) { dx = Math.cos(m.ph + CC.time * 5); dz = Math.sin(m.ph + CC.time * 5); } }
+      const l = Math.hypot(dx, dz), k = l > 0.12 ? Math.min(l, sp * dt) / l : 0, nx = m.x + dx * k, nz = m.z + dz * k; m.walk = k ? sp / 5 : 0;
+      if (!m.p && !m.burn && hot(nx, nz) && !hot(m.x, m.z)) { m.tx = m.x; m.tz = m.z; } else { m.x = nx; m.z = nz; }
+      if (k) { const e = Math.atan2(-dx, -dz) - m.yaw; m.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 10); }
+    }
+    CC.keepIn(m, 0.5);
+    let g = W.surface(m.x, m.z);
+    for (const b of CC.bodies.blocks) if (b.alive && Math.abs(b.x - m.x) < b.half + 0.12 && Math.abs(b.z - m.z) < b.half + 0.12) { // hop on low things, walk around tall ones
+      const top = b.y + b.half; if (top - m.y < 1.3) { if (top > g) g = top; } else if (b.y - b.half < m.y + 0.4) { const x = m.x - b.x, z = m.z - b.z; if (Math.abs(x) > Math.abs(z)) m.x = b.x + Math.sign(x) * (b.half + 0.14); else m.z = b.z + Math.sign(z) * (b.half + 0.14); if (!m.p) { m.tx = m.x; m.tz = m.z; } }
+    }
+    if (m.air) { if (m.y <= g && m.vy <= 0) { m.y = g; if (m.vy < -7) { m.vy *= -0.35; m.vx *= 0.5; m.vz *= 0.5; } else { m.air = false; m.vx = m.vy = m.vz = 0; m.roll = 0; if (!m.p) { m.tx = m.x; m.tz = m.z; } } } }
+    else if (m.y - g > 0.5) { m.air = true; m.spin = 0; m.vy = 0; } else m.y += (g - m.y) * Math.min(1, dt * 14);
+    const wet = W.waterDepth(m.x, m.z) > 0.05;
+    if (m.burn > 0) { m.burn = wet && CC.map !== 'hell' ? 0 : Math.max(0, m.burn - dt); if (Math.random() < 0.35) CC.fx.flame(v.set(m.x, m.y + 0.4, m.z), w.set(0, 2, 0), 0.3); if (m.p && Math.random() < dt * 2.5) W.addFire(m.x, m.z, 0.5, 2.5, m.p.id); }
+    else if (m.y < g + 0.4 && hot(m.x, m.z)) { m.burn = m.p ? 6 : 2; if (m.p && !m.pot.lit) { m.pot.lit = 1; CC.foam.react(m.p.id, 'clawds', 'Flaming Clawds!', '#ff5a2c'); } }
+    if (m.p && wet && W.chargeAt(m.x, m.z) > 0.1) m.life = 0;
+    if (m.life <= 0) { CC.fx.dust(m.x, m.y + 0.3, m.z, 4, 0xf0bca6); return true; }
+    return false;
+  }
+
+  /* ---------- attacks ---------- */
+  function toss(p, m, speed, size, tag, hit) {
+    const s = CC.bodies.spawn({ shape: 'sphere', size, pos: v.fromArray(m.o), vel: w.fromArray(m.d).multiplyScalar(speed), mat: 'stone', life: 4, owner: p.id, tag }); if (!s) return; s.hidden = true;
+    s.onHit = (body, h) => { if (body.done) return; body.done = true; hit(h, h.other && h.other.input ? h.other : null); if (h.other && h.other.half) CC.bodies.hitBlock(h.other, 20, w.fromArray(m.d), p.id); delayed.push({ t: 0, fn: () => CC.bodies.remove(body) }); };
+    flying.push({ s, p, tag, c: TINTS[Math.floor(Math.random() * 4)] });
+  }
+  Object.assign(DO, {
+    bop(p, m) { // a tiny Clawd, thrown. It gets up and joins in
+      snd('throw', m.o[0], m.o[1], m.o[2], 0.7, 1.7);
+      toss(p, m, 28, 0.24, 'bop', (h, q) => {
+        if (q) { CC.damage(q, D('haiku', 0), { owner: p.id, kind: 'swarm', x: m.o[0], y: h.y, z: m.o[2] }); shove(q, m.d, 3, 1); } snd('thud', h.x, h.y, h.z, 0.5, 2);
+        const x = h.x - m.d[0] * 0.4, z = h.z - m.d[2] * 0.4; add({ x, z, y: h.y, vx: -m.d[0] * 3, vz: -m.d[2] * 3, vy: 5, air: true, spin: 9, life: 5, p, pot: { left: D('haiku', 0) * 0.35, bite: 0.9 } });
+      });
+    },
+    swarm(p, m) {
+      const n = 10, pot = { left: D('haiku', 1) * 1.25, bite: D('haiku', 1) / 12 }; snd('catch', m.o[0], m.o[1], m.o[2], 1, 1.4); CC.fx.catchRing(m.o[0], m.o[1] + 0.4, m.o[2], 0xf0a58a);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.28; add({ x: m.o[0] + Math.cos(a) * 0.9, z: m.o[2] + Math.sin(a) * 0.9, y: m.o[1] + 0.3, vx: m.d[0] * 5 + Math.cos(a) * 2, vz: m.d[2] * 5 + Math.sin(a) * 2, vy: rnd(4, 7), air: true, spin: 6, life: rnd(9, 11), p, pot }); }
+    },
+    chord(p, m) {
+      chords.push({ o: m.o, d: m.d, t: 0 }); snd('clang', m.o[0], m.o[1], m.o[2], 0.5, 0.7 + (K.beat = ((K.beat || 0) + 1) % 4) * 0.22);
+      const at = new THREE.Vector3().fromArray(m.o);
+      for (const q of CC.foes(p)) {
+        if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(at); const l = v.length() || 1; if (l > 13) continue; v.multiplyScalar(1 / l); if (v.x * m.d[0] + v.y * m.d[1] + v.z * m.d[2] < 0.9 - 0.25 / l) continue;
+        const h = trace(at, v.clone(), l + 0.5, p, 0.15); if (h.kind !== 'player' || h.player !== q) continue;
+        CC.damage(q, D('sonnet', 0) * CC.clamp(1.25 - l / 22, 0.6, 1.1), { owner: p.id, kind: 'sound', x: m.o[0], y: m.o[1], z: m.o[2] }); shove(q, m.d, q.isHuman ? 2 : 5, 1);
+      }
+      const x = m.o[0] + m.d[0] * 5, y = m.o[1] + m.d[1] * 5, z = m.o[2] + m.d[2] * 5; launch(x, y, z, 3.5, 5, p.id); CC.combos.shatter(x, z, 2.4); CC.world.douse(x, z, 1.4); CC.env.by(p.id); CC.bodies.blast(x, y, z, 3.2, 70); CC.env.by(null);
+    },
+    drop(p, m) { const x = m.o[0] - m.d[0] * 1.6, z = m.o[2] - m.d[2] * 1.6, y = CC.world.surface(x, z); drops.push({ p, x, z, y, t: 0, hit: {} }); snd('bigboom', x, y, z, 0.8, 0.55); CC.post.shock(x, y + 0.5, z, 6); CC.env.by(p.id); CC.bodies.blast(x, y - 0.5, z, 8, 170); CC.env.by(null); CC.fx.shake(0.3); },
+    leaf(p, m) {
+      snd('throw', m.o[0], m.o[1], m.o[2], 0.6, 1.9);
+      toss(p, m, 50, 0.24, 'leaf', (h, q) => { CC.fx.dust(h.x, h.y, h.z, 4, 0x8fd0a0); if (!q) return; CC.damage(q, D('bloom', 0), { owner: p.id, kind: 'plant', x: m.o[0], y: h.y, z: m.o[2] }); if (!p.isRemote && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + D('bloom', 0) * 0.3); });
+    },
+    bramble(p, m) { const wet = CC.map !== 'hell' && CC.world.waterDepth(m.at[0], m.at[2]) > 0.04; brambles.push({ p, x: m.at[0], z: m.at[2], t: 0, R: wet ? 5.4 : 3.9, fire: 0, k: Math.floor(m.at[0] * 7 + m.at[2] * 13) }); snd('rock', m.at[0], m.at[1], m.at[2], 0.6, 1.6); if (wet) CC.foam.react(p.id, 'grow', 'Watered brambles!', '#8fd0a0'); },
+    sunlet(p, m) { suns.push({ p, x: m.at[0], y: m.at[1] + 3, z: m.at[2], t: 0, cd: 0.6 }); snd('catch', m.at[0], m.at[1], m.at[2], 0.8, 0.7); },
+  });
+  Object.assign(K.TYPES, { haiku: ['bop', 'swarm'], sonnet: ['chord', 'drop'], bloom: ['leaf', 'bramble'], lumen: [null, 'sunlet'] });
+
+  // Light bounces off steel and ice, and each bounce leans towards a rival it can see
+  const mirror = h => { const k = h.body || h.block; return k && (k.mat === 'steel' || k.mat === 'ice') ? k : null; };
+  function beam(p, dt) {
+    CC.eye(p, eye); CC.aim(p, dir); const at = eye.clone(), d = dir.clone(); let from = p.muzzle.clone(), h, k, n = 0;
+    p.tick = (p.tick || 0) + dt; const pulse = p.tick > 0.12; if (pulse) p.tick = 0;
+    for (; n < 5; n++) {
+      h = trace(at, d, n ? 18 : 28, p, 0.12, true); const end = new THREE.Vector3(h.x, h.y, h.z); beams.push({ a: from, b: end, t: 0.05, w: 0.09 });
+      if (h.kind === 'player') { CC.damage(h.player, D('lumen', 0) * dt * (n ? 1.35 : 1), { owner: p.id, kind: 'light', x: from.x, y: from.y, z: from.z }); if (n && pulse) CC.foam.react(p.id, 'mirror', 'Trick shot!', '#ffe48a'); }
+      if (!(k = mirror(h))) break;
+      const c = k.pos || k; v.set(h.x - c.x, h.y - c.y, h.z - c.z); if (k.shape !== 'sphere') { const X = Math.abs(v.x), Y = Math.abs(v.y), Z = Math.abs(v.z); v.set(X > Y && X > Z ? Math.sign(v.x) : 0, Y >= X && Y > Z ? Math.sign(v.y) : 0, Z >= X && Z >= Y ? Math.sign(v.z) : 0); }
+      v.normalize(); d.addScaledVector(v, -2 * d.dot(v)).normalize(); at.copy(end).addScaledVector(v, 0.12); from = end;
+      for (const f of CC.foes(p)) { if (!f.alive || f.hp <= 0) continue; w.set(f.pos.x, f.pos.y + f.height * 0.5, f.pos.z).sub(at); const l = w.length(); if (l > 16 || l < 0.2) continue; w.multiplyScalar(1 / l); if (w.dot(v) < 0.05) continue; const s = trace(at, w.clone(), l + 0.4, p, 0.1); if (s.kind === 'player') { d.copy(w); break; } }
+      if (Math.random() < 0.3) CC.fx.sparks(h.x, h.y, h.z, 1, 0xffffff);
+    }
+    if (!pulse) return; CC.fx.sparks(h.x, h.y, h.z, 2, 0xfff0b0); if (Math.random() < 0.25) snd('zap', p.pos.x, p.pos.y, p.pos.z, 0.25, 2.2);
+    if (h.kind === 'ground' && Math.random() < 0.4) CC.world.addFire(h.x, h.z, 0.5, 2, p.id); if (h.kind === 'water') CC.world.boil(h.x, h.z, 0.8, 0.12); CC.foam.light(h.x, h.y, h.z, 0.6, p.id);
+    if (h.body && h.body.mat === 'wood') CC.bodies.ignite(h.body); if (h.block && (h.block.mat === 'wood' || h.block.prop)) CC.bodies.hitBlock(h.block, 7, dir, p.id);
+  }
+
+  function step(dt) {
+    if (!settled) { settled = true; people(); } cheer = Math.max(0, cheer - dt);
+    minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
+    for (const f of flying) if (f.tag === 'leaf') { // leaves ride the air: hardly any drop, and a slight curve towards a rival ahead
+      const s = f.s; s.vel.y += CC.G * dt * 0.9; const sp = s.vel.length() || 1;
+      for (const q of CC.foes(f.p)) { if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(s.pos); const l = v.length() || 1; if (l > 14 || v.dot(s.vel) / l / sp < 0.93) continue; s.vel.addScaledVector(v, 110 * dt / l).multiplyScalar(sp / (s.vel.length() || 1)); break; }
+    }
+    chords = chords.filter(c => (c.t += dt) < 0.42); beams = beams.filter(b => (b.t -= dt) > 0);
+    drops = drops.filter(q => {
+      q.t += dt; const r = q.t * 15; for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; CC.world.douse(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 1.2); }
+      for (const f of CC.foes(q.p)) { if (!f.alive || f.hp <= 0 || q.hit[f.id]) continue; const dx = f.pos.x - q.x, dz = f.pos.z - q.z, l = Math.hypot(dx, dz) || 1; if (Math.abs(l - r) > 1 || f.pos.y > CC.world.surface(f.pos.x, f.pos.z) + 1) continue; // jump over it
+        q.hit[f.id] = 1; CC.damage(f, D('sonnet', 1) * CC.clamp(1.2 - l / 24, 0.6, 1.1), { owner: q.p.id, kind: 'sound', x: q.x, y: q.y, z: q.z }); shove(f, [dx / l, 0, dz / l], f.isHuman ? 2 : 6, f.isHuman ? 1 : 7.5); }
+      if (!q.mid && r > 6) { q.mid = 1; launch(q.x, q.y, q.z, 11, 6, q.p.id); CC.combos.shatter(q.x, q.z, 9); } return r < 12;
+    });
+    brambles = brambles.filter(b => {
+      b.t += dt; const g = Math.min(1, b.t * 2.2), R = b.R * g, id = b.p.id;
+      for (const f of CC.foes(b.p)) if (f.alive && f.hp > 0 && Math.hypot(f.pos.x - b.x, f.pos.z - b.z) < R && f.pos.y < CC.world.surface(f.pos.x, f.pos.z) + 1.1) { CC.damage(f, D('bloom', 1) / 3 * dt, { owner: id, kind: 'plant', x: b.x, y: 0, z: b.z }); if (!f.isRemote) { f.slowT = Math.max(f.slowT || 0, 0.3); f.vel.x *= 1 - 2.5 * dt; f.vel.z *= 1 - 2.5 * dt; } }
+      if (!b.fire) { for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, l = Math.random() * R; if (CC.world.fireAt(b.x + Math.cos(a) * l, b.z + Math.sin(a) * l) > 0.2) { b.fire = 1; b.t = Math.max(b.t, 6.4); CC.foam.react(id, 'bush', 'Burning brambles!', '#ff5a2c'); break; } } }
+      else if ((b.f = (b.f || 0) - dt) < 0) { b.f = 0.3; CC.world.addFire(b.x, b.z, b.R, 4, id); }
+      return b.t < 8.5;
+    });
+    suns = suns.filter(s => {
+      s.t += dt; if ((s.cd -= dt) < 0) { s.cd = 0.55; const at = new THREE.Vector3(s.x, s.y, s.z); let t = null, bd = 11;
+        for (const f of CC.foes(s.p)) { if (!f.alive || f.hp <= 0) continue; v.set(f.pos.x, f.pos.y + f.height * 0.5, f.pos.z).sub(at); const l = v.length(); if (l > bd) continue; v.multiplyScalar(1 / l); const h = trace(at, v.clone(), l + 0.4, s.p, 0.1); if (h.kind === 'player' && h.player === f) { bd = l; t = h; } }
+        if (t) { beams.push({ a: at, b: new THREE.Vector3(t.x, t.y, t.z), t: 0.16, w: 0.12 }); CC.damage(t.player, D('lumen', 1) / 6.5, { owner: s.p.id, kind: 'light', x: s.x, y: s.y, z: s.z }); CC.fx.sparks(t.x, t.y, t.z, 5, 0xfff0b0); snd('zap', s.x, s.y, s.z, 0.35, 1.9); }
+      }
+      return s.t < 5.2;
+    });
+  }
+
+  /* ---------- drawing: everything is made of little cubes ---------- */
+  function box(m, x, y, z, sx, sy, sz, c, ry, rz) { const g = m === glow, n = g ? nG : nS; if (n >= m.max) return; o.position.set(x, y, z); o.rotation.set(0, ry || 0, rz || 0); o.scale.set(sx, sy, sz); o.updateMatrix(); m.setMatrixAt(n, o.matrix); m.setColorAt(n, lin(c)); if (g) nG++; else nS++; }
+  function inst(g, mat, max) { const m = new THREE.InstancedMesh(g, mat, max); m.max = max; m.frustumCulled = false; m.setColorAt(0, col); CC.scene.add(m); return m; }
+  function put(n, x, y, z, s, yaw, roll, hop, c) { o.position.set(x, y, z); o.rotation.set(roll, yaw, hop, 'YXZ'); o.scale.setScalar(s); o.updateMatrix(); mini.setMatrixAt(n, o.matrix); mini.setColorAt(n, lin(c)); }
+  function sync() {
+    if (!mini) { const cube = new THREE.BoxGeometry(1, 1, 1); mini = inst(tiny(), tinyMat(), MAX + 20); glow = inst(cube, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), 500); solid = inst(cube, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 1100); mini.castShadow = solid.castShadow = mini.receiveShadow = solid.receiveShadow = true; }
+    let n = 0; nG = nS = 0; const T = CC.time;
+    for (const m of minis) { const st = Math.sin(T * 22 + m.ph) * m.walk; put(n++, m.x, m.y + Math.abs(st) * 0.07, m.z, m.s * Math.min(1, m.life * 2), m.yaw, m.roll || 0, st * 0.14, m.burn > 0 ? '#8a4a34' : m.c); }
+    for (const f of flying) { const s = f.s.pos; if (f.tag === 'bop' && n < mini.max) put(n++, s.x, s.y - 0.2, s.z, 1.15, T * 9, T * 14, 0, f.c); else { box(solid, s.x, s.y, s.z, 0.12, 0.12, 0.5, '#5fae74', Math.atan2(f.s.vel.x, f.s.vel.z), T * 20); box(glow, s.x, s.y, s.z, 0.14, 0.14, 0.14, '#ff9fc0', T * 9); } }
+    for (const c of chords) { const k = c.t / 0.42, r = 0.4 + k * 2.6, at = v.fromArray(c.o).addScaledVector(w.fromArray(c.d), 1 + k * 11), l = Math.hypot(c.d[0], c.d[2]) || 1, sx = c.d[2] / l, sz = -c.d[0] / l, s = 0.2 * (1 - k * 0.5); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; box(glow, at.x + sx * Math.cos(a) * r, at.y + Math.sin(a) * r, at.z + sz * Math.cos(a) * r, s, s, s, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
+    for (const q of drops) { const r = q.t * 15, N = 44; for (let i = 0; i < N; i++) { const a = i / N * 6.28, x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (!CC.inside(x, z)) continue; const h = 0.5 + 0.7 * Math.abs(Math.sin(i * 2.4 + T * 20)); box(glow, x, CC.world.surface(x, z) + h / 2, z, 0.34, h, 0.34, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
+    for (const b of brambles) { const g = Math.min(1, b.t * 2.2) * Math.min(1, (8.5 - b.t) * 1.5), N = b.R > 5 ? 44 : 28; for (let i = 0; i < N; i++) { const a = i * 2.4 + b.k, r = b.R * Math.sqrt((i + 0.5) / N), tall = (0.6 + H(i + b.k) * 0.9) * g, ln = H(i * 3 + b.k) * 6.28; let x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, y = CC.world.surface(x, z);
+      for (let j = 0; j < 4; j++) { box(solid, x, y + tall * 0.125, z, 0.2 - j * 0.03, tall * 0.3, 0.2 - j * 0.03, b.fire ? (j & 1 ? '#3a2a22' : '#5a3a28') : j & 1 ? '#4f8f5c' : '#6fb27c', ln); y += tall * 0.25; x += Math.cos(ln + Math.sin(T * 2 + i) * 0.4) * 0.13 * j; z += Math.sin(ln + Math.sin(T * 2 + i) * 0.4) * 0.13 * j; }
+      if (i % 3 === 0 && !b.fire) { box(solid, x, y, z, 0.34 * g, 0.12, 0.34 * g, '#f58fb0', ln); box(solid, x, y + 0.07, z, 0.14 * g, 0.12, 0.14 * g, '#ffe48a', ln); } } }
+    for (const s of suns) { const k = Math.min(1, s.t * 3, (5.2 - s.t) * 3) * (1 + Math.sin(T * 9) * 0.05); box(glow, s.x, s.y, s.z, k, k, k, '#fff3b8', T * 1.2); box(glow, s.x, s.y, s.z, k * 0.8, k * 0.8, k * 0.8, '#ffd75a', -T * 2, 0.78); for (let i = 0; i < 8; i++) { const a = i * 0.785 + T; box(glow, s.x + Math.cos(a) * 1.15 * k, s.y + Math.sin(a * 2) * 0.2, s.z + Math.sin(a) * 1.15 * k, 0.2 * k, 0.2 * k, 0.2 * k, '#ffc05a', a); } }
+    for (const b of beams) { if (nG >= glow.max) break; v.copy(b.b).sub(b.a); const l = v.length(); if (l < 0.05) continue; o.position.copy(b.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(b.b); const q = b.w * (1 + Math.sin(T * 60) * 0.25); o.scale.set(q, q, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin('#fff6cf')); }
+    mini.count = n; glow.count = nG; solid.count = nS; for (const m of [mini, glow, solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  function reset() { minis = []; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
+  CC.pals = { step, sync, reset, beam, tiny, tinyMat, TINTS, lin, count: () => minis.length };
+})();

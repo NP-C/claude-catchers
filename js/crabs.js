@@ -2,10 +2,11 @@
 (function () {
 'use strict';
 var CC = window.CC;
-var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo'];
+var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen'];
 var LOOKS = {
   ember: ['#e2683f', '#ffc46b'], tide: ['#5b93c9', '#bfe3f5'], fault: ['#a67c58', '#d9b36c'], volt: ['#eab84a', '#5a4fcf'], alka: ['#7fa65a', '#dcef8a'],
   magna: ['#8c95a3', '#c8503f'], rime: ['#93cde0', '#f3fbfd'], gale: ['#ece7da', '#3fa08f'], orbit: ['#7d67b8', '#edb3e6'], tempo: ['#d9809a', '#f6dfa6'],
+  haiku: ['#f0a98f', '#fff1dc'], sonnet: ['#5a6fc0', '#ffd27a'], bloom: ['#86cf9c', '#f58fb0'], lumen: ['#fbe9a0', '#ffffff'],
   opus: ['#d97757', '#faf9f5'], fable: ['#5a1f22', '#ff6a1f']
 };
 var INK = '#1f1e1d', U = 0.07;
@@ -132,6 +133,21 @@ function def(id) {
     var gold = '#d9a94c'; for (var i = -4; i < 4; i++) for (var j = 0; j < 8; j++) { var q = Math.hypot(i + 0.5, j - 3.5); if (q < 4.3) b.set(i, j + 3, 4, q > 3.2 ? gold : c2).set(i, j + 3, 5, q > 3.2 ? gold : c2); } // a clock on its back
     b.box(-3, 11, -2, 6, 1, 5, gold).box(-3, 17, -2, 6, 1, 5, gold).both(2, 12, -2, 1, 5, 1, gold).both(2, 12, 2, 1, 5, 1, gold); g.box(-1, 12, 0, 2, 2, 1, c2).box(-1, 15, 0, 2, 2, 1, c2).box(0, 14, 0, 1, 1, 1, c2);
     add('hand', [0, 7, 6], 'paint', function (v) { v.box(0, 0, 0, 1, 3, 1, INK); }); add('hand2', [0, 7, 6], 'paint', function (v) { v.box(0, 0, 0, 1, 2, 1, '#c8503f'); });
+  } else if (id === 'haiku') { // three tiny Clawds along for the ride
+    var small = function (tint) { return function (v) { v.box(-2, 1, -1, 4, 3, 3, tint).both(2, 2, 0, 1, 1, 1, tint).both(1, 0, -1, 1, 1, 3, shade(tint, -0.1)).set(-2, 3, -1, INK).set(-2, 2, -1, INK).set(1, 3, -1, INK).set(1, 2, -1, INK); }; };
+    add('bubble', [0, 11, -2], 'paint', small('#d97757')); add('bubble', [-4, 11, 1], 'paint', small('#6a9bcc')); add('bubble', [4, 11, 1], 'paint', small('#8fae6a'));
+    b.box(-7, 5, -4, 14, 1, 1, c2).box(-3, 4, 4, 6, 6, 2, c2).box(-2, 8, 6, 4, 1, 1, clawD); claw = c2; // a little backpack
+  } else if (id === 'sonnet') {
+    var cup = '#2f3a70'; b.both(7, 6, -2, 1, 5, 4, cup).both(6, 11, -1, 1, 2, 2, cup).box(-6, 13, -1, 12, 1, 2, cup); g.both(7, 8, -1, 1, 1, 2, c2); // headphones, and a speaker on its back
+    for (var si = -3; si < 3; si++) for (var sj = 0; sj < 6; sj++) { var sq = Math.hypot(si + 0.5, sj - 2.5); b.set(si, sj + 4, 4, sq < 3.2 ? sq < 1.2 ? c2 : cup : c); }
+    add('bubble', [3, 17, 1], 'glow', function (v) { v.box(-2, -2, 0, 2, 2, 1, c2).box(-1, 0, 0, 1, 4, 1, c2).box(0, 3, 0, 3, 1, 1, c2).box(2, 0, 0, 1, 3, 1, c2).box(1, -1, 0, 2, 2, 1, c2); }); claw = c2; clawD = cup;
+  } else if (id === 'bloom') {
+    b.box(-6, 11, -3, 12, 1, 6, '#5fae74').box(-1, 12, 0, 1, 3, 1, '#4f8f5c').both(5, 10, 3, 2, 1, 2, '#5fae74').box(-4, 6, 4, 2, 2, 1, c2).box(2, 5, 4, 2, 2, 1, '#fff1dc').box(-1, 8, 4, 2, 2, 1, '#ffe48a'); // a flower on its head, more on its back
+    add('sway', [0, 15, 0], 'paint', function (v) { v.box(-2, 0, -2, 4, 1, 4, '#ffe48a').box(-2, 1, -2, 4, 1, 4, '#f7c94f').both(2, 0, -2, 3, 1, 4, c2).box(-2, 0, 2, 4, 1, 3, c2).box(-2, 0, -5, 4, 1, 3, c2).both(2, 1, -4, 2, 1, 2, '#ffb7cd').both(2, 1, 2, 2, 1, 2, '#ffb7cd'); });
+    add('sway', [-5, 12, 2], 'paint', function (v) { v.box(-1, 0, -1, 2, 1, 2, '#fff1dc').set(0, 1, 0, '#ffe48a'); }); clawD = '#5fae74';
+  } else if (id === 'lumen') {
+    b.box(-7, 6, -4, 14, 1, 8, c2).box(-6, 6, -4, 12, 1, 1, c); ['#e58a72', '#f2c66b', '#8fcf8a', '#6fb6e0', '#a98be0'].forEach(function (q, i) { g.box(-5 + i * 2, 5, 4, 2, 5, 1, q); }); // a rainbow on its back
+    g.box(-1, 12, -1, 3, 3, 3, '#fff3b8'); add('spin', [0, 13, 0], 'glow', function (v) { for (var i = 0; i < 8; i++) { var a = i * 0.785; v.set(Math.round(Math.cos(a) * 4), 0, Math.round(Math.sin(a) * 4), '#ffc84a').set(Math.round(Math.cos(a) * 5), 0, Math.round(Math.sin(a) * 5), '#ffe48a'); } }); claw = '#ffffff'; clawD = '#ffd75a';
   } else if (id === 'opus') {
     b.box(-7, 11, -4, 14, 1, 8, c2).box(-5, 12, -2, 6, 1, 5, c2).box(2, 12, -3, 4, 1, 4, c2).box(-6, 10, -5, 4, 1, 1, c2).box(3, 10, -5, 3, 1, 1, c2).box(-5, 10, 4, 6, 1, 1, c2).box(-4, 9, 4, 2, 1, 1, c2).box(3, 10, 4, 3, 1, 1, c2); // snow settled on it
   } else if (id === 'fable') {
@@ -197,6 +213,7 @@ function animCrab(S, t, o) {
     else if (x.kind === 'bubble') { g.position.y = x.y + Math.sin(tt * 1.8 + i * 2) * 0.05; g.rotation.y = tt * 0.7; g.scale.setScalar(1 + Math.sin(tt * 2.7 + i) * 0.05 + fire * 0.25); }
     else if (x.kind === 'arc') { var a = Math.floor(tt * 24); g.visible = fire > 0.05 || a % 5 < 2; g.scale.y = a % 2 ? 1 : -1; g.position.y = x.y + (a % 3) * 0.03; }
     else if (x.kind === 'spin') g.rotation.y = tt * (3 + walk * 6 + fire * 22);
+    else if (x.kind === 'sway') { g.rotation.set(Math.sin(tt * 1.4) * 0.12 - fire * 0.4, tt * 0.3, Math.cos(tt * 1.1) * 0.12); g.scale.setScalar(1 + fire * 0.3); }
     else if (x.kind === 'orbit') { g.rotation.set(0.35, tt * (1 + fire * 7), 0.12); }
     else if (x.kind === 'hand') g.rotation.z = -tt * (1.2 + fire * 9); else if (x.kind === 'hand2') g.rotation.z = -tt * (0.1 + fire);
   }

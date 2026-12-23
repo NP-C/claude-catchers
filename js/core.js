@@ -71,6 +71,22 @@ window.CC = window.CC || {};
       blurb: 'Weak on its own. Winds your whole team up.',
       primary: { name: 'Tick', text: 'A tiny pebble that barely hurts.', cost: 10, cooldown: 0.5 },
       alt: { name: 'Overclock', text: 'Unlimited energy and double attack speed for 30 seconds. It lasts when you swap crabs.', cost: 40, cooldown: 60 } },
+    { id: 'haiku', name: 'Haiku', element: 'Swarm', color: '#f0a98f', color2: '#fff1dc',
+      blurb: 'Never fights alone. Tiny Clawds do the work.',
+      primary: { name: 'Clawd toss', text: 'Throws a tiny Clawd, which gets up and keeps nibbling.', cost: 10, cooldown: 0.5 },
+      alt: { name: 'Swarm', text: 'Ten tiny Clawds chase your rival. Run them through fire and they carry it.', cost: 38, cooldown: 7 } },
+    { id: 'sonnet', name: 'Sonnet', element: 'Sound', color: '#5a6fc0', color2: '#ffd27a',
+      blurb: 'Loud enough to shatter ice and blow out flames.',
+      primary: { name: 'Power chord', text: 'A wall of sound that hits hard and shoves.', cost: 12, cooldown: 0.6 },
+      alt: { name: 'Bass drop', text: 'A ring of sound throws everything into the air. Jump over it.', cost: 36, cooldown: 5 } },
+    { id: 'bloom', name: 'Bloom', element: 'Nature', color: '#86cf9c', color2: '#f58fb0',
+      blurb: 'Grows thorns where you stand and heals as it hits.',
+      primary: { name: 'Leaf dart', text: 'A quick dart that curves a little. Every hit heals Bloom a little.', cost: 10, cooldown: 0.45 },
+      alt: { name: 'Brambles', text: 'Thorns that slow and sting. They grow bigger in water and burn in fire.', cost: 34, cooldown: 5 } },
+    { id: 'lumen', name: 'Lumen', element: 'Light', color: '#fbe9a0', color2: '#ffffff',
+      blurb: 'Light bounces off steel and ice, straight into your rival.',
+      primary: { name: 'Sunbeam', text: 'Hold for a long beam. It bounces off steel and ice and hits harder.', cost: 13, cooldown: 0, hold: true },
+      alt: { name: 'Little sun', text: 'Hangs a small sun in the air that zaps rivals it can see.', cost: 36, cooldown: 7 } },
   ];
   CC.BOOST = 30; // seconds of Overclock
   CC.crabById = {};
@@ -81,18 +97,19 @@ window.CC = window.CC || {};
   // Second attack: damage in proportion to the energy it costs.
   CC.DPS = 16; CC.DRAIN = 20; CC.REGEN = 12; CC.MAXHP = 45; CC.HEAL = { wait: 3.5, rate: 8, bench: 4 }; /* seconds without a hit, then health a second */ CC.TEAM = 3;
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
-  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4 };
+  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);
     b.dmg = b.cost * CC.DPS / CC.DRAIN;
   });
 
-  // Every type beats three others and loses to three
+  // The first nine beat three each and lose to three; the four newer ones do the same, and each matchup is balanced on both sides
   const BEATS = {
-    volt: ['tide', 'ember', 'gale'], tide: ['ember', 'alka', 'orbit'], ember: ['alka', 'magna', 'rime'],
-    alka: ['magna', 'fault', 'orbit'], magna: ['fault', 'volt', 'rime'], fault: ['volt', 'tide', 'gale'],
-    rime: ['tide', 'fault', 'gale'], gale: ['ember', 'alka', 'orbit'], orbit: ['magna', 'volt', 'rime'],
+    volt: ['tide', 'ember', 'gale'], tide: ['ember', 'alka', 'orbit', 'haiku'], ember: ['alka', 'magna', 'rime', 'bloom'],
+    alka: ['magna', 'fault', 'orbit', 'haiku'], magna: ['fault', 'volt', 'rime', 'lumen'], fault: ['volt', 'tide', 'gale', 'sonnet'],
+    rime: ['tide', 'fault', 'gale', 'bloom'], gale: ['ember', 'alka', 'orbit', 'sonnet'], orbit: ['magna', 'volt', 'rime', 'lumen'],
+    bloom: ['tide', 'fault', 'lumen'], lumen: ['rime', 'alka', 'sonnet'], sonnet: ['magna', 'ember', 'haiku'], haiku: ['gale', 'orbit', 'bloom'],
   };
   CC.STRONG = 1.5; CC.WEAK = 0.65;
   CC.beats = id => BEATS[id] || [];

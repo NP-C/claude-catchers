@@ -54,7 +54,7 @@
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 5, far: 60 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
     const puffs = CC.vox.cloud(), pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); S.puffs = []; for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(puffs, pm), a = i * 2.4; m.position.set(Math.cos(a) * rnd(10, 20), rnd(-7, -3.5) + (i % 3 === 0 ? 11 : 0), -Math.abs(Math.sin(a)) * 16 - 2); m.scale.set(rnd(2.4, 4), rnd(0.9, 1.3), rnd(1.6, 2.4)); S.add(m); S.puffs.push(m); }
     opus = star('opus', 2.7); fable = star('fable', 2.7); fable.k = 0;
-    CC.crabs.ids.forEach((id, i) => { const m = CC.crabs.make(id, 0.95), a = i / 10 * Math.PI * 1.5 - 0.35, r = i % 2 ? 5.4 : 3.2; const c = { id, m, x: Math.cos(a) * r, z: Math.sin(a) * r * 0.75 + 1.7, yaw: Math.PI, to: Math.PI, hop: 0, fire: 0, hurt: 0, walk: 0, wait: rnd(0, 3), tx: 0, tz: 0, color: CC.crabById[id].color, color2: CC.crabById[id].color2 }; c.tx = c.x; c.tz = c.z; if (pondAt(c.x, c.z)) { c.x = c.tx = -c.x; } S.add(m); crabs.push(c); });
+    CC.crabs.ids.forEach((id, i) => { const m = CC.crabs.make(id, 0.84), a = i / CC.crabs.ids.length * Math.PI * 1.5 - 0.35, r = i % 2 ? 5.4 : 3.2; const c = { id, m, x: Math.cos(a) * r, z: Math.sin(a) * r * 0.75 + 1.7, yaw: Math.PI, to: Math.PI, hop: 0, fire: 0, hurt: 0, walk: 0, wait: rnd(0, 3), tx: 0, tz: 0, color: CC.crabById[id].color, color2: CC.crabById[id].color2 }; c.tx = c.x; c.tz = c.z; if (pondAt(c.x, c.z)) { c.x = c.tx = -c.x; } S.add(m); crabs.push(c); });
     [['#6a9bcc', -4.4, 0.2, 2.6], ['#d97757', 4.3, -1, 3.5]].forEach(p => { const m = CC.crabs.trainer(p[0]); m.scale.setScalar(1.05); m.position.set(p[1], 0, p[2]); m.rotation.y = p[3]; m.traverse(q => { if (q.isMesh) q.castShadow = true; }); S.add(m); men.push(m); });
     drift = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial(), 150); cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 220);
     for (const q of [drift, cubes]) { q.frustumCulled = false; q.setColorAt(0, col); S.add(q); } drift.at = Array.from({ length: 150 }, () => ({ x: rnd(-10, 10), y: rnd(-2, 9), z: rnd(-8, 8), p: rnd(0, 6), s: rnd(0.6, 1.5) }));
@@ -71,7 +71,7 @@
 
   function move(dt) {
     if ((duel -= dt) < 0 && !calm) { // two crabs have a go at each other
-      duel = rnd(0.7, 1.7); const a = crabs[Math.floor(Math.random() * 10)], b = crabs[Math.floor(Math.random() * 10)]; if (a !== b && !a.fire && !a.hurt) { a.to = Math.atan2(-(b.x - a.x), -(b.z - a.z)); a.walk = 0; a.tx = a.x; a.tz = a.z; a.wait = 1.6; a.fire = 1; a.shot = b; a.aim = 0.45; }
+      duel = rnd(0.7, 1.7); const a = crabs[Math.floor(Math.random() * crabs.length)], b = crabs[Math.floor(Math.random() * crabs.length)]; if (a !== b && !a.fire && !a.hurt) { a.to = Math.atan2(-(b.x - a.x), -(b.z - a.z)); a.walk = 0; a.tx = a.x; a.tz = a.z; a.wait = 1.6; a.fire = 1; a.shot = b; a.aim = 0.45; }
     }
     for (const c of crabs) {
       c.wait -= dt; c.hop = Math.max(0, c.hop - dt * 2); c.hurt = Math.max(0, c.hurt - dt); c.fire = Math.max(0, c.fire - dt * 1.1);
@@ -79,7 +79,7 @@
       if (c.wait < 0) { c.wait = rnd(1.5, 4); if (Math.random() < 0.6) { const x = rnd(-6, 6), z = rnd(0.5, 5.8); if (Math.hypot(x, z) < 6 && !pondAt(x, z)) { c.tx = x; c.tz = z; } } else c.to = Math.PI + rnd(-0.6, 0.6); }
       const dx = c.tx - c.x, dz = c.tz - c.z, l = Math.hypot(dx, dz); c.walk = l > 0.08 && !c.fire ? 1 : 0;
       if (c.walk) { const s = Math.min(l, 1.5 * dt), nx = c.x + dx / l * s, nz = c.z + dz / l * s; if (pondAt(nx, nz)) { c.tx = c.x; c.tz = c.z; } else { c.x = nx; c.z = nz; } c.to = Math.atan2(-dx, -dz); }
-      for (const d of crabs) if (d !== c) { const ex = c.x - d.x, ez = c.z - d.z, e = Math.hypot(ex, ez) || 1; if (e < 1.75) { c.x += ex / e * (1.75 - e) * dt * 5; c.z += ez / e * (1.75 - e) * dt * 5; } }
+      for (const d of crabs) if (d !== c) { const ex = c.x - d.x, ez = c.z - d.z, e = Math.hypot(ex, ez) || 1; if (e < 1.6) { c.x += ex / e * (1.6 - e) * dt * 5; c.z += ez / e * (1.6 - e) * dt * 5; } }
       if (c.z < 0.4 && Math.abs(c.x) < 2.6) c.z = 0.4; const e = Math.hypot(c.x, c.z); if (e > 6.5) { c.x *= 6.5 / e; c.z *= 6.5 / e; }
       let dy = c.to - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * Math.min(1, dt * 8);
       c.m.position.set(c.x, Math.sin(c.hop * Math.PI) * 0.9, c.z); c.m.rotation.set(0, c.yaw + (c.hop > 0 && c.spin ? c.hop * 6.28 : 0), 0);
@@ -97,12 +97,31 @@
   }
   let pose = false; // true while the scene is really on screen
 
+  // Tiny Clawds potter about at everyone's feet, and three of them sit on the boss
+  let tots, tot = [];
+  function totsStep(dt) {
+    if (!tots) { tots = new THREE.InstancedMesh(CC.pals.tiny(), CC.pals.tinyMat(), 34); tots.castShadow = tots.receiveShadow = true; tots.frustumCulled = false; S.add(tots);
+      for (let i = 0; i < 34; i++) { const a = rnd(0, 6.28), r = rnd(2.5, 6.9); tot.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0, vy: 0, yaw: rnd(0, 6.28), tx: 0, tz: 0, w: rnd(0, 3), s: rnd(0.8, 1.15), top: i < 3 ? i - 1 : null, p: rnd(0, 6) }); tot[i].tx = tot[i].x; tot[i].tz = tot[i].z; tots.setColorAt(i, lin(CC.pals.TINTS[i % CC.pals.TINTS.length])); } }
+    const q = peek === 'fable' ? fable : opus;
+    tot.forEach((c, i) => {
+      let walk = 0; c.w -= dt; if (c.y > 0 || c.vy > 0) { c.vy -= 12 * dt; c.y = Math.max(0, c.y + c.vy * dt); if (!c.y) c.vy = 0; }
+      if (c.top !== null) { if (c.w < 0) { c.w = rnd(0.8, 3); c.vy = rnd(2, 3.4); } o.position.set(0.2 + c.top * 0.85, q.m.position.y + q.s * q.k * 0.84 + 0.02 + c.y, -1.9 + (c.top ? 0.1 : 0.45)); c.yaw = Math.PI + Math.sin(t * 0.8 + c.p) * 0.5; }
+      else {
+        if (c.w < 0) { c.w = rnd(1, 4); if (Math.random() < 0.3) c.vy = 3; else { const a = rnd(0, 6.28), r = rnd(1.5, 6.9), x = Math.cos(a) * r, z = Math.sin(a) * r; if (!pondAt(x, z) && (z > 0.3 || Math.abs(x) > 2.6) && z > -2.2) { c.tx = x; c.tz = z; } } }
+        for (const k of crabs) { const x = c.x - k.x, z = c.z - k.z, l = Math.hypot(x, z) || 1; if (l < 0.95) { c.x += x / l * (0.95 - l); c.z += z / l * (0.95 - l); } if (k.hurt > 0.8 && l < 2.4 && !c.y) c.vy = rnd(3, 5); }
+        const dx = c.tx - c.x, dz = c.tz - c.z, l = Math.hypot(dx, dz); if (l > 0.08 && !calm) { const s = Math.min(l, 1.9 * dt), nx = c.x + dx / l * s, nz = c.z + dz / l * s; if (pondAt(nx, nz)) { c.tx = c.x; c.tz = c.z; } else { c.x = nx; c.z = nz; walk = 1; } const e = Math.atan2(-dx, -dz) - c.yaw; c.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 9); }
+        const e = Math.hypot(c.x, c.z); if (e > 7) { c.x *= 7 / e; c.z *= 7 / e; } o.position.set(c.x, rise(Math.floor(c.x / U), Math.floor(c.z / U)) * U + c.y + Math.abs(Math.sin(t * 20 + c.p)) * 0.05 * walk, c.z);
+      }
+      o.rotation.set(0, c.yaw, Math.sin(t * 20 + c.p) * 0.12 * walk); o.scale.setScalar(c.s * 0.95); o.updateMatrix(); tots.setMatrixAt(i, o.matrix);
+    }); tots.instanceMatrix.needsUpdate = true;
+  }
+
   function draw(dt) {
     if (!S) stage(); dt = Math.min(dt, 0.05); t += dt; CC.wind.value = t;
     theme(peek === 'fable' ? 'hell' : peek === 'opus' ? 'snow' : LOOK[CC.settings.map] ? CC.settings.map : 'grove');
     const w = innerWidth, h = innerHeight, tall = w < h * 1.05 || w < 760, L = LOOK[cur];
     pop = Math.min(1, pop + dt * 1.8); const e = pop >= 1 ? 1 : 1 - Math.pow(2, -9 * pop) * Math.cos(pop * 9); land[cur].scale.set(1, 0.5 + 0.5 * e, 1); land[cur].position.y = (e - 1) * 0.6;
-    pose = true; move(dt); sx += (mx - sx) * Math.min(1, dt * 3); sy += (my - sy) * Math.min(1, dt * 3);
+    pose = true; move(dt); totsStep(dt); sx += (mx - sx) * Math.min(1, dt * 3); sy += (my - sy) * Math.min(1, dt * 3);
     const a = sx * 0.16 + (calm ? 0 : Math.sin(t * 0.17) * 0.14), far = tall ? 27 : 21; cam.position.set(Math.sin(a) * far, 6.6 - sy * 1.2 + (calm ? 0 : Math.sin(t * 0.23) * 0.4), Math.cos(a) * far); cam.lookAt(0, tall ? 0 : 0.6, 0);
     if (vw !== w || vh !== h) { vw = w; vh = h; cam.aspect = w / h; cam.fov = tall ? Math.min(62, 34 / Math.min(1, cam.aspect * 1.05)) : CC.clamp(34 * 1.62 / cam.aspect, 30, 46); if (tall) cam.setViewOffset(w, h, 0, h * 0.27, w, h); else cam.setViewOffset(w, h, -Math.min(w * 0.215, 360), 0, w, h); }
     cam.updateMatrixWorld(); sky.position.copy(cam.position); sky.material.uniforms.t.value = t;
