@@ -164,11 +164,15 @@ window.CC = window.CC || {};
       shots.push({ s, kind: 'orb', p }); snd('zap', m.o[0], m.o[1], m.o[2], 0.5, 0.35);
     },
     well(p, m) { wells.push({ p, x: m.at[0], y: m.at[1] + 1.3, z: m.at[2], t: 0, mesh: null }); snd('wave', m.at[0], m.at[1], m.at[2], 0.9, 0.35); },
+    scrap(p, m) { // the magnet tears iron out of the ground when there is none lying about
+      const s = CC.bodies.spawn({ shape: 'box', size: [0.42, 0.3, 0.42], pos: a.fromArray(m.o), vel: b.set(0, 7, 0), spin: d.set(3, 2, 4), mat: 'steel', life: 14, owner: p.id, tag: 'debris' });
+      if (s) { CC.fx.dust(m.o[0], m.o[1], m.o[2], 5, 0x9a8a7a); snd('clang', m.o[0], m.o[1], m.o[2], 0.35, 1.3); }
+    },
     fling(p, m) {
       let n = 0;
       for (const s of CC.bodies.list) {
         if (!s.alive || s.held !== p.id) continue;
-        s.held = null; s.owner = p.id; s.hurt = true; n++;
+        s.held = null; s.owner = p.id; s.hurt = true; s.hitMask = 0; s.flung = CC.time; n++; // every throw can hurt again
         // converge on the aimed point, with enough lift to cancel the drop
         a.fromArray(m.at || m.o).sub(s.pos); const r = a.length();
         s.vel.copy(a).multiplyScalar(34 / (r || 1)); s.vel.y += CC.G * r / 68;
@@ -538,6 +542,9 @@ window.CC = window.CC || {};
       s.vel.add(c); s.vel.y += CC.G * dt * 0.95; CC.bodies.wake(s);
       if (Math.random() < 0.05) CC.fx.sparks(s.pos.x, s.pos.y, s.pos.z, 1, 0xff7a8a);
     }
+    p.scrapT = (p.scrapT || 0) + dt;
+    if (n >= 3 || p.isRemote) p.scrapT = 0;
+    else if (p.scrapT > 0.22) { p.scrapT = 0; const x = p.pos.x + dir.x * 2.4 + (Math.random() - 0.5) * 2, z = p.pos.z + dir.z * 2.4 + (Math.random() - 0.5) * 2; act(p, 'scrap', { o: [+x.toFixed(2), +(CC.world.height(x, z) + 0.3).toFixed(2), +z.toFixed(2)], d: [0, 1, 0] }); }
   }
 
   // ---- wild crabs: they walk a path set by the seed, so both screens agree

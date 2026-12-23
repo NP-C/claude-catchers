@@ -84,9 +84,9 @@ window.CC = window.CC || {};
     if (p.isHuman && ownerId === p.side) return; // no friendly fire on your trainer
     if (p.down > 0 || p.safe > 0 || p.hp <= 0) return;
     if (src.debris) { // flying scrap shares one budget, so a pile is not a one-shot
-      amount = Math.min(amount, 14 - p.debris); if (amount <= 0) return; p.debris += amount;
+      amount = Math.min(amount, (src.flung ? 26 : 14) - p.debris); if (amount <= 0) return; p.debris += amount;
     }
-    const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level();
+    const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? 0.7 : 1); // a trainer running beside you should be able to last
     const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
     amount *= eff;
     if (p.isHuman) {

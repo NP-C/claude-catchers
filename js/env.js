@@ -164,7 +164,7 @@ window.CC = window.CC || {};
   function carry(i) { const p = props[i]; if (!p || !p.up || p.kind !== 'fuel') return false; p.up = false; p.fuse = 0; for (const b of p.blocks) CC.bodies.dropStatic(b); p.blocks.length = 0; return true; }
   function bang(x, y, z, owner) { CC.explode({ x, y, z, radius: 4.6, dmg: 20, impulse: 10, kind: 'fire', owner }); CC.world.addFire(x, z, 2.6, 6, owner); CC.fx.shake(0.3); }
   const snd = (n, x, y, z, vol) => CC.audio.play(n, { x, y, z, vol });
-  function leaves(p, n) { if (p.leaf > 0.3) for (let i = 0; i < 3; i++) CC.fx.dust(p.x + (Math.random() - 0.5) * 2, p.y + 3.8 + Math.random(), p.z + (Math.random() - 0.5) * 2, n, p.k < 0.4 ? 0xf3a9bd : 0x7fbf5a); }
+  function leaves(p, n) { if (p.leaf > 0.3) for (let i = 0; i < 3; i++) CC.fx.dust(p.x + (Math.random() - 0.5) * 2, p.y + 3.8 + Math.random(), p.z + (Math.random() - 0.5) * 2, n, CC.winter ? 0xf2f6f7 : p.k < 0.4 ? 0xf3a9bd : 0x7fbf5a); }
 
   // ---- crushing: anyone the falling trunk or rolling boulder meets
   function crush(p) {

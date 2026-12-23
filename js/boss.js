@@ -33,7 +33,7 @@ window.CC = window.CC || {};
     const y = CC.world.surface(x, z) + 0.12, g = new THREE.Group(), M = o => new THREE.MeshBasicMaterial({ color: color || 0xff3a1c, transparent: true, opacity: o, depthWrite: false, depthTest: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.94, r, 40), M(0.85)), fill = new THREE.Mesh(new THREE.CircleGeometry(r, 40), M(0.28));
     g.add(ring, fill); g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.renderOrder = 3; ring.renderOrder = fill.renderOrder = 3; CC.scene.add(g);
-    marks.push({ mesh: g, fill, t: 0, time, fn });
+    marks.push({ mesh: g, fill, t: 0, time, fn, x, z, r });
   }
   function lane(p, len, wide, time) {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(wide, len), new THREE.MeshBasicMaterial({ color: 0xff3a1c, transparent: true, opacity: 0.32, depthWrite: false, depthTest: false }));
@@ -218,5 +218,42 @@ window.CC = window.CC || {};
   }
   const after = p => p.bv.copy(p.vel);
 
-  CC.boss = { level: () => lvl().dmg, setup, reset, think, after, struck, get state() { return S; } };
+  // How dangerous a spot is for the trainer right now, 0 when it is safe. They read the same warnings you see.
+  function covered(p, x, z) { // the same line the fire takes, a little stricter
+    const h = CC.players[1 - p.id].human; a.fromArray(front(p, p.radius + 0.3, p.height * 0.5)); b.set(x, CC.world.height(x, z) + h.height * 0.65, z).sub(a); const l = b.length(); b.normalize();
+    const t = CC.bodies.raycast(a, b, l); return !!(t && t.block && t.t < l - 0.9);
+  }
+  function risk(p, x, z) {
+    let k = 0; const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 0.01, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), W = CC.world;
+    for (const m of marks) if (m.r) { const q = Math.hypot(x - m.x, z - m.z), R = m.r + 1; if (q < R) k += 1 + 3 * (1 - q / R); }
+    const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx), mv = S && S.move;
+    if (mv === 'charge') { const R = p.radius + 1.7; if (side < R && along > -1 && along < 26) k += 1 + 3 * (1 - side / R); }
+    if (mv === 'breath' && d < 13.5 && along / d > 0.72 && !covered(p, x, z)) k += 1.5 + 8 * (along / d - 0.72) + (13.5 - d) * 0.12;
+    for (const b of CC.bodies.list) { // boulders and fireballs on their way
+      if (!b.alive || b.owner !== p.id) continue; const v = Math.hypot(b.vel.x, b.vel.z); if (v < 6) continue;
+      const ox = x - b.pos.x, oz = z - b.pos.z, ah = (ox * b.vel.x + oz * b.vel.z) / v, off = Math.abs(ox * b.vel.z - oz * b.vel.x) / v; const w = p.boss === 'fable' ? 3.6 : 2; if (ah > -1 && ah < 16 && off < w) k += 2 * (1 - off / w) + 0.5; // fireballs burst wide
+    }
+    if (mv !== 'stun') { const R = p.radius + (mv === 'swipe' ? 5 : 4); if (d < R) k += 0.5 + 2.5 * (1 - d / R); }
+    if (W.fireAt(x, z) > 0.1) k += 1.2;
+    if (CC.map === 'hell' && W.waterDepth(x, z) > 0.02) k += 4;
+    if (!CC.inside(x, z, 0.8)) k += 5;
+    for (const b of CC.bodies.blocks) if (b.alive && Math.abs(b.x - x) < b.half + 0.55 && Math.abs(b.z - z) < b.half + 0.55) { k += 2.5; break; }
+    return k;
+  }
+  // Will something land on the trainer in the next moment? This is when they dive
+  function imminent(p, h) {
+    const x = h.pos.x, z = h.pos.z, dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 0.01, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx), mv = S && S.move;
+    if (mv === 'swipe' && S.t > 0.3 && S.t < 0.5 && d < p.radius + 3.8) return true;
+    if (mv === 'charge' && S.t > 0.9 && side < p.radius + 1.3 && along > 0 && along < p.radius + 5) return true;
+    if (mv === 'breath' && S.t > 0.65 && d < 12.5 && along / d > 0.9 && !covered(p, x, z)) return true;
+    if (mv === 'nova' && S.did) { const g = Math.hypot(x - S.x, z - S.z) - S.r; if (g > 0 && g < 2.6) return true; }
+    for (const m of marks) if (m.r && m.time - m.t < 0.22 && Math.hypot(x - m.x, z - m.z) < m.r + 0.6) return true;
+    for (const b of CC.bodies.list) {
+      if (!b.alive || b.owner !== p.id) continue; const v = Math.hypot(b.vel.x, b.vel.z); if (v < 6) continue;
+      const ox = x - b.pos.x, oz = z - b.pos.z, ah = (ox * b.vel.x + oz * b.vel.z) / v; if (ah > 0 && ah < v * 0.2 && Math.abs(ox * b.vel.z - oz * b.vel.x) / v < (p.boss === 'fable' ? 2.6 : 1.6)) return true;
+    }
+    return false;
+  }
+
+  CC.boss = { risk, imminent, level: () => lvl().dmg, setup, reset, think, after, struck, get state() { return S; } };
 })();

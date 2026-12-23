@@ -575,18 +575,18 @@ window.CC = window.CC || {};
 
   // ---------------------------------------------------------------- players
   function isOwner(b, p) { return b.owner !== null && (b.owner === p || b.owner === p.id); }
-  function playerBit(p, i) { return 1 << (p.id !== undefined ? p.id : i); }
+  function playerBit(p, i) { return 1 << (p.isHuman ? p.side + 2 : p.id !== undefined ? p.id : i); } // trainers count separately from crabs
 
   function hurtPlayer(b, p, i, speed, nx, ny, nz) {
     var bit = playerBit(p, i);
     if (!b.hurt || (b.hitMask & bit) || speed < 5) return;
     b.hitMask |= bit;
-    var dmg = clamp(speed * Math.sqrt(b.mass) * 0.07, 1, 9);
+    var flung = b.flung > CC.time - 2.5, dmg = flung ? clamp(5 + Math.sqrt(b.mass) * 0.5, 6, 13) : clamp(speed * Math.sqrt(b.mass) * 0.07, 1, 9);
     if (p.vel) {
       var k = Math.min(10, b.mass * speed / 160);
       p.vel.x -= nx * k; p.vel.z -= nz * k; p.vel.y += Math.max(0, -ny) * k + Math.min(3, k * 0.3);
     }
-    if (CC.damage) CC.damage(p, dmg, { owner: b.owner, kind: 'impact', debris: true, atk: b.mat === 'steel' ? 'magna' : 'fault', x: b.pos.x, y: b.pos.y, z: b.pos.z });
+    if (CC.damage) CC.damage(p, dmg, { owner: b.owner, kind: 'impact', debris: true, flung: flung, atk: b.mat === 'steel' ? 'magna' : 'fault', x: b.pos.x, y: b.pos.y, z: b.pos.z });
   }
 
   // slow-ish contacts between bodies and players (fast ones are handled by the sweep)

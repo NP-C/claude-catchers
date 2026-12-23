@@ -12,7 +12,7 @@ window.CC = window.CC || {};
     hit: ['Nice shot!', 'Yes!', 'Keep going!'],
     dodge: ['Whoa!', 'Missed me!', 'Close one!'],
     potion: ['Catch!', 'Drink up!'],
-    follow: ['Right behind you!'], found: ['Got one!', 'Come with me!'], cover: ['Taking cover!'], win: ['We did it!'],
+    follow: ['Right behind you!'], heal: ['Patching myself up!', 'Much better!'], found: ['Got one!', 'Come with me!'], cover: ['Taking cover!'], win: ['We did it!'],
   };
   const pick = l => l[(Math.random() * l.length) | 0];
 
@@ -34,7 +34,7 @@ window.CC = window.CC || {};
   function spawn(h) {
     const s = CC.spawns[h.side], g = CC.map === 'grove', x = (h.side ? -1 : 1) * (g ? 3 : 5), z = s.z * 1.08;
     h.pos.set(x, CC.world.height(x, z), z); h.vel.set(0, 0, 0); h.yaw = s.yaw; h.hp = HP; h.alive = true; h.safe = 1;
-    h.burn = h.shock = h.wet = h.debris = 0; h.order = 'cover'; h.gx = x; h.gz = z; h.think = 0; h.side1 = 0; h.stuck = 0; h.potionCd = 6;
+    h.burn = h.shock = h.wet = h.debris = 0; h.order = CC.mode === 'boss' ? 'follow' : 'cover'; h.gx = x; h.gz = z; h.think = 0; h.side1 = 0; h.stuck = 0; h.potionCd = 6; h.flee = h.roll = h.rollCd = 0; h.eyes = 0; h.selfCd = 10;
     h.guard = null; h.wall = []; h.watched = false; h.owner.guardCd = 5; h.text = ''; h.textT = 0; h.sayAt = -9; h.key = ''; h.throwT = 0; h.input = CC.blankInput(); h.cheer = 0;
     say(h, 'start');
   }
@@ -57,14 +57,49 @@ window.CC = window.CC || {};
       let x, z;
       if (h.order === 'follow') { // a few steps behind your crab, away from the rival
         const ax = me.pos.x - foe.pos.x, az = me.pos.z - foe.pos.z, l = Math.hypot(ax, az) || 1;
-        x = me.pos.x + ax / l * 3.6 + (Math.random() - 0.5) * 3; z = me.pos.z + az / l * 3.6 + (Math.random() - 0.5) * 3;
+        const side = foe.boss ? (i % 2 ? 1 : -1) * (0.9 + Math.random() * 0.5) : (Math.random() - 0.5) * 0.9, c = Math.cos(side), q = Math.sin(side), R = foe.boss ? 4.2 : 3.6; // beside you, out of the line of fire
+        x = me.pos.x + (ax * c - az * q) / l * R; z = me.pos.z + (ax * q + az * c) / l * R;
+      } else if (foe.boss) { const A = CC.ARENA * 0.9, t = Math.random() * 6.283, r = A * Math.sqrt(Math.random()); x = Math.cos(t) * r; z = Math.sin(t) * r; // anywhere the boss isn't
       } else { const A = CC.ARENA; x = (Math.random() * 2 - 1) * A * 0.5; z = sg * A * (0.38 + Math.random() * 0.52); }
       if (!CC.inside(x, z, 1.5)) continue;
       if (CC.bodies.blocks.some(b => b.alive && Math.abs(b.x - x) < 1.5 && Math.abs(b.z - z) < 1.5)) continue;
       const r = Math.hypot(x - foe.pos.x, z - foe.pos.z);
-      const s = Math.min(r, 18) * 0.25 - Math.hypot(x - h.pos.x, z - h.pos.z) * 0.12 + (h.order === 'cover' && hidden(x, z, foe) ? 4 : 0)
+      const s = Math.min(r, 18) * (foe.boss ? 0.45 : 0.25) - Math.hypot(x - h.pos.x, z - h.pos.z) * 0.12 + (h.order === 'cover' && hidden(x, z, foe) ? 4 : 0)
+        - (h.order === 'follow' ? Math.abs(Math.hypot(x - me.pos.x, z - me.pos.z) - 4) * 0.8 : 0) - (foe.boss && CC.boss.risk ? CC.boss.risk(foe, x, z) * 1.5 : 0)
         - (W.fireAt(x, z) > 0.1 ? 6 : 0) - (W.waterDepth(x, z) > (CC.map === 'hell' ? 0.01 : 0.1) ? (CC.map === 'hell' ? 30 : 2) : 0) - (W.height(x, z) < -0.2 ? 8 : 0) + Math.random();
       if (s > best) { best = s; h.gx = x; h.gz = z; }
+    }
+  }
+
+  // Against a boss: get out of marked ground, jump shockwaves, call for a guard and use a potion on themself
+  function survive(h, foe, dt) {
+    const B = CC.boss, p = h.owner; if (!B.risk) return;
+    h.rollCd = Math.max(0, (h.rollCd || 0) - dt); h.roll = Math.max(0, (h.roll || 0) - dt * 2.2);
+    if (h.rollCd <= 0 && B.imminent(foe, h)) { // dive out of the way: nothing lands on them for a moment
+      h.rollCd = 2;
+      if (Math.random() < 0.85) {
+        let x = h.ex, z = h.ez; if (!(h.flee > 0)) { const q = h.pos.x - foe.pos.x, r = h.pos.z - foe.pos.z, l = Math.hypot(q, r) || 1, s = Math.random() < 0.5 ? 1 : -1; x = -r / l * s; z = q / l * s; }
+        if (!CC.inside(h.pos.x + x * 3, h.pos.z + z * 3, 0.8)) { x = -x; z = -z; }
+        h.ex = x; h.ez = z; h.flee = 0.4; h.roll = 1; h.safe = 0.5; h.vel.x = x * 11; h.vel.z = z * 11; say(h, 'dodge', true); CC.fx.dust(h.pos.x, h.pos.y + 0.2, h.pos.z, 6, 0xffffff);
+      }
+    }
+    h.selfCd = Math.max(0, (h.selfCd == null ? 10 : h.selfCd) - dt);
+    h.eyes = (h.eyes || 0) - dt;
+    if (h.eyes <= 0) {
+      h.eyes = 0.12; const now = B.risk(foe, h.pos.x, h.pos.z);
+      if (now > 0.4) {
+        let best = now - 0.05, on = false;
+        for (let i = 0; i < 16; i++) {
+          const t = i * 0.3927, x = Math.cos(t), z = Math.sin(t);
+          const s = B.risk(foe, h.pos.x + x * 1.3, h.pos.z + z * 1.3) * 0.5 + B.risk(foe, h.pos.x + x * 3.2, h.pos.z + z * 3.2) * 0.5 - (h.flee > 0 ? (x * h.ex + z * h.ez) * 0.25 : 0); // keep going the same way
+          if (s < best) { best = s; h.ex = x; h.ez = z; on = true; }
+        }
+        if (on) { if (!(h.flee > 0)) say(h, 'dodge'); h.flee = 0.2; h.think = Math.min(h.think, 0.3); }
+        if (p.hp > 0 && !(p.guardCd > 0) && h.hp < h.maxHp * 0.9 && now > 1.2 && h.pos.distanceTo(p.pos) < GUARD.near) guard(p, true);
+      } else if (h.selfCd <= 0 && h.hp < h.maxHp * 0.55 && h.pos.distanceTo(foe.pos) > 6) { // a quiet moment
+        h.selfCd = 18; h.hp = Math.min(h.maxHp, h.hp + 60); h.burn = 0; h.throwT = 1; say(h, 'heal', true);
+        CC.fx.catchRing(h.pos.x, h.pos.y + 1, h.pos.z, 0xff7fb0); CC.audio.play('catch', { x: h.pos.x, y: h.pos.y, z: h.pos.z });
+      }
     }
   }
 
@@ -84,20 +119,23 @@ window.CC = window.CC || {};
     h.think -= dt;
     const danger = CC.map === 'hell' && W.waterDepth(h.pos.x, h.pos.z) > 0.03 || W.fireAt(h.pos.x, h.pos.z) > 0.15 || W.chargeAt(h.pos.x, h.pos.z) > 0.1;
     if (h.think <= 0 || (h.hurtGlow > 0.95 && h.think < 1.4) || (danger && h.think < 1.5)) {
-      h.think = h.order === 'follow' ? 0.6 : 1.6 + Math.random() * 1.4; choose(h, foe);
+      h.think = h.order === 'follow' ? 0.3 : 1.6 + Math.random() * 1.4; choose(h, foe);
     }
     if (h.owner.out) { let bd = 1e9; for (const w of CC.wild) if (w.alive) { const k = Math.hypot(w.x - h.pos.x, w.z - h.pos.z); if (k < bd) { bd = k; h.gx = w.x; h.gz = w.z; } } } // go and find another crab
+    if (foe.boss) survive(h, foe, dt);
     // sidestep what is flying at them, though not every time
     if (h.side1 <= 0) for (const b of CC.bodies.list) {
       if (!b.alive || b.owner !== foe.id || b.dodged === h.id) continue;
       const x = h.pos.x - b.pos.x, z = h.pos.z - b.pos.z, r = Math.hypot(x, z), v = Math.hypot(b.vel.x, b.vel.z);
       if (r > 9 || v < 9 || (x * b.vel.x + z * b.vel.z) / (r * v || 1) < 0.9) continue;
       b.dodged = h.id;
-      if (Math.random() < 0.4) { const s = Math.random() < 0.5 ? 1 : -1; h.sx = -b.vel.z / v * s; h.sz = b.vel.x / v * s; h.side1 = 0.4; I.jump = Math.random() < 0.4; say(h, 'dodge'); }
+      if (Math.random() < (foe.boss ? 0.8 : 0.4)) { const s = Math.random() < 0.5 ? 1 : -1; h.sx = -b.vel.z / v * s; h.sz = b.vel.x / v * s; h.side1 = 0.4; I.jump = Math.random() < 0.4; say(h, 'dodge'); }
       break;
     }
     let wx = h.gx - h.pos.x, wz = h.gz - h.pos.z; const l = Math.hypot(wx, wz);
-    if (h.side1 > 0) { h.side1 -= dt; wx = h.sx; wz = h.sz; }
+    const chase = h.order === 'follow' && l > 3.5 && !(h.flee > 0) && !(h.side1 > 0); if (chase) I.sprint = true; // run to keep up
+    if (h.flee > 0) { h.flee -= dt; h.side1 = 0; wx = h.ex; wz = h.ez; I.sprint = true; }
+    else if (h.side1 > 0) { h.side1 -= dt; wx = h.sx; wz = h.sz; }
     else if (l > 0.7) { wx /= l; wz /= l; } else wx = wz = 0;
     if (CC.map === 'hell' && !h.owner.out && (wx || wz) && W.waterDepth(h.pos.x, h.pos.z) < 0.03 && [0.8, 1.6].some(k => W.waterDepth(h.pos.x + wx * k, h.pos.z + wz * k) > 0.03)) { h.side1 = 0; h.think = Math.min(h.think, 0.25); wx = wz = 0; }
     if (wx || wz) {
@@ -106,11 +144,11 @@ window.CC = window.CC || {};
       if (h.stuck > 0.9) { h.stuck = 0; const t = Math.random() * 6.28; h.sx = Math.cos(t); h.sz = Math.sin(t); h.side1 = 0.6; h.think = 0; }
       if (W.height(h.pos.x + wx * 1.2, h.pos.z + wz * 1.2) < W.height(h.pos.x, h.pos.z) - 0.9) I.jump = true; // hop over cracks
     }
-    const want = Math.atan2(-(foe.pos.x - h.pos.x), -(foe.pos.z - h.pos.z)), e = want - h.yaw;
-    h.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 6);
+    const want = h.flee > 0 || chase && (wx || wz) ? Math.atan2(-wx, -wz) : Math.atan2(-(foe.pos.x - h.pos.x), -(foe.pos.z - h.pos.z)), e = want - h.yaw;
+    h.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * (h.flee > 0 || chase ? 14 : 6));
     const sy = Math.sin(h.yaw), cy = Math.cos(h.yaw);
     I.mx = wx * cy - wz * sy; I.mz = -wx * sy - wz * cy;
-    CC.stepPlayer(h, dt);
+    CC.stepPlayer(h, dt); I.sprint = false;
     if (h.owner.isBot && h.owner.hp > 0 && h.owner.hp < 22) potion(h.owner);
     if (h.owner.isBot && h.owner.hp > 0 && h.hitAt > CC.time - 1 && !(h.owner.guardCd > 0) && h.owner.energy >= GUARD.cost && h.pos.distanceTo(h.owner.pos) < GUARD.near) guard(h.owner);
   }
@@ -134,11 +172,11 @@ window.CC = window.CC || {};
     tide: { name: 'Water shell', hp: 50 }, ember: { name: 'Ring of fire', hp: 25 }, volt: { name: 'Live fence', hp: 30 }, alka: { name: 'Healing mist', hp: 15 },
     gale: { name: 'Wind shell', hp: 40 }, orbit: { name: 'Gravity shell', hp: 40 },
   };
-  function guard(p) {
+  function guard(p, free) { // free: the trainer called for it, so it costs the crab no energy
     const h = p.human, me = p === CC.me, foe = CC.players[1 - p.id]; if (!h || !h.alive || p.hp <= 0) return;
-    const no = p.guardCd > 0 ? 'Guard ready in ' + Math.ceil(p.guardCd) + ' seconds' : h.pos.distanceTo(p.pos) > GUARD.near ? 'Get closer to your trainer to guard them' : p.energy < GUARD.cost ? 'Not enough energy to guard' : '';
+    const no = p.guardCd > 0 ? 'Guard ready in ' + Math.ceil(p.guardCd) + ' seconds' : h.pos.distanceTo(p.pos) > GUARD.near ? 'Get closer to your trainer to guard them' : p.energy < GUARD.cost && !free ? 'Not enough energy to guard' : '';
     if (no) { if (me) CC.ui.toast(no); return; }
-    p.guardCd = GUARD.cd; p.energy -= GUARD.cost;
+    p.guardCd = GUARD.cd; if (!free) p.energy -= GUARD.cost;
     const x = foe.pos.x - h.pos.x, z = foe.pos.z - h.pos.z, l = Math.hypot(x, z) || 1;
     CC.weapons.act(p, 'guard', { o: [+h.pos.x.toFixed(2), +h.pos.y.toFixed(2), +h.pos.z.toFixed(2)], d: [+(x / l).toFixed(3), 0, +(z / l).toFixed(3)], c: CC.crabOf(p) });
   }
@@ -242,6 +280,7 @@ window.CC = window.CC || {};
   function sync(h) {
     h.mesh.position.copy(h.pos); h.mesh.rotation.y = h.yaw;
     const cheer = h.cheer > 0 && h.onGround ? Math.abs(Math.sin(CC.time * 9)) * 0.35 : 0; h.mesh.position.y += cheer;
+    h.mesh.rotation.x = -(h.roll || 0) * 0.9; // the dive
     h.mesh.userData.anim(CC.time, { speed: Math.hypot(h.vel.x, h.vel.z), onGround: h.onGround && !cheer, pitch: h.throwT * 0.5, fire: h.throwT, dead: !h.alive, hurt: h.hurtGlow });
     tag(h); shell(h);
   }
