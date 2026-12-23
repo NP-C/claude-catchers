@@ -602,6 +602,9 @@ W.fireAt = function (x, z) {
   var v = fire[cellI(z) * N + cellI(x)];
   return v > 0 ? Math.min(1, 0.3 + v) : 0;
 };
+W.fireCells = fireList; W.cellArea = AREA;
+var cellOut = { x: 0, y: 0, z: 0, fire: 0 };
+W.cell = function (k) { cellOut.x = -HALF + (k % N) * CELL; cellOut.z = -HALF + ((k / N) | 0) * CELL; cellOut.y = h[k]; cellOut.fire = fire[k]; return cellOut; };
 W.fireOwner = function (x, z) {
   var k = cellI(z) * N + cellI(x);
   return fire[k] > 0 ? fireOwn[k] : null;

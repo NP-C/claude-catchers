@@ -160,7 +160,7 @@ window.CC = window.CC || {};
       };
       shots.push({ s, kind: 'ice' }); snd('throw', m.o[0], m.o[1], m.o[2]);
     },
-    twister(p, m) { twisters.push({ p, k: Math.round(m.o[0] * 1000 + m.o[2] * 7), x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, fire: 0, wet: 0, mesh: null }); snd('wave', m.o[0], m.o[1], m.o[2], 1, 0.6); },
+    twister(p, m) { twisters.push({ p, k: m.k || Math.floor(CC.rand() * 1e9), x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, fire: 0, wet: 0, mesh: null }); snd('wave', m.o[0], m.o[1], m.o[2], 1, 0.6); },
     tick(p, m) {
       const s = CC.bodies.spawn({ shape: 'sphere', size: 0.12, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(40), mat: 'stone', life: 3, owner: p.id, tag: 'tick' });
       if (!s) return;
@@ -180,7 +180,7 @@ window.CC = window.CC || {};
     blaze(p, m) { // a twister caught fire: from now on it never ends. m.k says which one
       let w = twisters.find(q => q.p === p && q.k === m.k); if (!w) twisters.push(w = { p, k: m.k, t: 3.6, fire: 0, wet: 0, mesh: null });
       if (!w.forever) {
-        if (p === CC.me) CC.ui.toast('Fire tornado!', '#ff5a2c'); w.turns = 0;
+        CC.foam.react(p.id, 'blaze', 'Fire tornado!', '#ff5a2c'); w.turns = 0;
         const all = twisters.filter(q => q.forever); if (all.length >= TORNADOES) all[0].forever = false; // the oldest dies down
       }
       w.forever = true; w.fire = 1; w.cold = 0; w.x = m.o[0]; w.z = m.o[2]; w.dx = m.d[0]; w.dz = m.d[2];
@@ -373,7 +373,7 @@ window.CC = window.CC || {};
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
   const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['nitro', 'sodium'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
-  const TORNADOES = 6;
+  const TORNADOES = 20;
   const spot = w => [+w.x.toFixed(2), 0, +w.z.toFixed(2)];
   function perform(p, type, m) { if (DO[type]) DO[type](p, m); }
   function act(p, type, data) {
@@ -455,6 +455,7 @@ window.CC = window.CC || {};
       const l = Math.hypot(dir.x, dir.z) || 1;
       m.d = [+(dir.x / l).toFixed(3), 0, +(dir.z / l).toFixed(3)];
       m.o = [+(p.pos.x + m.d[0] * 1.6).toFixed(3), +p.pos.y.toFixed(3), +(p.pos.z + m.d[2] * 1.6).toFixed(3)];
+      if (type === 'twister') m.k = 1 + Math.floor(Math.random() * 1e9); // tells twisters thrown from one spot apart
     } else if (type === 'strike' || type === 'well') {
       const h = trace(eye, dir, type === 'well' ? 26 : 45, p, 0.3, true);
       CC.keepIn(h); m.at = [h.x, h.y, h.z].map(n => +n.toFixed(2)); delete m.o; delete m.d;
@@ -539,34 +540,40 @@ window.CC = window.CC || {};
 
   // A tornado wanders forward, lifts what it meets, and takes on whatever it crosses
   function stepTwister(w, dt) {
-    const Wd = CC.world, R = 3.4; w.t += dt; const wob = Math.sin(w.t * 3) * 1.6;
+    const Wd = CC.world, R = w.forever ? 4.4 : 3.4; w.t += dt; const wob = w.forever ? Math.sin(w.t * 1.3 + w.k % 13) * 3 : Math.sin(w.t * 3) * 1.6; // each fire tornado wanders its own way
     const sp = w.forever && w.t > 3.5 ? 3.8 : 5.6;
     w.x += (w.dx * sp - w.dz * wob) * dt; w.z += (w.dz * sp + w.dx * wob) * dt;
     if (w.forever && !CC.inside(w.x, w.z, 1.2)) { // turns back at the edge, on a new heading each time
-      const l = Math.hypot(w.x, w.z) || 1, t = Math.sin(++w.turns * 2.4) * 0.95, c1 = Math.cos(t), s1 = Math.sin(t), nx = -w.x / l, nz = -w.z / l; w.dx = nx * c1 - nz * s1; w.dz = nx * s1 + nz * c1;
+      const l = Math.hypot(w.x, w.z) || 1, t = Math.sin(++w.turns * 2.4 + w.k % 97) * 1.1, c1 = Math.cos(t), s1 = Math.sin(t), nx = -w.x / l, nz = -w.z / l; w.dx = nx * c1 - nz * s1; w.dz = nx * s1 + nz * c1;
       if (!w.p.isRemote) { CC.keepIn(w, 1.3); act(w.p, 'blaze', { o: spot(w), d: [w.dx, 0, w.dz], k: w.k }); } // keeps the other screen in step
     }
     CC.keepIn(w, 1);
     const y = Wd.surface(w.x, w.z); w.fire = w.forever ? 1 : Math.max(0, w.fire - dt * 0.35); w.wet = Math.max(0, w.wet - dt * 0.5);
     if (w.forever && Wd.waterDepth(w.x, w.z) > 0.06 && CC.map !== 'hell') { if (Math.random() < 0.03) CC.fx.steam(w.x, y + 0.3, w.z, 0.5); } // too hot to put out
     else if (Wd.waterDepth(w.x, w.z) > 0.06 && CC.map !== 'hell') { w.wet = 1; w.fire = 0; Wd.pushWater(w.x, w.z, 1.8, -w.dz, w.dx, 5); if (Math.random() < 0.3) CC.fx.splash(w.x, y, w.z, 1); }
-    else if (!w.forever && !(w.cold > 0) && (Wd.fireAt(w.x, w.z) > 0.2 || CC.map === 'hell' && Wd.waterDepth(w.x, w.z) > 0.06)) {
+    else if (!w.forever && !(w.cold > 0) && ([[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(o => Wd.fireAt(w.x + o[0], w.z + o[1]) > 0.2) || CC.targets().some(q => q.alive && q.burn > 0 && Math.hypot(q.pos.x - w.x, q.pos.z - w.z) < 2) || CC.map === 'hell' && Wd.waterDepth(w.x, w.z) > 0.06)) {
       if (!w.p.isRemote && !w.p.boss) act(w.p, 'blaze', { o: spot(w), d: [w.dx, 0, w.dz], k: w.k }); // the thrower's screen decides, so both see the same tornado
       else if (w.p.boss) w.fire = 1;
     }
-    if (w.forever && (w.lit = (w.lit || 0) + dt) > 0.22) { w.lit = 0; Wd.addFire(w.x, w.z, 1.5, 6, w.p.id); CC.foam.light(w.x, y + 0.4, w.z, 1.5, w.p.id); }
-    if (w.fire > 0.1) { for (let i = 0; i < 2; i++) { const t = Math.random() * 6.28, k = Math.random() * 4; c.set(w.x + Math.cos(t) * (0.5 + k * 0.4), y + k, w.z + Math.sin(t) * (0.5 + k * 0.4)); CC.fx.flame(c, b.set(-Math.sin(t) * 6, 3, Math.cos(t) * 6), 0.6); } if (Math.random() < dt * 6) Wd.addFire(w.x, w.z, 1, 2.5, w.p.id); }
+    if (w.forever && (w.lit = (w.lit || 0) + dt) > 0.22) { w.lit = 0; Wd.addFire(w.x, w.z, 3, 30, w.p.id); // the trail burns long enough for its tail to meet its head
+      if (Math.random() < 0.3) { // spits burning lumps all around
+        const t = Math.random() * 6.28, l = 3.5 + Math.random() * 5, x = w.x + Math.cos(t) * l, z = w.z + Math.sin(t) * l;
+        for (let i = 1; i < 6; i++) CC.fx.flame(c.set(w.x + Math.cos(t) * l * i / 6, y + 4.5 * (1 - i / 6) + 1.5 * Math.sin(i / 6 * 3.14), w.z + Math.sin(t) * l * i / 6), b.set(Math.cos(t) * 5, -1, Math.sin(t) * 5), 0.55);
+        if (CC.inside(x, z)) { const id = w.p.id; delayed.push({ t: 0.25, fn: () => CC.world.addFire(x, z, 1.4, 16, id) }); }
+      }
+      CC.foam.light(w.x, y + 0.4, w.z, 1.5, w.p.id); }
+    if (w.fire > 0.1) { for (let i = 0; i < 2; i++) { if (w.forever && Math.random() > 6 / Math.max(6, twisters.length * 2)) continue; const t = Math.random() * 6.28, k = Math.random() * (w.forever ? 8 : 4); c.set(w.x + Math.cos(t) * (0.5 + k * 0.4), y + k, w.z + Math.sin(t) * (0.5 + k * 0.4)); CC.fx.flame(c, b.set(-Math.sin(t) * 8, 3, Math.cos(t) * 8), w.forever ? 0.95 : 0.6); } if (w.forever && Math.random() < 0.25) CC.fx.sparks(w.x, y + Math.random() * 7, w.z, 2, 0xffa126); if (Math.random() < dt * 6) Wd.addFire(w.x, w.z, 1, 2.5, w.p.id); }
     else if (Math.random() < 0.5) CC.fx.dust(w.x, y + 0.3, w.z, 2, w.wet > 0.2 ? 0xbfe8ff : 0xd9ccb0);
     CC.foam.pull(w.x, w.z, R + 1, 14 * dt);
     if (w.cold > 0) { w.cold = Math.max(0, w.cold - dt * 0.2); for (let i = 0; i < 2; i++) { const t = Math.random() * 6.28; CC.fx.dust(w.x + Math.cos(t) * 1.6, y + Math.random() * 4, w.z + Math.sin(t) * 1.6, 1, 0xe9fbff); } }
     const swirl = (o, k, lift, m) => { const x = o.pos.x - w.x, z = o.pos.z - w.z, l = Math.hypot(x, z) || 1; o.vel.x += (-z / l * 34 - x / l * 22) * k * m * dt; o.vel.z += (x / l * 34 - z / l * 22) * k * m * dt; o.vel.y += lift * k * dt; };
     for (const s of CC.bodies.list) if (s.alive && s.mass < 200 && !(s.onHit && !s.done)) { const l = Math.hypot(s.pos.x - w.x, s.pos.z - w.z); if (l > R || s.pos.y > y + 5.5) continue; CC.bodies.wake(s); swirl(s, 1 - l / R * 0.5, 32, 1); s.hurt = true; s.owner = w.p.id; }
-    for (const q of CC.foes(w.p)) if (q.alive && q.hp > 0) { const l = Math.hypot(q.pos.x - w.x, q.pos.z - w.z); if (l > R || q.pos.y > y + 5) continue; const k = 1 - l / R * 0.6;
-      CC.damage(q, D('gale', 1) * 1.2 * k * dt * (w.fire > 0.1 ? 1.3 : 1) * (w.t > 3.5 ? 0.35 : 1), { owner: w.p.id, kind: 'wind', atk: w.fire > 0.1 ? 'ember' : 'gale' }); if (q.isRemote) continue;
+    for (const q of CC.foes(w.p)) if (q.alive && q.hp > 0) { const l = Math.hypot(q.pos.x - w.x, q.pos.z - w.z); if (l > R || q.pos.y > y + 5 || w.forever && q.twirl === CC.time) continue; const k = 1 - l / R * 0.6; if (w.forever) q.twirl = CC.time; // several at once do not add up
+      CC.damage(q, D('gale', 1) * 1.2 * k * dt * (w.fire > 0.1 ? 1.3 : 1) * (w.t > 3.5 ? 0.5 : 1), { owner: w.p.id, kind: 'wind', atk: w.fire > 0.1 ? 'ember' : 'gale' }); if (q.isRemote) continue;
       swirl(q, k, q.isHuman ? 0 : 27, q.isHuman ? 0.35 : 1); if (!q.isHuman) { q.onGround = false; q.jumped = 0.2; } if (w.cold > 0.1) CC.freeze(q, 1.5); if (w.wet > 0.2) q.wet = 1; if (w.fire > 0.1 && q.wet < 0.5) { q.burn = Math.max(q.burn, 1.5); q.burnOwner = w.p.id; } }
     w.hitT = (w.hitT || 0) + dt; if (w.hitT > 0.3) { w.hitT = 0; for (const k of CC.bodies.blocks.slice()) if (k.alive && Math.hypot(k.x - w.x, k.z - w.z) < 1.6) CC.bodies.hitBlock(k, k.prop ? 14 : 12, a.set(w.dx, 0, w.dz), w.p.id); }
     if (!w.mesh) { w.mesh = new THREE.Group(); for (let i = 0; i < 6; i++) { const g = new THREE.Mesh(new THREE.CylinderGeometry(0.45 + (i + 1) * 0.3, 0.4 + i * 0.3, 0.85, 14, 1, true, 0, 5), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })); g.position.y = 0.4 + i * 0.8; w.mesh.add(g); } CC.scene.add(w.mesh); }
-    w.mesh.position.set(w.x, y, w.z); w.mesh.children.forEach((g, i) => { g.rotation.y = -w.t * (14 - i) + i; g.position.x = Math.sin(w.t * 5 + i * 0.8) * 0.12 * i; g.position.z = Math.cos(w.t * 4 + i * 0.8) * 0.12 * i; g.material.color.set(w.fire > 0.1 ? 0xff7a2a : w.wet > 0.2 ? 0x9fdcff : 0xf2f6f4); g.material.opacity = 0.32 * Math.min(1, w.t * 3, w.forever ? 1 : (3.6 - w.t) * 2); });
+    w.mesh.position.set(w.x, y, w.z); w.mesh.children.forEach((g, i) => { g.rotation.y = -w.t * (14 - i) + i; g.position.x = Math.sin(w.t * 5 + i * 0.8) * 0.12 * i; g.position.z = Math.cos(w.t * 4 + i * 0.8) * 0.12 * i; g.material.color.set(w.fire > 0.1 ? 0xff7a2a : w.wet > 0.2 ? 0x9fdcff : 0xf2f6f4); g.material.opacity = 0.32 * Math.min(1, w.t * 3, w.forever ? 1 : (3.6 - w.t) * 2); }); w.mesh.visible = !w.forever; // inferno.js draws the big ones
     return w.t > 3.5 && !w.forever;
   }
   // Two seconds of pull towards one point, then the slam
@@ -784,5 +791,5 @@ window.CC = window.CC || {};
       w.mesh.userData.anim(CC.time + w.ph, { walk: w.speed || 0, fire: 0 });
     }
   }
-  CC.weapons = { reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
+  CC.weapons = { tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
 })();

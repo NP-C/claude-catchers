@@ -351,3 +351,6 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
 #slots.many{gap:5px}#slots.many .slot{width:48px;height:48px}
 .pips{font-weight:700;font-size:14px;align-items:center}
 @media (pointer:coarse) and (orientation:portrait){#hud.boss #rival-who{font-size:20px}#hud.boss #vitals,#hud.boss #attacks{top:146px}#hud.boss #slots{top:306px}}
+
+/* the air glows when a lot is on fire */
+#heat{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:linear-gradient(rgba(255,96,20,.26),rgba(255,70,10,.07) 55%,rgba(120,20,0,.2)),radial-gradient(ellipse at center,transparent 45%,rgba(190,40,0,.42))}
