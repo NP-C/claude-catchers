@@ -19,7 +19,7 @@ window.CC = window.CC || {};
   }
   function hurt(x, z, owner, hit) { // whoever stands where a spike comes up
     for (const q of CC.targets()) {
-      if (!q.alive || q.hp <= 0 || q.id === owner || q.side === owner || hit.has(q) || Math.hypot(q.pos.x - x, q.pos.z - z) > 1 + q.radius || q.pos.y > CC.world.height(x, z) + 2) continue;
+      if (!q.alive || q.hp <= 0 || q.id === owner || hit.has(q) || Math.hypot(q.pos.x - x, q.pos.z - z) > 1 + q.radius || q.pos.y > CC.world.height(x, z) + 2) continue;
       hit.add(q); CC.damage(q, 9, { owner, kind: 'ice', x, y: q.pos.y, z }); if (!q.isRemote && !q.boss) { q.vel.y = 6; q.onGround = false; q.jumped = 0.2; }
     }
   }

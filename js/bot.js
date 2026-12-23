@@ -87,7 +87,7 @@ window.CC = window.CC || {};
   function height(x, z) { return CC.world && CC.world.height ? CC.world.height(x, z) : 0; }
   function depth(x, z) { return CC.world && CC.world.waterDepth ? CC.world.waterDepth(x, z) : 0; }
   function charge(x, z) { return CC.world && CC.world.chargeAt ? CC.world.chargeAt(x, z) : 0; }
-  function fire(x, z) { return CC.world && CC.world.fireAt ? CC.world.fireAt(x, z) : 0; }
+  function fire(x, z) { return CC.world && CC.world.fireAt ? Math.max(CC.world.fireAt(x, z), CC.weapons.tornadoAt(x, z)) : 0; }
 
   // distance to the first thing along a unit direction, or max
   function cast(ox, oy, oz, dx, dy, dz, max) {
@@ -420,6 +420,14 @@ window.CC = window.CC || {};
     var tol = Math.atan2(w.hold ? 1.3 : 0.8, Math.max(1, d)) + 0.02;
     if (off > tol || offP > tol + 0.05) return;
     if (!canSee && !blind) { if (!S.vis) S.weapon = null; return; }
+
+    // nor through its own trainer, nor a blast right next to them
+    var hu = p.human;
+    if (hu && hu.alive && k !== SKILL.easy) {
+      var hx = hu.pos.x - p.pos.x, hz = hu.pos.z - p.pos.z, hl = Math.hypot(hx, hz) || 1, al = (-Math.sin(p.yaw) * hx - Math.cos(p.yaw) * hz);
+      var near = w.ball === 'nitro' || w.ball === 'sodium' || w.ball === 'frost' || w.crab === 'sonnet' && w.alt ? 5.5 : w.crab === 'orbit' && w.alt || w.crab === 'bloom' && w.alt ? 5 : 0;
+      if (hl < d + 1 && al > 0 && Math.sqrt(Math.max(0, hl * hl - al * al)) < 1.1 || near && Math.hypot(hu.pos.x - e.pos.x, hu.pos.z - e.pos.z) < near || near && w.crab === 'sonnet' && hl < 8) { S.weapon = null; S.pause = 0.25; S.strafeT = Math.min(S.strafeT, 0.2); return; }
+    }
 
     // never fire a blast weapon into something right in front of itself
     if (w.kind === 'arc' || w.kind === 'strike') {

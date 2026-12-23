@@ -98,7 +98,7 @@
     chord(p, m) {
       chords.push({ o: m.o, d: m.d, t: 0 }); snd('clang', m.o[0], m.o[1], m.o[2], 0.5, 0.7 + (K.beat = ((K.beat || 0) + 1) % 4) * 0.22);
       const at = new THREE.Vector3().fromArray(m.o);
-      for (const q of CC.foes(p)) {
+      for (const q of CC.marks(p)) {
         if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(at); const l = v.length() || 1; if (l > 13) continue; v.multiplyScalar(1 / l); if (v.x * m.d[0] + v.y * m.d[1] + v.z * m.d[2] < 0.9 - 0.25 / l) continue;
         const h = trace(at, v.clone(), l + 0.5, p, 0.15); if (h.kind !== 'player' || h.player !== q) continue;
         CC.damage(q, D('sonnet', 0) * CC.clamp(1.25 - l / 22, 0.6, 1.1), { owner: p.id, kind: 'sound', x: m.o[0], y: m.o[1], z: m.o[2] }); shove(q, m.d, q.isHuman ? 2 : 5, 1);
@@ -144,13 +144,13 @@
     chords = chords.filter(c => (c.t += dt) < 0.42); beams = beams.filter(b => (b.t -= dt) > 0);
     drops = drops.filter(q => {
       q.t += dt; const r = q.t * 15; for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; CC.world.douse(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 1.2); }
-      for (const f of CC.foes(q.p)) { if (!f.alive || f.hp <= 0 || q.hit[f.id]) continue; const dx = f.pos.x - q.x, dz = f.pos.z - q.z, l = Math.hypot(dx, dz) || 1; if (Math.abs(l - r) > 1 || f.pos.y > CC.world.surface(f.pos.x, f.pos.z) + 1) continue; // jump over it
+      for (const f of CC.marks(q.p)) { if (!f.alive || f.hp <= 0 || q.hit[f.id]) continue; const dx = f.pos.x - q.x, dz = f.pos.z - q.z, l = Math.hypot(dx, dz) || 1; if (Math.abs(l - r) > 1 || f.pos.y > CC.world.surface(f.pos.x, f.pos.z) + 1) continue; // jump over it
         q.hit[f.id] = 1; CC.damage(f, D('sonnet', 1) * CC.clamp(1.2 - l / 24, 0.6, 1.1), { owner: q.p.id, kind: 'sound', x: q.x, y: q.y, z: q.z }); shove(f, [dx / l, 0, dz / l], f.isHuman ? 2 : 6, f.isHuman ? 1 : 7.5); }
       if (!q.mid && r > 6) { q.mid = 1; launch(q.x, q.y, q.z, 11, 6, q.p.id); CC.combos.shatter(q.x, q.z, 9); } return r < 12;
     });
     brambles = brambles.filter(b => {
       b.t += dt; const g = Math.min(1, b.t * 2.2), R = b.R * g, id = b.p.id;
-      for (const f of CC.foes(b.p)) if (f.alive && f.hp > 0 && Math.hypot(f.pos.x - b.x, f.pos.z - b.z) < R && f.pos.y < CC.world.surface(f.pos.x, f.pos.z) + 1.1) { CC.damage(f, D('bloom', 1) / 3 * dt, { owner: id, kind: 'plant', x: b.x, y: 0, z: b.z }); if (!f.isRemote) { f.slowT = Math.max(f.slowT || 0, 0.3); f.vel.x *= 1 - 2.5 * dt; f.vel.z *= 1 - 2.5 * dt; } }
+      for (const f of CC.marks(b.p)) if (f.alive && f.hp > 0 && Math.hypot(f.pos.x - b.x, f.pos.z - b.z) < R && f.pos.y < CC.world.surface(f.pos.x, f.pos.z) + 1.1) { CC.damage(f, D('bloom', 1) / 3 * dt, { owner: id, kind: 'plant', x: b.x, y: 0, z: b.z }); if (!f.isRemote) { f.slowT = Math.max(f.slowT || 0, 0.3); f.vel.x *= 1 - 2.5 * dt; f.vel.z *= 1 - 2.5 * dt; } }
       if (!b.fire) { for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, l = Math.random() * R; if (CC.world.fireAt(b.x + Math.cos(a) * l, b.z + Math.sin(a) * l) > 0.2) { b.fire = 1; b.t = Math.max(b.t, 6.4); CC.foam.react(id, 'bush', 'Burning brambles!', '#ff5a2c'); break; } } }
       else if ((b.f = (b.f || 0) - dt) < 0) { b.f = 0.3; CC.world.addFire(b.x, b.z, b.R, 4, id); }
       return b.t < 8.5;

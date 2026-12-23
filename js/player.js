@@ -81,24 +81,26 @@ window.CC = window.CC || {};
     if (!p || !p.alive || CC.state !== 'play' && CC.state !== 'menu' || !(amount > 0)) return;
     const owner = src && src.owner != null ? src.owner : null;
     const ownerId = owner && typeof owner === 'object' ? owner.id : owner;
-    if (p.isHuman && ownerId === p.side) return; // no friendly fire on your trainer
+    const own = p.isHuman && ownerId === p.side; // your attacks do everything to your own trainer that they do to the rival's, at half damage
+    if (own && src.kind === 'fire' && p.guard && p.guard.id === 'ember') return; // except their own ring of fire
     if (p.down > 0 || p.safe > 0 || p.hp <= 0) return;
     if (src.debris) { // flying scrap shares one budget, so a pile is not a one-shot
       amount = Math.min(amount, (src.flung ? 26 : 14) - p.debris); if (amount <= 0) return; p.debris += amount;
     }
-    if (src.foam) { amount = Math.min(amount, 26 - (p.foamHit || 0)); if (amount <= 0) return; p.foamHit = (p.foamHit || 0) + amount; } // a chain of foam blasts shares one budget
+    if (src.foam) { amount = Math.min(amount * 0.8, 20 - (p.foamHit || 0)); if (amount <= 0) return; p.foamHit = (p.foamHit || 0) + amount; } // a chain of foam blasts shares one budget
     const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? 0.7 : 1); // a trainer running beside you should be able to last
     const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
     amount *= eff;
     if (p.isHuman) {
+      if (own) amount *= 0.5;
       if (p.owner.open > 0) amount *= 2;
-      if (p.watched) amount *= 0.7; // your crab is right there
+      if (p.watched && !own) amount *= 0.7; // your crab is right there
       const g = p.guard;
       if (g && g.hp > 0) { const k = atk ? CC.effect(atk, g.id) : 1, take = Math.min(amount, g.hp / k); if (!p.isRemote) g.hp -= take * k; amount -= take; g.flash = 1; if (amount < 0.01) return; }
     }
     if (p.boss) { if (ownerId === p.id || src.kind === 'fall') return; amount = CC.boss.struck(p, amount); }
     if (ownerId === p.id && src.kind !== 'fall') amount *= src.chem ? 0.9 : 0.5; // chemistry does not care who made it
-    if (CC.me && ownerId === CC.me.id && p !== CC.me) {
+    if (CC.me && ownerId === CC.me.id && p !== CC.me && !own) {
       CC.game.dealt(p, amount, src, eff);
     }
     if (p.isRemote) return;
@@ -113,7 +115,7 @@ window.CC = window.CC || {};
       if (amount > 2.5) { CC.audio.play('hurt', { vol: Math.min(1, amount / 14) }); CC.fx.shake(Math.min(0.4, amount / 40)); }
     }
     if (p.isHuman) {
-      if (p.owner === CC.me && CC.state === 'play' && !src.nibble && !(p.warnAt > CC.time - 7)) { p.warnAt = CC.time; CC.ui.toast('Your trainer is under attack!'); }
+      if (p.owner === CC.me && CC.state === 'play' && !src.nibble && !(p.warnAt > CC.time - 7)) { p.warnAt = CC.time; CC.ui.toast(own ? 'You are hurting your own trainer!' : 'Your trainer is under attack!'); }
       if (p.hp <= 0) { p.hp = 0; p.alive = false; p.owner.alive = false; CC.bus.emit('death', { p: p.owner, kind: src.kind, owner: ownerId }); }
       return;
     }

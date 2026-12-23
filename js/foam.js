@@ -53,7 +53,7 @@ window.CC = window.CC || {};
       for (const q of CC.targets()) {
         if (!q.alive || q.hp <= 0 || Math.hypot(q.pos.x - f.x, q.pos.z - f.z) > f.r + q.radius * 0.5 || q.pos.y > W.surface(f.x, f.z) + 1) continue;
         if (q.burn > 0) { f.fuse = 0.2; f.by = q.burnOwner; break; }
-        if (q.id === f.owner || q.side === f.owner) continue;
+        if (q.id === f.owner) continue;
         CC.damage(q, 0.45, { owner: f.owner, kind: 'acid', atk: 'alka', x: f.x, y: q.pos.y, z: f.z }); if (!q.isRemote) q.slowT = Math.max(q.slowT || 0, 0.25);
       }
     }

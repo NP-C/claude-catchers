@@ -62,7 +62,7 @@ window.CC = window.CC || {};
     { id: 'gale', name: 'Gale', element: 'Wind', color: '#ece7da', color2: '#3fa08f',
       blurb: 'Blows crabs, crates and flames around.',
       primary: { name: 'Gust', text: 'Hold to blow things away and fan fires.', cost: 14, cooldown: 0, hold: true },
-      alt: { name: 'Twister', text: 'A tornado that lifts everything it meets. Fire sets it ablaze.', cost: 34, cooldown: 4 } },
+      alt: { name: 'Twister', text: 'A tornado that lifts everything it meets. Fire sets it ablaze for good, and then it hurts your side too.', cost: 34, cooldown: 4 } },
     { id: 'orbit', name: 'Orbit', element: 'Gravity', color: '#7d67b8', color2: '#edb3e6',
       blurb: 'Bends the pull of the ground itself.',
       primary: { name: 'Dark star', text: 'A drifting orb that yanks its target towards you.', cost: 14, cooldown: 0.75 },
@@ -92,19 +92,21 @@ window.CC = window.CC || {};
   CC.crabById = {};
   CC.CRABS.forEach(c => { CC.crabById[c.id] = c; });
 
-  // Every crab deals the same damage per second, whatever its rate of fire.
+  // Every crab starts from the same damage per second, whatever its rate of fire.
   // Main attack: hit = DPS x cooldown, and it drains DRAIN energy a second.
   // Second attack: damage in proportion to the energy it costs.
   CC.DPS = 16; CC.DRAIN = 20; CC.REGEN = 12; CC.MAXHP = 45; CC.HEAL = { wait: 3.5, rate: 8, bench: 4 }; /* seconds without a hit, then health a second */ CC.TEAM = 3;
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
   const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7 };
+  // From tournaments between computer players: evens out both attacks of each crab
+  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.92, lumen: 1.1, rime: 1.2, magna: 1.3, orbit: 1.35, fault: 1.35, bloom: 1.4 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
-    a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1);
+    a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1) * (POWER[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);
-    b.dmg = b.cost * CC.DPS / CC.DRAIN;
+    b.dmg = b.cost * CC.DPS / CC.DRAIN * (POWER[id] || 1);
   });
   CC.crabById.haiku.primary.dmg = 1; // the tiny Clawds do the work
-  CC.NIBBLE = { bite: 1, every: 2.2, max: 25, rate: 4 }; // one bite each every 2.2 seconds; a whole swarm never does more than `rate` a second
+  CC.NIBBLE = { bite: 1, every: 1.8, max: 25, rate: 5.5 }; // one bite each every 1.8 seconds; a whole swarm never does more than `rate` a second
 
   // The first nine beat three each and lose to three; the four newer ones do the same, and each matchup is balanced on both sides
   const BEATS = {

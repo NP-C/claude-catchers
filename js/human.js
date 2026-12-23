@@ -66,8 +66,8 @@ window.CC = window.CC || {};
       const r = Math.hypot(x - foe.pos.x, z - foe.pos.z);
       const s = Math.min(r, 18) * (foe.boss ? 0.45 : 0.25) - Math.hypot(x - h.pos.x, z - h.pos.z) * 0.12 + (h.order === 'cover' && hidden(x, z, foe) ? 4 : 0)
         - (h.order === 'follow' ? Math.abs(Math.hypot(x - me.pos.x, z - me.pos.z) - 4) * 0.8 : 0) - (foe.boss && CC.boss.risk ? CC.boss.risk(foe, x, z) * 1.5 : 0)
-        - (CC.foam.at(x, z, h.side) ? 6 : 0) - (W.fireAt(x, z) > 0.1 ? 6 : 0) - (W.waterDepth(x, z) > (CC.map === 'hell' ? 0.01 : 0.1) ? (CC.map === 'hell' ? 30 : 2) : 0) - (W.height(x, z) < -0.2 ? 8 : 0) + Math.random();
-      if (s > best) { best = s; h.gx = x; h.gz = z; }
+        - (CC.foam.at(x, z, h.side) ? 6 : 0) - (W.fireAt(x, z) > 0.1 ? 6 : 0) - CC.weapons.tornadoAt(x, z) * 14 - (W.waterDepth(x, z) > (CC.map === 'hell' ? 0.01 : 0.1) ? (CC.map === 'hell' ? 30 : 2) : 0) - (W.height(x, z) < -0.2 ? 8 : 0) + Math.random();
+      if (s - (inLine(h, x, z) ? 6 : 0) > best) { best = s - (inLine(h, x, z) ? 6 : 0); h.gx = x; h.gz = z; }
     }
   }
 
@@ -103,6 +103,8 @@ window.CC = window.CC || {};
     }
   }
 
+  // in front of their own crab, where its attacks would hit them
+  function inLine(h, x, z) { const p = h.owner; if (!(p.hp > 0) || p.boss) return false; const dx = x - p.pos.x, dz = z - p.pos.z, l = Math.hypot(dx, dz); return l > 0.8 && l < 16 && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / l > Math.max(0.6, 1 - 1.2 / l); }
   function step(h, dt, live) {
     const I = h.input, foe = CC.players[1 - h.side], W = CC.world;
     h.textT = Math.max(0, h.textT - dt); h.throwT = Math.max(0, h.throwT - dt * 2.5); h.cheer = Math.max(0, h.cheer - dt);
@@ -117,7 +119,7 @@ window.CC = window.CC || {};
       CC.stepPlayer(h, dt); I.sprint = false; return;
     }
     h.think -= dt;
-    const danger = CC.map === 'hell' && W.waterDepth(h.pos.x, h.pos.z) > 0.03 || W.fireAt(h.pos.x, h.pos.z) > 0.15 || W.chargeAt(h.pos.x, h.pos.z) > 0.1 || CC.foam.at(h.pos.x, h.pos.z, h.side);
+    const danger = CC.map === 'hell' && W.waterDepth(h.pos.x, h.pos.z) > 0.03 || W.fireAt(h.pos.x, h.pos.z) > 0.15 || CC.weapons.tornadoAt(h.pos.x, h.pos.z) > 0.2 || W.chargeAt(h.pos.x, h.pos.z) > 0.1 || CC.foam.at(h.pos.x, h.pos.z, h.side) || inLine(h, h.pos.x, h.pos.z);
     if (h.think <= 0 || (h.hurtGlow > 0.95 && h.think < 1.4) || (danger && h.think < 1.5)) {
       h.think = h.order === 'follow' ? 0.3 : 1.6 + Math.random() * 1.4; choose(h, foe);
     }
@@ -288,6 +290,7 @@ window.CC = window.CC || {};
 
   CC.bus.on('faint', e => { if (e.p.human) say(e.p.human, 'faint', true); });
   CC.targets = () => CC.players.concat(CC.players.map(p => p.human).filter(Boolean));
+  CC.marks = p => { const L = CC.foes(p); if (p.human) L.push(p.human); return L; }; // everyone your attacks can hit: your own trainer too
   CC.foes = p => { const q = CC.players[1 - p.id]; return q ? (q.human ? [q, q.human] : [q]) : []; };
 
   // Whom a computer player goes for: usually the trainer, unless a crab is in its face
