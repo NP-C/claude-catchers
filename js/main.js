@@ -38,8 +38,8 @@ window.CC = window.CC || {};
   }
   function model(p, id) {
     if (!p.models[id]) {
-      const g = p.models[id] = new THREE.Group(), c = CC.crabs.make(id, SIZE * (p.boss ? CC.BOSS[p.boss].scale : 1));
-      c.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(c); g.crab = c; p.rig.add(g);
+      const g = p.models[id] = new THREE.Group(), c = CC.crabs.make(p.boss || id, SIZE * (p.boss ? CC.BOSS[p.boss].scale : 1));
+       g.add(c); g.crab = c; p.rig.add(g);
     }
     return p.models[id];
   }
@@ -273,7 +273,7 @@ window.CC = window.CC || {};
       p.ring.visible = !out && g.visible;
       const pop = p.pop < 1 ? p.pop * (1 + Math.sin(p.pop * Math.PI) * 0.35) : 1; g.scale.setScalar(Math.max(0.02, pop));
       c.rotation.set(out ? 0 : CC.clamp(p.pitch, -0.5, 0.6) * 0.45, 0, p.flop * Math.PI + (p.stag > 0 ? Math.sin(CC.time * 45) * 0.22 : 0)); c.position.y = p.flop * 0.75 * (p.boss ? CC.BOSS[p.boss].scale : 1); // belly up when it faints
-      c.userData.anim(CC.time + p.id * 7, { walk: out ? 0 : p.onGround ? Math.min(1, sp / 5) : 0.4, fire: Math.max(p.fireGlow, p.altGlow), look: 0, big: !!p.boss });
+      c.userData.anim(CC.time + p.id * 7, { walk: out ? 0 : p.onGround ? Math.min(1, sp / 5) : 0.4, fire: Math.max(p.fireGlow, p.altGlow), hurt: out || p.stag > 0 || p.hurtGlow > 0.4 });
       g.updateMatrixWorld(true); if (c.userData.muzzle) c.userData.muzzle.getWorldPosition(p.muzzle);
       if (p.hold !== p.holdShown) {
         p.holdShown = p.hold; if (p.holdMesh) { p.rig.remove(p.holdMesh); p.holdMesh = null; }

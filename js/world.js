@@ -842,6 +842,11 @@ function buildTerrain(scene) {
   geo.setAttribute('position', R.tPos); geo.setAttribute('normal', R.tNor); geo.setAttribute('color', R.tCol);
   geo.setIndex(new THREE.BufferAttribute(gridIndex(), 1));
   var mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, flatShading: true });
+  mat.onBeforeCompile = function (s) { // the ground is made of little square tiles, each a slightly different tone
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTile;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTile = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTile;\nfloat tileH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ float far = 1.0 - smoothstep(12.0, 42.0, length(vTile - cameraPosition)); vec3 q = floor(vTile * vec3(4.0, 3.0, 4.0) + 0.013); q.y *= 0.37; float a = tileH(q), b = tileH(floor(q / 3.0) + 9.0); diffuseColor.rgb *= 1.0 + far * ((a - 0.5) * 0.17 + (b - 0.5) * 0.1); }');
+  };
   var mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true; mesh.castShadow = true; mesh.frustumCulled = false;
   mesh.name = 'terrain';
@@ -1076,20 +1081,12 @@ function buildSky(scene) {
 }
 
 function rockGeometry() {
-  var g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
-  for (var i = 0; i < p.count; i++) {
-    var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    // keyed on position so shared corners stay joined
-    var f = 0.72 + 0.56 * hash2(Math.round(x * 40) + Math.round(y * 40) * 97, Math.round(z * 40), 5);
-    p.setXYZ(i, x * f, clamp(y * f, -0.75, 0.75), z * f);
-  }
-  g.computeVertexNormals();
-  return g;
+  return R.rock || (R.rock = CC.vox.boulder());
 }
 
 function buildScenery(scene) {
   var rng = mulberry(4242), geo = rockGeometry();
-  var mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, flatShading: true });
+  var mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true });
   var mesh = new THREE.InstancedMesh(geo, mat, 260);
   var o = new THREE.Object3D(), n = 0;
   var tones = [0x6b4a45, 0x8a5f4c, 0xa0725a, 0x584148, 0xb98862];
@@ -1130,8 +1127,8 @@ function buildScenery(scene) {
   mesh.name = 'rocks';
   scene.add(mesh);
 
-  var clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: col(0xfff6ea), fog: false, transparent: true, opacity: 0.88 }), 45);
+  var clouds = new THREE.InstancedMesh(CC.vox.cloud(),
+    new THREE.MeshBasicMaterial({ color: col(0xfffaf2), fog: false, vertexColors: true }), 45);
   n = 0;
   for (i = 0; i < 9; i++) {
     a = rng() * 6.283; rad = 190 + rng() * 60;
@@ -1159,8 +1156,8 @@ function buildGrove(scene) {
     if (m.count >= m.instanceMatrix.count) return;
     o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); m.setMatrixAt(m.count, o.matrix); if (c) m.setColorAt(m.count, c); m.count++;
   }
-  R.woods = { trunk: inst(new THREE.CylinderGeometry(0.22, 0.38, 1, 7), col(0x6f5340), 150, true), leaf: inst(rockGeometry(), 0xffffff, 620, true), spots: [] };
-  var greens = [col(0x4f8d4c), col(0x5f9f4a), col(0x74b257), col(0x3f7a48), col(0x8bbf5e)], pink = [col(0xf2a3b8), col(0xf7bccb)];
+  R.woods = { trunk: inst(new THREE.BoxGeometry(0.55, 1, 0.55), col(0x7d5f4a), 150, true), leaf: inst(CC.vox.crown([[0, 0.7, 0, 1.9], [1.1, 0, 0.4, 1.3], [-0.9, 0.1, -0.8, 1.3], [0.1, 2, 0, 1.2]], 0.68, ['#c4cbb8', '#dfe5d0', '#ffffff'], 4), 0xffffff, 150, true, { vertexColors: true, flatShading: false }), spots: [] };
+  var greens = [col(0x6f9a62), col(0x7fae6b), col(0x96bd78), col(0x5f8c62), col(0xb3cc85)], pink = [col(0xefaaa8), col(0xf8c9bf), col(0xe9a06f)];
   for (i = 0; i < 150; i++) {
     a = i * 2.39996; r = 21.5 + (i / 150) * 9.6 + rng() * 0.8; x = Math.cos(a) * r; z = Math.sin(a) * r; s = 0.9 + rng() * 0.55;
     if (Math.hypot(Math.abs(x) - 19.8, z) < 5 || Math.abs(x) > 31.5 || Math.abs(z) > 31.5) continue;
@@ -1171,11 +1168,11 @@ function buildGrove(scene) {
   }
   // tall grass: three crossed blades per tuft
   var bl = new THREE.BufferGeometry(), p = [];
-  for (i = 0; i < 5; i++) { a = i * 1.257; var bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16, wx = -Math.sin(a) * 0.05, wz = Math.cos(a) * 0.05; p.push(bx - wx, 0, bz - wz, bx + wx, 0, bz + wz, bx * 2.1, 0.62 + (i % 3) * 0.14, bz * 2.1); }
+  for (i = 0; i < 5; i++) { a = i * 1.257; var bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16, wx = -Math.sin(a) * 0.05, wz = Math.cos(a) * 0.05; var gt = 0.5 + (i % 3) * 0.16, tx = bx * 1.5, tz = bz * 1.5; p.push(bx - wx, 0, bz - wz, bx + wx, 0, bz + wz, tx + wx, gt, tz + wz, bx - wx, 0, bz - wz, tx + wx, gt, tz + wz, tx - wx, gt, tz - wz); }
   bl.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); bl.computeVertexNormals();
-  R.tufts = inst(bl, 0xffffff, 2600, false, { side: THREE.DoubleSide }); R.tuftAt = []; R.tuftCol = [col(0xb9cc62), col(0x93b850), col(0xd3d67a)];
-  R.flowers = inst(new THREE.IcosahedronGeometry(0.055, 0), 0xffffff, 420, false); R.flowerCol = [col(0xffffff), col(0xffd45e), col(0xf2a3b8), col(0xb79af0)];
-  R.stones = inst(rockGeometry(), col(0x9a9a8a), 90, true);
+  R.tufts = inst(bl, 0xffffff, 2600, false, { side: THREE.DoubleSide }); R.tuftAt = []; R.tuftCol = [col(0xb8c97a), col(0x9dba6c), col(0xd9d79a)];
+  R.flowers = inst(new THREE.BoxGeometry(0.11, 0.09, 0.11), 0xffffff, 420, false); R.flowerCol = [col(0xfaf9f5), col(0xf2c66b), col(0xe58a72), col(0xa99bd6)];
+  R.stones = inst(rockGeometry(), col(0xb0aa9c), 90, true, { vertexColors: true, flatShading: false });
   R.put = put;
 }
 // plants depend on the generated ground, so they are laid out on every reset
@@ -1184,7 +1181,7 @@ function plantGrove() {
   W2.trunk.count = W2.leaf.count = m.count = R.flowers.count = R.stones.count = 0; R.tuftAt.length = 0;
   W2.spots.forEach(function (s) {
     var y = height(s.x, s.z) - 0.2; R.put(W2.trunk, s.x, y + s.top / 2, s.z, s.s, s.top, s.s, 0);
-    s.parts.forEach(function (q) { R.put(W2.leaf, s.x + q[0], y + q[1], s.z + q[2], q[3], q[3] * 0.95, q[3], q[5], CC.winter ? new THREE.Color().copy(q[4]).lerp(col(0xf6fafb), 0.72) : q[4]); });
+    var q = s.parts[0]; R.put(W2.leaf, s.x, y + s.top, s.z, s.s, s.s, s.s, Math.floor(q[5]) * Math.PI / 2, CC.winter ? new THREE.Color().copy(q[4]).lerp(col(0xf6fafb), 0.72) : q[4]);
   });
   for (k = 0; k < NN; k++) if (fuel0[k] > 0) for (i = 0; i < 2; i++) {
     x = -HALF + (k % N) * CELL + (rng() - 0.5) * 0.5; z = -HALF + ((k / N) | 0) * CELL + (rng() - 0.5) * 0.5;
@@ -1214,12 +1211,12 @@ function theme() {
   var g = grove, snow = grove && CC.winter, sky = R.sky.material.uniforms, u = R.waterMat.uniforms, fog = R.scene.fog;
   R.pal = R.pals[g ? 'grove' : 'island'];
   R.grove.visible = g; R.island.forEach(function (m) { m.visible = !g; });
-  sky.uTop.value.set(g ? 0x7cc4dc : 0x58c4e8); sky.uHor.value.set(g ? 0xf6efc9 : 0xffe2bd);
-  fog.color.set(g ? 0xe6ecc4 : 0xffe2bd); fog.near = g ? 24 : 70; fog.far = g ? 95 : 300;
-  R.scene.background.set(g ? 0xe6ecc4 : 0xffe2bd);
+  sky.uTop.value.set(g ? 0x86b9d6 : 0x74b7d8); sky.uHor.value.set(g ? 0xfbeedb : 0xffe6cf);
+  fog.color.set(g ? 0xf3ead6 : 0xffe6cf); fog.near = g ? 26 : 70; fog.far = g ? 95 : 300;
+  R.scene.background.set(g ? 0xf3ead6 : 0xffe6cf);
   W.hemi.color.set(g ? 0xe2f2d8 : 0xcdeeff); W.hemi.groundColor.set(g ? 0x7f9a5c : 0xc79a6a);
   W.sun.color.set(g ? 0xffe6b4 : 0xffefd2);
-  u.uShallow.value.copy(col(g ? 0x6fc9b0 : 0x45dcc4)); u.uDeep.value.copy(col(g ? 0x2c7f78 : 0x0b7f92));
+  u.uShallow.value.copy(col(g ? 0x8fcfc4 : 0x7fdccb)); u.uDeep.value.copy(col(g ? 0x3f8c94 : 0x2a86a0));
   u.uFoam.value.copy(col(hell ? 0xffe27a : 0xe9fff8)); u.uSky.value.copy(col(hell ? 0xff5a1f : 0xbfe6ee)); R.waterMat.uniforms.uLava.value = hell ? 1 : 0;
   R.clouds.forEach(function (m) { m.visible = !hell && open !== 'reef'; });
   W.sun.intensity = hell ? 0.62 : 0.88; R.hell.visible = hell || !!open; R.seams.visible = open !== 'canyon';
@@ -1244,8 +1241,8 @@ function theme() {
 function buildHell(scene) {
   var g = R.hell = new THREE.Group(); g.visible = false; scene.add(g);
   function inst(geo, m, n) { var q = new THREE.InstancedMesh(geo, m, n); q.frustumCulled = false; q.castShadow = true; g.add(q); return q; }
-  R.spires = inst(new THREE.ConeGeometry(1, 1, 5), new THREE.MeshStandardMaterial({ color: col(0x2b1e22), roughness: 1, flatShading: true }), 90);
-  R.seams = inst(new THREE.ConeGeometry(1, 1, 4), new THREE.MeshBasicMaterial({ color: col(0xff5a14) }), 30); R.seams.castShadow = false;
+  R.spires = inst(CC.vox.tower(7, ['#d2cbc6', '#ffffff', '#e6dfd9'], 2), new THREE.MeshStandardMaterial({ color: col(0x2b1e22), roughness: 1, vertexColors: true }), 90);
+  R.seams = inst(CC.vox.tower(5, ['#ffffff', '#ffd9a8'], 6), new THREE.MeshBasicMaterial({ color: col(0xff5a14), vertexColors: true }), 30); R.seams.castShadow = false;
   // snow or embers drifting past the camera
   var n = 500, p = new Float32Array(n * 3); for (var i = 0; i < n * 3; i++) p[i] = Math.random() * 30 - 15;
   var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3).setUsage(THREE.DynamicDrawUsage));
@@ -1307,12 +1304,12 @@ W.init = function (scene) {
   R = {};
   R.linear = !!(CC.renderer && THREE.sRGBEncoding !== undefined && CC.renderer.outputEncoding === THREE.sRGBEncoding);
   R.pal = {
-    sand: col(0xf2d3a0), pale: col(0xfae3b8), wet: col(0xc08a58), bed: col(0x4f8f7c), burnt: col(0x2a1d18),
+    sand: col(0xe3c795), pale: col(0xeed9ad), wet: col(0xc9a27a), bed: col(0x4f8f7c), burnt: col(0x2a1d18),
     ember: col(0xff6a1f), zap: col(0x9ff4ff),
     strata: [col(0x8a5f4c), col(0x6b4a45), col(0xa9744f), col(0x523c44)]
   };
   R.pals = { island: R.pal, grove: {
-    sand: col(0x7fae55), pale: col(0xa6c46b), wet: col(0x6f7a48), bed: col(0x4f8f7c), burnt: col(0x2a2419),
+    sand: col(0x93b36c), pale: col(0xbccd8c), wet: col(0x7f8a5c), bed: col(0x4f8f7c), burnt: col(0x2a2419),
     ember: R.pal.ember, zap: R.pal.zap, strata: [col(0x7a5f45), col(0x5f4a3a), col(0x8f7353), col(0x4c4038)] },
     snow: { sand: col(0xb9c8d0), pale: col(0xdbe5ea), wet: col(0x8fa3ab), bed: col(0x5d8896), burnt: col(0x4a4644), ember: R.pal.ember, zap: R.pal.zap, strata: [col(0x8b8078), col(0x6d645f), col(0xa39a90), col(0x5a5350)] },
     canyon: { sand: col(0xc9744a), pale: col(0xe6a06a), wet: col(0x8a4a34), bed: col(0x6a5a48), burnt: col(0x2c1c18), ember: R.pal.ember, zap: R.pal.zap, strata: [col(0xa84e32), col(0xd08a58), col(0x8c3d2a), col(0xe0ab78)] },

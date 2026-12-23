@@ -275,29 +275,25 @@ window.CC = window.CC || {};
   }
 
   // ---- looks
-  function ball(sub) {
-    const g = new THREE.IcosahedronGeometry(1, sub), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 0.86 + 0.28 * Math.abs(Math.sin(x * 12.9 + y * 78.2 + z * 37.7)); p.setXYZ(i, x * f, y * f, z * f); }
-    g.computeVertexNormals(); return g;
-  }
   const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: lin(c), roughness: 0.95, flatShading: true }, o));
-  const GREENS = [0x5f9f4a, 0x74b257, 0x4f8d4c], PINKS = [0xf2a3b8, 0xf7bccb, 0xe88fa9];
+  const GREENS = ['#5e8a56', '#74a15f', '#8cb56a', '#a9c97c'], PINKS = ['#d98a94', '#e8a3a6', '#f3bdb8', '#fbd9ce'];
   function treeMesh(k) {
     const g = new THREE.Group(), bark = mat(0x7a5a43), trunk = new THREE.Mesh(geo.trunk, bark), crown = new THREE.Group();
     trunk.castShadow = trunk.receiveShadow = true; g.add(trunk);
-    const cols = CC.winter ? [0xeaf0f2, 0xd3dee3, 0xf7faf9] : k < 0.4 ? PINKS : GREENS;
-    [[0, 4.9, 0, 1.45], [1.05, 4.2, 0.35, 1.05], [-0.85, 4.35, 0.65, 1.1], [0.1, 4.25, -1.0, 1.1], [0.2, 5.9, 0.1, 0.95]].forEach((a, i) => {
-      const m = new THREE.Mesh(geo.leaf, mat(cols[i % 3])); m.position.set(a[0], a[1], a[2]); m.scale.setScalar(a[3]); m.rotation.y = k * 9 + i; m.castShadow = true; m.receiveShadow = true; m.userData.c = m.material.color.clone(); crown.add(m);
-    });
+    const cols = CC.winter ? ['#6f9488', '#c9d8da', '#eef4f3', '#ffffff'] : k < 0.4 ? PINKS : GREENS;
+    const kind = CC.winter ? 'w' : k < 0.4 ? 'p' : 'g', id = kind + Math.floor(k * 97) % 3, m = new THREE.Mesh(geo[id] = geo[id] || CC.vox.crown([[0, 5, 0, 1.75], [1.2, 4.3, 0.4, 1.2], [-1, 4.4, 0.75, 1.25], [0.1, 4.3, -1.15, 1.2], [0.2, 6.2, 0.1, 1.1]], 0.27, cols, id.charCodeAt(1)), mat(0xffffff, { vertexColors: true, flatShading: false }));
+    m.castShadow = m.receiveShadow = true; m.userData.c = m.material.color.clone(); crown.add(m);
     g.add(crown); g.crown = crown; g.trunk = trunk; g.rotation.y = 0; return g;
   }
   function palmMesh(k) { // same trunk and crown handles as a grove tree
     const g = new THREE.Group(), trunk = new THREE.Mesh(geo.trunk, mat(0x9a7550)), crown = new THREE.Group(); trunk.castShadow = trunk.receiveShadow = true; g.add(trunk);
-    for (let i = 0; i < 8; i++) {
-      const a = i * 0.785 + k * 6, m = new THREE.Mesh(geo.frond, mat(i % 2 ? 0x4f9a4a : 0x6bb052, { side: THREE.DoubleSide }));
-      m.position.set(0, 4.6, 0); m.rotation.set(0, a, 0); m.castShadow = true; m.userData.c = m.material.color.clone(); crown.add(m);
+    if (!geo.palm) { // eight stepped fronds and a few coconuts
+      const v = new CC.vox.Vox(), drop = [0, 1, 1, 1, 0, -1, -2, -4], tone = ['#8cb56a', '#7fae6b', '#6b9c5c', '#5e8a56'];
+      for (let d = 0; d < 8; d++) { const a = d * Math.PI / 4, dx = Math.round(Math.cos(a)), dz = Math.round(Math.sin(a)), diag = dx && dz; for (let n = 0; n < (diag ? 6 : 8); n++) for (let w = n > 5 ? 0 : -1; w <= (n > 5 ? 0 : 1); w++) { const x = dx * (n + 1) + (diag ? (w > 0 ? dx : 0) : w * Math.abs(dz)), z = dz * (n + 1) + (diag ? (w < 0 ? dz : 0) : w * Math.abs(dx)), y = drop[diag ? Math.min(7, n + 1) : n] - (w && !diag ? 1 : 0); v.set(x, y, z, tone[(n + d) % 4]); if (n > 4) v.set(x, y + 1, z, tone[(n + d + 1) % 4]); } }
+      v.box(-1, 0, -1, 3, 2, 3, '#a9c97c'); [[-1, -1, 1], [1, -1, 0], [0, -1, -1]].forEach(c => v.box(c[0], c[1], c[2], 1, 1, 1, '#7a4f3a'));
+      geo.palm = v.geo(0.27, { x: 0.5, z: 0.5 });
     }
-    for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(geo.leaf, mat(0x7a4f2e)); m.scale.setScalar(0.17); m.position.set(Math.cos(i * 2.1) * 0.25, 4.4, Math.sin(i * 2.1) * 0.25); m.userData.c = m.material.color.clone(); crown.add(m); }
+    const m = new THREE.Mesh(geo.palm, mat(0xffffff, { vertexColors: true, flatShading: false })); m.position.y = 4.55; m.rotation.y = Math.floor(k * 8) * Math.PI / 4; m.castShadow = m.receiveShadow = true; m.userData.c = m.material.color.clone(); crown.add(m);
     g.add(crown); g.crown = crown; g.trunk = trunk; return g;
   }
   function tankMesh() {
@@ -305,7 +301,7 @@ window.CC = window.CC || {};
     const put = (r, h, y, m) => { const o = new THREE.Mesh(geo.can, m); o.scale.set(r, h, r); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); };
     put(0.46, 1.1, 0.57, red); put(0.475, 0.26, 0.57, pale); put(0.485, 0.07, 0.08, dark); put(0.485, 0.07, 1.08, dark); put(0.1, 0.12, 1.17, pale); return g;
   }
-  function rockMesh() { const g = new THREE.Group(), m = new THREE.Mesh(geo.rock, mat(CC.map === 'hell' ? 0x4d3b3e : CC.map === 'canyon' ? 0xb8694a : 0x9a9a8a)); m.scale.setScalar(1.02); m.castShadow = m.receiveShadow = true; g.add(m); const moss = new THREE.Mesh(geo.leaf, mat(CC.map === 'hell' ? 0x7a2a14 : CC.map === 'canyon' ? 0xd08a5c : CC.winter ? 0xf2f6f7 : 0x7da35a)); moss.scale.set(0.62, 0.3, 0.62); moss.position.y = 0.72; g.add(moss); return g; }
+  function rockMesh() { const g = new THREE.Group(), m = new THREE.Mesh(geo.rock, mat(CC.map === 'hell' ? 0x4d3b3e : CC.map === 'canyon' ? 0xc27c5a : 0xb0aa9c, { vertexColors: true, flatShading: false })); m.scale.setScalar(1.02); m.castShadow = m.receiveShadow = true; g.add(m); const moss = new THREE.Mesh(geo.leaf, mat(CC.map === 'hell' ? 0x7a2a14 : CC.map === 'canyon' ? 0xd08a5c : CC.winter ? 0xf2f6f7 : 0x7da35a)); moss.scale.set(0.62, 0.3, 0.62); moss.position.y = 0.72; g.add(moss); return g; }
   function damMesh() {
     const g = new THREE.Group(), a = mat(0x8d6844), b = mat(0x6f5138);
     for (let i = 0; i < 26; i++) { // a beaver's idea of engineering
@@ -318,12 +314,9 @@ window.CC = window.CC || {};
 
   function init(sc) {
     scene = sc; group = new THREE.Group(); group.visible = false; scene.add(group);
-    geo = { trunk: new THREE.CylinderGeometry(0.2, 0.34, 4.6, 9), leaf: ball(1), rock: ball(1), stick: new THREE.CylinderGeometry(0.11, 0.13, 1, 7) };
+    geo = { trunk: new THREE.BoxGeometry(0.52, 4.6, 0.52), leaf: new THREE.BoxGeometry(1.7, 1.7, 1.7), rock: CC.vox.boulder(), stick: new THREE.BoxGeometry(0.22, 1, 0.22) };
     geo.trunk.translate(0, 2.3, 0); geo.can = new THREE.CylinderGeometry(1, 1, 1, 18);
-    const f = geo.frond = new THREE.PlaneGeometry(0.62, 2.3, 2, 5), fp = f.attributes.position; // a drooping, tapered leaf
-    for (let i = 0; i < fp.count; i++) { const u = (fp.getY(i) + 1.15) / 2.3, x = fp.getX(i) * (0.35 + Math.sin(u * 2.7) * 0.9); fp.setXYZ(i, x, 0.25 + Math.sin(u * 2.4) * 0.55 - u * u * 1.15 - Math.abs(x) * 0.35, u * 2.2); }
-    f.computeVertexNormals();
-    lilies = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 0.06, 9, 1, false, 0.3, 5.7), mat(0x5fa65a, { side: THREE.DoubleSide }), 14); lilies.frustumCulled = false; group.add(lilies);
+    lilies = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.06, 1.6), mat(0x5fa65a, { side: THREE.DoubleSide }), 14); lilies.frustumCulled = false; group.add(lilies);
     petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.07), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 90); petals.frustumCulled = false; group.add(petals);
     for (let i = 0; i < 90; i++) petals.setColorAt(i, i % 3 ? lin(0xf9c3d1) : lin(0xfff2b0));
   }
