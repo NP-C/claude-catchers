@@ -8,7 +8,9 @@ window.CC = window.CC || {};
   const rnd = (x, z, n) => { const v = Math.sin(x * 127.1 + z * 311.7 + n * 74.7) * 43758.5; return v - Math.floor(v); }; // the same on both screens
 
   // ---------------------------------------------------------------- ice
-  function patch(x, z, r, ravine) { if (!CC.inside(x, z, 0.2)) return; if (patches.length >= MAXP) patches.shift(); patches.push({ x, z, r, ravine, heat: 0, t: 0 }); }
+  function patch(x, z, r, ravine) { if (!CC.inside(x, z, 0.2)) return; if (!ravine && patches.some(p => Math.hypot(p.x - x, p.z - z) < 0.3)) return;
+    if (patches.length >= MAXP) { const i = Math.max(0, patches.findIndex(p => !p.ravine)), o = patches.splice(i, 1)[0]; if (o.ravine) for (const k of cracks) if (k.x === o.x && k.z === o.z) k.ice = false; }
+    patches.push({ x, z, r, ravine, heat: 0, t: 0 }); }
   function spike(x, z, h, lx, lz) {
     if (!CC.inside(x, z, 0.3) || CC.world.waterDepth(x, z) > 0.1 && CC.map === 'hell') return;
     if (spikes.length >= MAXS) spikes.shift();
@@ -27,9 +29,10 @@ window.CC = window.CC || {};
     const nx = -k.dz, nz = k.dx, off = k.w * 0.5 + 0.95;
     for (const s of [-1, 1]) { // a ridge on each bank makes the crack a valley
       const x = k.x + nx * off * s, z = k.z + nz * off * s; if (!CC.inside(x, z, 0.4)) continue;
-      CC.world.raise(x, z, 0.8, 0.4);
+      if (!k.raised) CC.world.raise(x, z, 0.8, 0.4);
       if ((k.n + (s > 0 ? 1 : 0)) % 2) { spike(x, z, 1.3 + rnd(x, z, 2) * 1.1, nx * s * 0.28, nz * s * 0.28); hurt(x, z, owner, hit); }
     }
+    k.raised = true;
   }
   // A frost bomb on land: spikes in a ring, an icy floor, and any ravine it touches freezes from end to end
   function frost(x, z, R, owner) {

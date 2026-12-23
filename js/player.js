@@ -145,7 +145,7 @@ window.CC = window.CC || {};
     const inWater = p.pos.y < ground + depth - 0.05;
     const sub = inWater ? CC.clamp(ground + depth - p.pos.y, 0, 1.8) : 0;
     p.pop = Math.min(1, p.pop + dt * 3.2);
-    p.debris = Math.max(0, p.debris - 12 * dt);
+    p.debris = Math.max(0, p.debris - 12 * dt); p.foamHit = Math.max(0, (p.foamHit || 0) - 12 * dt);
     p.safe = Math.max(0, p.safe - dt);
     p.open = Math.max(0, (p.open || 0) - dt);
     if (p.crabs.length) { p.out = CC.standing(p) === 0; if (p.out) p.open = Math.max(p.open, 0.5); } // no crabs left: the trainer stays exposed

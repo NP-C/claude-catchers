@@ -38,7 +38,8 @@ window.CC = window.CC || {};
       if (f.fuse > 0) {
         if ((f.fuse -= dt) <= 0) {
           list.splice(i, 1); react(f.by, 'boom', 'Foam explosion!', '#39c25a');
-          CC.explode({ x: f.x, y: W.surface(f.x, f.z) + 0.4, z: f.z, radius: 2.2 + f.r * 1.1, dmg: 7 + f.r * 4, impulse: 7 + f.r * 2, kind: 'foam', owner: f.by });
+          const by = CC.players[f.by] && CC.players[f.by].boss ? f.owner : f.by; // a boss that lights your foam still gets hurt by it
+          CC.explode({ x: f.x, y: W.surface(f.x, f.z) + 0.4, z: f.z, radius: 2.2 + f.r * 1.1, dmg: 7 + f.r * 4, impulse: 7 + f.r * 2, kind: 'foam', owner: by });
         }
         continue;
       }
