@@ -42,7 +42,7 @@ window.CC = window.CC || {};
 
   CC.spawnPlayer = p => {
     const s = CC.spawns[p.id];
-    p.hpOf = p.crabs.map(() => p.maxHp); p.boost = 0; p.cur = 0; p.swapWait = 0; p.pick = -1; p.chill = p.stag = p.stagCd = p.slowT = p.poise = 0; p.sinceHit = 9; p.hold = null; p.out = false; p.open = p.down = p.swapCd = p.pop = p.debris = 0; p.safe = 1;
+    p.hpOf = p.crabs.map(() => p.maxHp); p.boost = p.foamHit = 0; p.cur = 0; p.swapWait = 0; p.pick = -1; p.chill = p.stag = p.stagCd = p.slowT = p.poise = 0; p.sinceHit = 9; p.hold = null; p.out = false; p.open = p.down = p.swapCd = p.pop = p.debris = 0; p.safe = 1;
     p.pos.set(s.x, CC.world.height(s.x, s.z), s.z);
     p.vel.set(0, 0, 0);
     p.yaw = s.yaw; p.pitch = 0; p.hp = p.maxHp; p.alive = true; p.energy = 100;
@@ -86,6 +86,7 @@ window.CC = window.CC || {};
     if (src.debris) { // flying scrap shares one budget, so a pile is not a one-shot
       amount = Math.min(amount, (src.flung ? 26 : 14) - p.debris); if (amount <= 0) return; p.debris += amount;
     }
+    if (src.foam) { amount = Math.min(amount, 26 - (p.foamHit || 0)); if (amount <= 0) return; p.foamHit = (p.foamHit || 0) + amount; } // a chain of foam blasts shares one budget
     const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? 0.7 : 1); // a trainer running beside you should be able to last
     const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
     amount *= eff;
@@ -96,7 +97,7 @@ window.CC = window.CC || {};
       if (g && g.hp > 0) { const k = atk ? CC.effect(atk, g.id) : 1, take = Math.min(amount, g.hp / k); if (!p.isRemote) g.hp -= take * k; amount -= take; g.flash = 1; if (amount < 0.01) return; }
     }
     if (p.boss) { if (ownerId === p.id || src.kind === 'fall') return; amount = CC.boss.struck(p, amount); }
-    if (ownerId === p.id && src.kind !== 'fall') amount *= 0.5;
+    if (ownerId === p.id && src.kind !== 'fall') amount *= src.chem ? 0.9 : 0.5; // chemistry does not care who made it
     if (CC.me && ownerId === CC.me.id && p !== CC.me) {
       CC.game.dealt(p, amount, src, eff);
     }
@@ -173,7 +174,9 @@ window.CC = window.CC || {};
 
     if (p.alive) {
       const slow = (p.shock > 0 ? 0.55 : 1) * (p.chill > 0 ? 0.6 : 1) * (1 - 0.45 * CC.clamp(sub / 1.2, 0, 1)) * (p.magnet ? 0.8 : 1) * (p.swapWait > 0 ? 0.35 : 1) * (p.stag > 0 ? 0.25 : p.slowT > 0 ? 0.75 : 1) * (p.hold ? 0.85 : 1) * p.slowK;
-      const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow;
+      const ice = p.onGround && !p.boss ? CC.combos.iceAt(p.pos.x, p.pos.z) : 0; // ice is quick, a frozen ravine much quicker
+      const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow * (ice === 2 ? 1.9 : ice ? 1.4 : 1);
+      if (ice === 2 && Math.random() < 0.25 && p.vel.lengthSq() > 60) CC.fx.dust(p.pos.x, p.pos.y + 0.3, p.pos.z, 1, 0xe9fbff);
       let mx = I.mx, mz = I.mz;
       const m = Math.hypot(mx, mz);
       if (m > 1) { mx /= m; mz /= m; }
@@ -182,9 +185,9 @@ window.CC = window.CC || {};
       if (p.onGround) { // steep walls of a crack are slow to climb
         W.normal(p.pos.x, p.pos.z, nrm);
         const up = -(tx * nrm.x + tz * nrm.z);
-        if (up > 0 && nrm.y < 0.8 && p.pos.y < ground + 0.1) { const f = CC.clamp(nrm.y * 1.1, 0.35, 1); tx *= f; tz *= f; }
+        if (up > 0 && nrm.y < 0.8 && !ice && p.pos.y < ground + 0.1) { const f = CC.clamp(nrm.y * 1.1, 0.35, 1); tx *= f; tz *= f; }
       }
-      const k = 1 - Math.exp(-(p.onGround ? 13 : sub > 0.5 ? 5 : 1.6) * dt);
+      const k = 1 - Math.exp(-(ice ? 3.6 : p.onGround ? 13 : sub > 0.5 ? 5 : 1.6) * dt);
       if (p.onGround || m > 0.05 || sub > 0.5) { p.vel.x += (tx - p.vel.x) * k; p.vel.z += (tz - p.vel.z) * k; }
       if (I.jump && p.onGround) {
         p.vel.y = 7; p.onGround = false; p.jumped = 0.25;
@@ -201,7 +204,7 @@ window.CC = window.CC || {};
       p.vel.x += (wv.x) * c; p.vel.z += (wv.z) * c;
       p.vel.y *= Math.exp(-1.8 * sub * dt);
     }
-    p.vel.y -= CC.G * dt;
+    p.vel.y -= (p.boss ? 14 : CC.G) * dt;
     const sp = p.vel.length();
     if (sp > 40) p.vel.multiplyScalar(40 / sp);
     const wasGround = p.onGround, vy = p.vel.y;
@@ -223,7 +226,7 @@ window.CC = window.CC || {};
       if (Math.abs(dx) > H + 0.1 || Math.abs(dz) > H + 0.1 || p.pos.y > k.y + H - 0.1 || p.pos.y + p.height < k.y - H + 0.05) continue;
       if (Math.abs(dx) > Math.abs(dz)) p.pos.x += (dx < 0 ? -1 : 1) * 5 * dt; else p.pos.z += (dz < 0 ? -1 : 1) * 5 * dt;
     }
-    if (p.onGround && !wasGround && vy < -15 && p.alive) {
+    if (p.onGround && !wasGround && vy < -15 && p.alive && !(CC.softFall > CC.time)) {
       CC.damage(p, (-vy - 15) * 1.2, { kind: 'fall' });
     }
 

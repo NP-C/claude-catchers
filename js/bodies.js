@@ -587,6 +587,11 @@ window.CC = window.CC || {};
       p.vel.x -= nx * k; p.vel.z -= nz * k; p.vel.y += Math.max(0, -ny) * k + Math.min(3, k * 0.3);
     }
     if (CC.damage) CC.damage(p, dmg, { owner: b.owner, kind: 'impact', debris: true, flung: flung, atk: b.mat === 'steel' ? 'magna' : 'fault', x: b.pos.x, y: b.pos.y, z: b.pos.z });
+    if (!p.isRemote && !(p.safe > 0)) { // metal carries heat and current with it
+      if (b.hot > 0.35 && !(p.wet > 0.6)) { p.burn = Math.max(p.burn || 0, 2); p.burnOwner = b.owner; }
+      if (b.charge > 0.05) p.shock = Math.max(p.shock || 0, 0.7);
+    }
+    if (flung && CC.foam) { if (b.charge > 0.05) CC.foam.react(b.owner, 'live', 'Electrified metal!', '#ffd21f'); else if (b.hot > 0.35) CC.foam.react(b.owner, 'hot', 'Red-hot metal!', '#ff5a2c'); }
   }
 
   // slow-ish contacts between bodies and players (fast ones are handled by the sweep)
@@ -1221,7 +1226,7 @@ window.CC = window.CC || {};
     for (i = list.length - 1; i >= 0; i--) {
       b = list[i];
       if (!b) continue;
-      b.age += dt;
+      b.age += dt; if (b.charge > 0) b.charge = Math.max(0, b.charge - dt / 6);
       if (b.age >= b.life) { wakeNear(b.pos.x, b.pos.y, b.pos.z, b.r + 0.2); remove(b); continue; }
       if (b.mat === 'wood' || b.hot > 0 || (frame + b.uid) % 6 === 0) burnAndHeat(b, dt);
       if (b.alive && !b.awake && (frame + b.uid) % 6 === 0) checkSleeper(b);

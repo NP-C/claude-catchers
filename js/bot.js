@@ -41,7 +41,7 @@ window.CC = window.CC || {};
             W('fault', true, { kind: 'ground', speed: 22, min: 3, range: 21, need: 35 })],
     volt: [W('volt', false, { kind: 'direct', min: 0, range: 25, need: 18 }),
            W('volt', true, { kind: 'strike', delay: 0.7, min: 6, range: 34, need: 40 })],
-    alka: [W('alka', false, { kind: 'arc', ball: 'nitro', min: 6, range: 30, need: 25 }),
+    alka: [W('alka', false, { kind: 'arc', ball: 'nitro', min: 7.5, range: 30, need: 25 }),
            W('alka', true, { kind: 'arc', ball: 'sodium', min: 8, range: 22, need: 35 })],
     magna: [W('magna', false, { kind: 'arc', ball: 'slug', min: 0, range: 50, need: 20 }),
             W('magna', true, { kind: 'magnet', min: 0, range: 22, need: 20 })],

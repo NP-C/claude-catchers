@@ -48,8 +48,8 @@ window.CC = window.CC || {};
       primary: { name: 'Chain arc', text: 'Zaps, then runs through every bit of metal nearby.', cost: 10, cooldown: 0.36 },
       alt: { name: 'Sky strike', text: 'Calls lightning. Tall steel nearby attracts it.', cost: 35, cooldown: 3 } },
     { id: 'alka', name: 'Alka', element: 'Chemistry', color: '#39c25a', color2: '#e8ff6a',
-      blurb: 'Volatile flasks, and sodium that detonates on water.',
-      primary: { name: 'Nitro flask', text: 'Explodes on impact.', cost: 22, cooldown: 0.85 },
+      blurb: 'Huge blasts and explosive foam. They hurt Alka too.',
+      primary: { name: 'Nitro flask', text: 'Explodes and leaves foam. Fire, lightning or another blast sets the foam off.', cost: 22, cooldown: 0.85 },
       alt: { name: 'Sodium lump', text: 'Harmless on dry sand. Huge blast on water.', cost: 30, cooldown: 2 } },
     { id: 'magna', name: 'Magna', element: 'Metal', color: '#8d9bb0', color2: '#e0314a',
       blurb: 'Fires steel and throws the scrap back.',
@@ -81,7 +81,7 @@ window.CC = window.CC || {};
   // Second attack: damage in proportion to the energy it costs.
   CC.DPS = 16; CC.DRAIN = 20; CC.REGEN = 12; CC.MAXHP = 45; CC.HEAL = { wait: 3.5, rate: 8, bench: 4 }; /* seconds without a hit, then health a second */ CC.TEAM = 3;
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
-  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.3, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4 };
+  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);

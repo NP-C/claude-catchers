@@ -66,7 +66,7 @@ window.CC = window.CC || {};
       const r = Math.hypot(x - foe.pos.x, z - foe.pos.z);
       const s = Math.min(r, 18) * (foe.boss ? 0.45 : 0.25) - Math.hypot(x - h.pos.x, z - h.pos.z) * 0.12 + (h.order === 'cover' && hidden(x, z, foe) ? 4 : 0)
         - (h.order === 'follow' ? Math.abs(Math.hypot(x - me.pos.x, z - me.pos.z) - 4) * 0.8 : 0) - (foe.boss && CC.boss.risk ? CC.boss.risk(foe, x, z) * 1.5 : 0)
-        - (W.fireAt(x, z) > 0.1 ? 6 : 0) - (W.waterDepth(x, z) > (CC.map === 'hell' ? 0.01 : 0.1) ? (CC.map === 'hell' ? 30 : 2) : 0) - (W.height(x, z) < -0.2 ? 8 : 0) + Math.random();
+        - (CC.foam.at(x, z, h.side) ? 6 : 0) - (W.fireAt(x, z) > 0.1 ? 6 : 0) - (W.waterDepth(x, z) > (CC.map === 'hell' ? 0.01 : 0.1) ? (CC.map === 'hell' ? 30 : 2) : 0) - (W.height(x, z) < -0.2 ? 8 : 0) + Math.random();
       if (s > best) { best = s; h.gx = x; h.gz = z; }
     }
   }
@@ -117,7 +117,7 @@ window.CC = window.CC || {};
       CC.stepPlayer(h, dt); I.sprint = false; return;
     }
     h.think -= dt;
-    const danger = CC.map === 'hell' && W.waterDepth(h.pos.x, h.pos.z) > 0.03 || W.fireAt(h.pos.x, h.pos.z) > 0.15 || W.chargeAt(h.pos.x, h.pos.z) > 0.1;
+    const danger = CC.map === 'hell' && W.waterDepth(h.pos.x, h.pos.z) > 0.03 || W.fireAt(h.pos.x, h.pos.z) > 0.15 || W.chargeAt(h.pos.x, h.pos.z) > 0.1 || CC.foam.at(h.pos.x, h.pos.z, h.side);
     if (h.think <= 0 || (h.hurtGlow > 0.95 && h.think < 1.4) || (danger && h.think < 1.5)) {
       h.think = h.order === 'follow' ? 0.3 : 1.6 + Math.random() * 1.4; choose(h, foe);
     }

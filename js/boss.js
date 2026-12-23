@@ -113,7 +113,7 @@ window.CC = window.CC || {};
       if (S.t < 0.35) { face(p, q.pos.x, q.pos.z, 5, dt); p.pitch = 0.4; return false; }
       if (!S.air) {
         const o = inside(q.pos.x + q.vel.x * 0.5, q.pos.z + q.vel.z * 0.5, p.radius), t = 1.05; S.air = true; S.x = o.x; S.z = o.z;
-        p.vel.set((o.x - p.pos.x) / t, CC.G * t / 2 + (CC.world.height(o.x, o.z) - p.pos.y) / t, (o.z - p.pos.z) / t); p.onGround = false; p.jumped = 0.3; p.keepVel = true;
+        p.vel.set((o.x - p.pos.x) / t, 14 * t / 2 + (CC.world.height(o.x, o.z) - p.pos.y) / t, (o.z - p.pos.z) / t); p.onGround = false; p.jumped = 0.3; p.keepVel = true;
         mark(o.x, o.z, 4.8, t); snd('jump', p.pos, 1, 0.4); return false;
       }
       p.keepVel = true;

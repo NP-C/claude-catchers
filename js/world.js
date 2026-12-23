@@ -323,7 +323,7 @@ W.reset = function (seed) {
   theme();
   qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); fire.fill(0); charge.fill(0); colKey.fill(0);
   fireList.length = 0; chargeList.length = 0; tips.length = 0; opening.length = 0; gas.length = 0;
-  simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
+  volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
   markT(0, 0, N - 1, N - 1);
   waterDirty = true;
 };
@@ -448,6 +448,7 @@ function advanceFissures(dt) {
 }
 
 // ---------------------------------------------------------------- water
+var volBase = -1, flooded = false, floodN = 0;
 function simulate(dt) {
   var C = dt * (CC.G || 14), maxq = 0, i, j, k, a, b, q, He;
   for (j = 0; j < N; j++) {
@@ -510,11 +511,12 @@ function simulate(dt) {
       }
     }
   }
-  var seep = 0.0005 * dt;
-  if (grove) for (k = 0; k < NN; k++) if (d[k] > 0 && h[k] < 1.6 && h[k] + d[k] > LEVEL + 0.02) d[k] = Math.max(0, d[k] - 0.014 * dt); // floods soak away
+  // water stays for the whole match; only a flood beyond about 30 cm over the arena slowly soaks away
+  if (volBase >= 0 && ++floodN > 60) { floodN = 0; flooded = W.volume() > volBase + 0.3 * 3.14 * CC.ARENA * CC.ARENA; }
+  if (flooded) { b = 1 - 0.02 * dt; for (k = 0; k < NN; k++) d[k] *= b; }
   for (k = 0; k < NN; k++) {
     a = d[k];
-    if (a < 0.025 && a !== 0) { a -= seep; d[k] = a > 1e-6 ? a : 0; }
+    if (a < 0.0002 && a !== 0) d[k] = 0;
   }
   waterDirty = true;
   if (maxq < 0.0015) { if (++calm > 45) { asleep = true; qx.fill(0); qz.fill(0); } } else calm = 0;
@@ -523,6 +525,7 @@ function simulate(dt) {
 W.addWater = function (x, z, r, volume) {
   if (!(volume > 0) || !isFinite(x + z + volume)) return;
   if (hell) { if (vrng() < 0.12) emit('steam', { x: x, y: W.surface(x, z) + 0.1, z: z, amount: 0.12 }); W.douse(x, z, r); return; } // water boils away at once
+  if (volBase < 0) volBase = W.volume();
   r = Math.max(r || 0.5, 0.3);
   var sum = 0;
   forDisc(x, z, r, function (k, dist) { sum += 1.05 - dist / r > 0.05 ? 1.05 - dist / r : 0.05; });
