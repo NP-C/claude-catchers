@@ -305,7 +305,7 @@ window.CC = window.CC || {};
     const end = new THREE.Vector3(hit.x, hit.y, hit.z), col = { color: 0x9fc4ff, width: 0.09, life: 0.16, branches: 3 };
     CC.fx.bolt(p.muzzle.clone(), end, col);
     snd('zap', o.x, o.y, o.z, 0.8);
-    CC.fx.flashLight(end.x, end.y, end.z, 0x8fb4ff, 3, 0.12);
+    if (!(Math.abs(CC.time - (p.zapLit || -9)) < 0.14)) { p.zapLit = CC.time; CC.fx.flashLight(end.x, end.y, end.z, 0x8fb4ff, 2, 0.12); }
     CC.fx.sparks(end.x, end.y, end.z, 8, 0xbfd8ff);
     CC.foam.light(end.x, end.y, end.z, 0.6, p.id);
     CC.pals.cook(p, o, dr, o.distanceTo(end)); let zapped = false;
@@ -313,11 +313,13 @@ window.CC = window.CC || {};
     if (hit.kind === 'player') zap(hit.player, D('volt', 0));
     if (hit.kind === 'water') CC.world.electrify(end.x, end.z, 2.6, p.id);
     if (hit.kind === 'none') return;
-    conduct(p, end, D('volt', 0) * 0.8, zapped ? [hit.player] : [], hit.kind === 'player' ? 6 : 2);
+    conduct(p, end, D('volt', 0) * 0.8 * SPREAD, zapped ? [hit.player] : [], hit.kind === 'player' ? 6 : 2);
   }
   // The current runs through every piece of metal it can reach, ball to ball, and shocks whoever stands near any of it
   const HOP = 6;
+  const SPREAD = 0.25; let webAt = -9; // current that ran through metal is weaker than a zap that was aimed
   function conduct(p, from, dmg, done, reach) {
+    const show = !(Math.abs(CC.time - webAt) < 0.14); if (show) webAt = CC.time; // at 25x speed, drawing every web would white out the screen
     const left = CC.bodies.list.concat(CC.bodies.blocks).filter(k => k.alive && k.conductive).concat(CC.towers.nodes()), lit = [], q = [{ at: from, deep: 0 }], col = { color: 0x9fc4ff, width: 0.08, life: 0.2, branches: 1 };
     let wet = 0;
     while (q.length) {
@@ -326,19 +328,19 @@ window.CC = window.CC || {};
         const k = left[i], x = k.pos.x - n.at.x, y = k.pos.y - n.at.y, z = k.pos.z - n.at.z, far = lim + (k.half || 0); if (x * x + y * y + z * z > far * far) continue;
         left.splice(i, 1); const at = k.pos.clone(), f = n.at; if (k.tower) { at.far = k.far; k.tower.hot = 1; CC.foam.light(at.x, CC.world.surface(at.x, at.z) + 0.4, at.z, 2, p.id); } lit.push(at); q.push({ at, deep: n.deep + 1 });
         if (!k.half) k.charge = 1;
-        delayed.push({ t: n.deep * 0.035, fn: () => { CC.fx.bolt(f, at, col); CC.fx.sparks(at.x, at.y, at.z, 2, 0xbfd8ff); CC.foam.light(at.x, at.y, at.z, 0.5, p.id); } }); // you see it spread outward
+        delayed.push({ t: n.deep * 0.035, fn: () => { if (lit.length > 12) { col.width = 0.045; col.branches = 0; } /* a big web would white out the screen */ if (show) { CC.fx.bolt(f, at, col); CC.fx.sparks(at.x, at.y, at.z, 2, 0xbfd8ff); } CC.foam.light(at.x, at.y, at.z, 0.5, p.id); } }); // you see it spread outward
         if (wet < 6 && CC.world.waterDepth(at.x, at.z) > 0.06 && at.y < CC.world.surface(at.x, at.z) + 0.8) { wet++; CC.world.electrify(at.x, at.z, 2.6, p.id); }
       }
     }
     if (!lit.length) return; CC.live(p, lit); for (const at of lit) CC.pals.fry(at.x, at.z, at.far ? 6 : 1.8, p.id, true);
-    if (lit.length > 5) { snd('thunder', from.x, from.y, from.z, Math.min(0.8, 0.2 + lit.length * 0.02), 1.6); CC.fx.flashLight(from.x, from.y + 2, from.z, 0x8fb4ff, 6, 0.2); }
+    if (show && lit.length > 5) { snd('thunder', from.x, from.y, from.z, Math.min(0.8, 0.2 + lit.length * 0.02), 1.6); CC.fx.flashLight(from.x, from.y + 2, from.z, 0x8fb4ff, 2.5, 0.2); }
     for (const f of CC.marks(p)) {
       if (!f.alive || f.hp <= 0) continue;
       const mid = new THREE.Vector3(f.pos.x, f.pos.y + f.height * 0.45, f.pos.z); let near = 0, bd = 1e9, best = null; const own = f === p.human;
       for (const at of lit) { const l = at.distanceTo(mid); if (l >= (at.far || 5) + f.radius || at.far && own) continue; near++; if (l < bd) { bd = l; best = at; } }
       if (!best || done.includes(f) && near < 2) continue;
       CC.fx.bolt(best, mid, { color: 0xcfe0ff, width: 0.12, life: 0.22, branches: 3 });
-      CC.damage(f, dmg * (done.includes(f) ? 0 : 1) + dmg * Math.min(1, (near - 1) * 0.1), { owner: p.id, kind: 'electric', x: best.x, y: best.y, z: best.z }); // more balls around them, more current
+      CC.damage(f, dmg * (done.includes(f) ? 0 : 1) + dmg * Math.min(0.5, (near - 1) * 0.1), { owner: p.id, kind: 'electric', x: best.x, y: best.y, z: best.z }); // more balls around them, more current
       if (!f.isRemote) f.shock = Math.max(f.shock, 0.5 + f.wet * 0.5);
     }
   }
@@ -370,7 +372,7 @@ window.CC = window.CC || {};
     }
     igniteGas(x, y, z, 5, s.p.id); CC.pals.fry(x, z, 4.5, s.p.id);
     if (!s.wild && !s.p.isRemote && !s.p.boss) act(s.p, 'tower', { at: [+x.toFixed(2), 0, +z.toFixed(2)] }); // the striker's screen says where
-    conduct(s.p, new THREE.Vector3(x, y, z), D('volt', 0) * s.k, [], 5);
+    conduct(s.p, new THREE.Vector3(x, y, z), D('volt', 0) * s.k * SPREAD, [], 5);
   }
 
   CC.bus.on('fissure', e => {

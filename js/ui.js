@@ -465,7 +465,7 @@ window.CC = window.CC || {};
     } else if (rivalOn) {
       text('rwho', els.rivalWho, foe.out ? 'No crabs left! Finish it' : foe.open > 0 ? 'Double damage! ' + Math.ceil(foe.open) : 'Rival trainer'); var rh = foe.human; bar('rth', els.rivalTrainer, rh ? rh.hp / rh.maxHp : 0);
       var fc = crabInfo(CC.crabOf(foe)), weak = CC.CRABS.filter(function (c) { return CC.effect(c.id, fc.id) > 1; }).map(function (c) { return c.element.toLowerCase(); });
-      text('rname', els.rivalName, foeName(foe) + "'s " + fc.name + ', weak to ' + weak.slice(0, -1).join(', ') + ' and ' + weak[weak.length - 1]);
+      text('rname', els.rivalName, foeName(foe) + "'s " + fc.name + (weak.length ? ', weak to ' + (weak.length > 1 ? weak.slice(0, -1).join(', ') + ' and ' : '') + weak[weak.length - 1] : ', no weaknesses'));
       bar('rhp', els.rivalHp, (foe.hp || 0) / (foe.maxHp || 100));
       pips('p1', els.pipsFoe, CC.standing(foe));
     }
