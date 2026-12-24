@@ -56,6 +56,7 @@
 
   // ---------------------------------------------------------------- Titan
   const isTitan = p => !p.isHuman && !p.boss && p.hp > 0 && CC.crabOf(p) === 'titan';
+  const heft = B => B <= 4 ? Math.sqrt(B) : 2 * Math.pow(4 / B, 0.75); // up to 4x size a smash hits harder; past that it covers so much ground that it thins out
   function stepSize(p, dt) {
     if (p.isHuman || p.boss) return; const want = isTitan(p) ? 1 + GROW * (p.grown || 0) : 1; if (!(p.big > 0)) p.big = 1; if (p.big === want) return;
     p.big += (want - p.big) * Math.min(1, dt * 4); if (Math.abs(p.big - want) < 0.004) p.big = want; p.radius = 0.5 * p.big; p.height = 1.2 * p.big;
@@ -64,7 +65,7 @@
     if (!isTitan(p) || p.big < 1.3 || p.down > 0) return; const B = p.big, sp = Math.hypot(p.vel.x, p.vel.z);
     p.stompT = (p.stompT || 0) + dt * (sp > 1 && p.onGround ? 1 : 0); if (p.stompT > 0.34 + B * 0.05) { p.stompT = 0; snd('thud', p.pos.x, p.pos.y, p.pos.z, Math.min(1, 0.3 + B * 0.12), Math.max(0.4, 1.2 - B * 0.12)); CC.fx.dust(p.pos.x, p.pos.y + 0.2, p.pos.z, 4, 0xc9a070); }
     if (B > 1.7 && (p.bashT = (p.bashT || 0) - dt) <= 0) { p.bashT = 0.2; for (const k of CC.bodies.blocks.slice()) if (k.alive && !k.float && Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < p.radius + k.half + 0.25 && k.y + k.half > p.pos.y + 0.3 && k.y - k.half < p.pos.y + p.height) CC.bodies.hitBlock(k, 30 * B, v.set(k.x - p.pos.x, 0, k.z - p.pos.z).normalize(), p.id); }
-    for (const q of CC.foes(p)) if (up(q) && !(q.trodT > CC.time) && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < p.radius * 0.85 + q.radius * 0.5 && Math.abs(q.pos.y - p.pos.y) < 1.2) { q.trodT = CC.time + 1; const l = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) || 1; CC.damage(q, 3 + 2 * B, { owner: p.id, kind: 'impact', atk: 'titan', x: p.pos.x, y: p.pos.y, z: p.pos.z }); shove(q, [(q.pos.x - p.pos.x) / l, 0, (q.pos.z - p.pos.z) / l], 5 + B, 3); react(p.id, 'trod', 'Squashed!', '#d8a26a'); }
+    for (const q of CC.foes(p)) if (up(q) && !(q.trodT > CC.time) && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < p.radius * 0.85 + q.radius * 0.5 && Math.abs(q.pos.y - p.pos.y) < 1.2) { q.trodT = CC.time + 1; const l = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) || 1; CC.damage(q, 3 + 2 * Math.min(B, 5), { owner: p.id, kind: 'impact', atk: 'titan', x: p.pos.x, y: p.pos.y, z: p.pos.z }); shove(q, [(q.pos.x - p.pos.x) / l, 0, (q.pos.z - p.pos.z) / l], 5 + B, 3); react(p.id, 'trod', 'Squashed!', '#d8a26a'); }
   }
 
   // ---------------------------------------------------------------- Echo
@@ -107,9 +108,9 @@
       const B = p.big || 1, l = Math.hypot(m.d[0], m.d[2]) || 1, x = m.o[0] + m.d[0] / l * (0.7 + B * 0.9), z = m.o[2] + m.d[2] / l * (0.7 + B * 0.9), y = CC.world.surface(x, z), R = 1.9 + B * 0.9, id = p.id;
       delayed.push({ t: 0.09, fn: () => {
         CC.fx.catchRing(x, y + 0.2, z, 0xd8a26a); CC.post.shock(x, y + 0.4, z, R * 1.4); snd(B > 2 ? 'bigboom' : 'thud', x, y, z, 1, Math.max(0.45, 1.1 - B * 0.12)); for (let i = 0; i < 10; i++) { const a = i * 0.628; CC.fx.dust(x + Math.cos(a) * R * 0.7, y + 0.2, z + Math.sin(a) * R * 0.7, 2, 0xc9a070); } if (CC.me && Math.hypot(CC.me.pos.x - x, CC.me.pos.z - z) < 18) CC.fx.shake(Math.min(0.7, 0.12 + B * 0.07));
-        CC.bodies.blast(x, y, z, R * 1.2, 90 * B); CC.pals.launch(x, y, z, R, 6, id, 2.5, id); CC.combos.shatter(x, z, R); if (B > 1.5) CC.world.dig(x, z, R * 0.5, 0.05 * B);
+        CC.bodies.blast(x, y, z, R * 1.2, 90 * Math.min(B, 6)); CC.pals.launch(x, y, z, R, 6, id, 2.5, id); CC.combos.shatter(x, z, R); if (B > 1.5) CC.world.dig(x, z, R * 0.5, 0.05 * B);
         for (const k of CC.bodies.blocks.slice()) if (k.alive && !k.float && Math.hypot(k.x - x, k.z - z) < R + k.half && k.y - k.half < y + 1 + B) CC.bodies.hitBlock(k, 35 * B, v.set(k.x - x, 0, k.z - z).normalize(), id);
-        for (const q of CC.marks(p)) { const r = Math.hypot(q.pos.x - x, q.pos.z - z); if (!up(q) || r > R + q.radius || Math.abs(q.pos.y - y) > 1.6 + B * 0.6) continue; const n = Math.hypot(q.pos.x - m.o[0], q.pos.z - m.o[2]) || 1; CC.damage(q, D('titan', 0) * Math.sqrt(B) * (1.1 - 0.4 * r / (R + q.radius)), { owner: id, kind: 'impact', atk: 'titan', x: m.o[0], y, z: m.o[2] }); shove(q, [(q.pos.x - m.o[0]) / n, 0, (q.pos.z - m.o[2]) / n], q.isHuman ? 3 + B : 5 + B * 2, 3 + B * 0.5); }
+        for (const q of CC.marks(p)) { const r = Math.hypot(q.pos.x - x, q.pos.z - z); if (!up(q) || r > R + q.radius || Math.abs(q.pos.y - y) > 1.6 + B * 0.6) continue; const n = Math.hypot(q.pos.x - m.o[0], q.pos.z - m.o[2]) || 1; CC.damage(q, D('titan', 0) * heft(B) * (1.1 - 0.4 * r / (R + q.radius)), { owner: id, kind: 'impact', atk: 'titan', x: m.o[0], y, z: m.o[2] }); shove(q, [(q.pos.x - m.o[0]) / n, 0, (q.pos.z - m.o[2]) / n], q.isHuman ? 3 + B : 5 + B * 2, 3 + B * 0.5); }
       } });
     },
     enlarge(p) { if (!p.isRemote) act(p, 'bulk', { o: [p.pos.x, p.pos.y, p.pos.z].map(r2), d: [0, 0, 1], k: (p.grown || 0) + 1 }); },
