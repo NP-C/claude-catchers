@@ -2,7 +2,7 @@
 // Each side's own screen moves its trainer; an online rival's trainer follows the network.
 window.CC = window.CC || {};
 (() => {
-  const CC = window.CC, SCALE = 2.1, HP = 400;
+  const CC = window.CC, SCALE = 2.1, HP = 700; // net.js clamps to the same number
     const LINES = {
     start: ['Go get them!', 'You can do this!', "Let's win this!"],
     hurt: ['Ow!', 'Help me!', "I'm hit!", 'Cover me!'],

@@ -6,7 +6,7 @@ window.CC = window.CC || {};
   // participant the room admits can play, whatever their edit rights.
   // Lost messages are harmless: unacknowledged actions ride along in every send until acked.
 
-  var PROTO = 'cc31';
+  var PROTO = 'cc32';
   var SEND_MS = 70;          // ~14 state sends a second
   var URGENT_MS = 50;        // a pending action may go out this soon after the last send
   var HANDSHAKE_MS = 200;
@@ -299,7 +299,7 @@ window.CC = window.CC || {};
       hp: num(v.hp, 0, 100, 100), alive: v.al === 1, onGround: v.og === 1,
       team: (typeof v.tm === 'string' ? v.tm.slice(0, TEAM_MAX).split('') : []).map(function (c) { return num(c.charCodeAt(0) - 35, 0, 55, 0); }),
       human: Array.isArray(v.hu) ? { x: num(v.hu[0], -40, 40, 0), y: num(v.hu[1], -60, 400, 0), z: num(v.hu[2], -40, 40, 0), yaw: num(v.hu[3], -1e4, 1e4, 0),
-        hp: num(v.hu[4], 0, 400, 400), vx: num(v.hu[5], -60, 60, 0), vz: num(v.hu[6], -60, 60, 0), burn: num(v.hu[7], 0, 30, 0), wet: num(v.hu[8], 0, 1, 0) } : null,
+        hp: num(v.hu[4], 0, 700, 700), vx: num(v.hu[5], -60, 60, 0), vz: num(v.hu[6], -60, 60, 0), burn: num(v.hu[7], 0, 30, 0), wet: num(v.hu[8], 0, 1, 0) } : null,
       crabs: crabs, cur: int(v.cu, 0, Math.max(0, crabs.length - 1), 0),
       energy: num(v.en, 0, 100, 0), burn: num(v.bu, 0, 30, 0), shock: num(v.sh, 0, 30, 0),
       wet: num(v.we, 0, 1, 0), fire: v.f === 1, alt: v.g === 1,

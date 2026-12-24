@@ -1,7 +1,7 @@
 // Boot, input, rounds and the frame loop.
 window.CC = window.CC || {};
 (() => {
-  const CC = window.CC, STEP = 1 / 60, WIN = 1, ROUND = 300;
+  const CC = window.CC, STEP = 1 / 60, WIN = 1, ROUND = 480;
   const cam = { yaw: 0, pitch: 0 }, keys = {}, shake = { x: 0, y: 0, z: 0 }, v = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   let fp = false, acc = 0, last = 0, round = 0, seed0 = 1, phaseT = 0, paused = false, opts = null, mouse = { l: false, r: false }, over = null, wheel = 0, deadT = 0, lockFail = false, padSwap = false;
   const canvas = document.getElementById('game');
