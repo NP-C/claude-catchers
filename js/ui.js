@@ -270,12 +270,15 @@ window.CC = window.CC || {};
   /* ---------- transient HUD ---------- */
   ui.toast = function (msg, color) {
     if (!els.toast) return;
-    var d = document.createElement('div');
-    d.textContent = msg;
+    // The same message again (only a number changed) updates the line that is already there
+    var key = String(msg).replace(/[\d.]+/g, '#'), d = null, i;
+    for (i = 0; i < els.toast.children.length; i++) if (els.toast.children[i].toastKey === key) d = els.toast.children[i];
+    if (d) { clearTimeout(d.toastEnd); if (d.style.animation !== 'none') d.style.animation = 'none'; }
+    else { d = document.createElement('div'); d.toastKey = key; els.toast.appendChild(d); }
+    if (d.textContent !== String(msg)) d.textContent = msg;
     if (color != null) d.style.borderBottomColor = hex(color, '#d97757');
-    els.toast.appendChild(d);
     while (els.toast.children.length > 3) els.toast.removeChild(els.toast.firstChild);
-    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 2400);
+    d.toastEnd = setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 2400);
   };
   ui.kill = function (msg) {
     if (!els.feed) return;
