@@ -1,16 +1,15 @@
-// Five crabs that change how everything else behaves: Warp (portals), Slick (oil), Jelly (trampolines), Shade (dashes and shadow twins) and Comet (meteors).
+// Four crabs that change how everything else behaves: Slick (oil), Jelly (trampolines), Shade (dashes and shadow twins) and Comet (meteors).
 (() => {
   'use strict';
   const CC = window.CC, { DO, TYPES, act, trace, D, shove, delayed, snd, twisters, wells } = CC.weapons.kit;
   const v = new THREE.Vector3(), w = new THREE.Vector3(), o3 = new THREE.Object3D();
-  const COL = { bolt: ['#5ee0d0', '#f7b267'], tar: ['#2a2530', '#6b5a78'], ball: ['#ff8fc0', '#ffd6e8'], shadow: ['#3b3357', '#b69cff'], star: ['#ffe9a8', '#8fb4ff'] };
-  const OILS = 2000, PORTALS = 40, PANES = 12, PADS = 200, BALLS = 350, LIT = 5, JET = 1.3;
-  let flying = [], portals = {}, oils = [], pads = [], geysers = [], falls = [], mesh = null, leak = 0, look = 0, boltN = 0;
+  const COL = { tar: ['#2a2530', '#6b5a78'], ball: ['#ff8fc0', '#ffd6e8'], shadow: ['#3b3357', '#b69cff'], star: ['#ffe9a8', '#8fb4ff'] };
+  const OILS = 2000, PADS = 200, BALLS = 350, LIT = 5, JET = 1.3;
+  let flying = [], oils = [], pads = [], geysers = [], falls = [], mesh = null, look = 0, boltN = 0;
   const react = (o, k, t, c) => CC.foam.react(o, k, t, c);
   const mine = (q, id) => (q.isHuman ? q.side : q.id) === id;
   const up = q => q.alive && q.hp > 0;
   const rnd = (x, z, n) => { const s = Math.sin(x * 127.1 + z * 311.7 + n * 74.7) * 43758.5; return s - Math.floor(s); }; // the same on both screens
-  const hidden = (q, x, y, z) => { if (q.isRemote) return; q.pos.set(x, Math.max(y, CC.world.height(x, z)) + 0.05, z); q.onGround = false; q.jumped = 0.2; };
   // The closest rival a shot could be aimed at
   function prey(id, x, z, R) { const p = CC.players[id]; let b = null, bd = R; if (p) for (const q of CC.foes(p)) if (up(q)) { const l = Math.hypot(q.pos.x - x, q.pos.z - z); if (l < bd) { bd = l; b = q; } } return b; }
   function aimAt(s, id, x, y, z) { const q = prey(id, x, z, 20), sp = s.vel.length(); if (!q) return false; w.set(q.pos.x - x, q.pos.y + q.height * 0.55 - y, q.pos.z - z); const l = w.length() || 1; w.y += 0.5 * CC.G * (l / (sp || 1)) * (l / (sp || 1)); s.vel.copy(w.normalize()).multiplyScalar(sp); return true; }
@@ -27,27 +26,6 @@
   const strike = (p, q, id, k, h, m, kind) => CC.damage(q, D(id, 0) * k, { owner: p.id, kind, atk: id, x: m.o[0], y: h.y, z: m.o[2] });
 
   Object.assign(DO, {
-    // ---- Warp
-    bolt(p, m) {
-      snd('zap', m.o[0], m.o[1], m.o[2], 0.5, 1.8);
-      toss(p, m, 'bolt', 34, 0.22, (h, q) => { CC.fx.sparks(h.x, h.y, h.z, 9, 0x7ff0e0); if (!q) return; strike(p, q, 'warp', 1, h, m, 'rift');
-        if (!p.isRemote && !p.boss && !q.boss && up(p) && q.alive && !(p.hold) && !(q.tradeAt > CC.time)) { q.tradeAt = CC.time + 2; act(p, 'trade', { at: [q.pos.x, q.pos.y, q.pos.z].map(e => +e.toFixed(2)), a: [p.pos.x, p.pos.y, p.pos.z].map(e => +e.toFixed(2)), k: mine(q, p.id) ? 2 : q.isHuman ? 1 : 0 }); return; }
-        let near = null, bd = 9; for (const i in portals) for (const g of portals[i]) { const l = Math.hypot(g.x - q.pos.x, g.z - q.pos.z); if (l < bd && l > 1) { bd = l; near = g; } } // knocks them towards an open portal
-        if (near && !mine(q, p.id)) shove(q, [(near.x - q.pos.x) / bd, 0, (near.z - q.pos.z) / bd], q.isHuman ? 5 : 9, 3); else shove(q, m.d, 3, 1); });
-    },
-    trade(p, m) { // Warp and whatever it hit swap places. Each screen moves its own side
-      if (!Array.isArray(m.a) || m.a.length !== 3 || !m.a.every(n => typeof n === 'number' && Math.abs(n) < 400) || !CC.inside(m.a[0], m.a[2], -1) || !CC.inside(m.at[0], m.at[2], -1)) return; const f = CC.foeOf(p), q = m.k === 2 ? p.human : m.k === 1 ? f.human : f; if (!q) return;
-      for (const e of [m.at, m.a]) { CC.fx.catchRing(e[0], e[1] + 0.8, e[2], 0x5ee0d0); CC.fx.sparks(e[0], e[1] + 0.8, e[2], 16, 0xf7b267); CC.post.shock(e[0], e[1] + 0.8, e[2], 3); } snd('catch', m.at[0], m.at[1], m.at[2], 0.9, 1.6);
-      if (up(p)) { hidden(p, ...m.at); if (!p.isRemote) p.vel.set(0, 2, 0); } if (up(q)) { hidden(q, ...m.a); if (!q.isRemote) { q.vel.set(0, 2, 0); if (q.isHuman) { q.gx = m.a[0]; q.gz = m.a[2]; q.think = 0; } } }
-      react(p.id, 'trade', m.k === 1 ? 'Swapped with the trainer!' : m.k === 2 ? 'Swapped with your trainer!' : 'Swapped places!', '#5ee0d0'); if (q === CC.me) CC.ui.toast('Warp swapped places with you', '#5ee0d0'); if (p === CC.me || q === CC.me) CC.fx.shake(0.25);
-    },
-    portal(p, m) {
-      const L = portals[p.id] || (portals[p.id] = []), g = { x: m.at[0], z: m.at[2], id: p.id, t: 0, n: boltN++ }; L.push(g); if (L.length > PORTALS) collapse(p, L.shift());
-      const y = CC.world.surface(g.x, g.z); snd('catch', g.x, y, g.z, 1, 0.6); CC.fx.catchRing(g.x, y + 1, g.z, 0x5ee0d0); CC.post.shock(g.x, y + 1, g.z, 4);
-      for (const q of CC.marks(p)) { const l = Math.hypot(q.pos.x - g.x, q.pos.z - g.z); if (up(q) && l < 2.4 + q.radius && Math.abs(q.pos.y - y) < 2.5) { CC.damage(q, D('warp', 1), { owner: p.id, kind: 'rift', atk: 'warp', x: g.x, y, z: g.z }); shove(q, [0, 0, 0], 0, 5); q.warpT = 0.35; if (L.length >= 2 && !q.boss && !mine(q, p.id)) swallow(p, q, L[0]); } }
-      if (L.length === 1 && p === CC.me) CC.ui.toast('One portal open. Place another to link them', '#5ee0d0');
-      if (L.length === 2) react(p.id, 'portal', 'Portals linked!', '#5ee0d0'); if (L.length > 2) react(p.id, 'net', L.length + ' portals: one shot in, ' + (L.length - 1) + ' out!', '#5ee0d0');
-    },
     // ---- Slick
     glob(p, m) {
       snd('splash', m.o[0], m.o[1], m.o[2], 0.6, 0.6);
@@ -60,17 +38,17 @@
       const own = flying.filter(f => f.kind === 'ball' && f.s.alive); if (own.length >= BALLS) CC.bodies.remove(own[0].s);
       toss(p, m, 'ball', 27, 0.27, (h, q, s) => { // it never stops: after five bounces it is just a loose ball that nips whoever it meets
         const old = left <= 0; if (!old || Math.random() < 0.2) { snd('thud', h.x, h.y, h.z, old ? 0.25 : 0.7, 1.7 + Math.min(k, 2.5) * 0.15); CC.fx.dust(h.x, h.y, h.z, old ? 1 : 4, 0xffa9cf); }
-        if (q && old) { if (!mine(q, p.id) && !CC.ally(p.id, q) && !(q.ballAt > CC.time)) { q.ballAt = CC.time + 0.6; strike(p, q, 'jelly', 0.2, h, m, 'bounce'); shove(q, [h.nx * -1, 0, h.nz * -1], 2, 1); } }
-        else if (q && !(seen.get(q) > CC.time - 0.4)) { seen.set(q, CC.time); strike(p, q, 'jelly', Math.min(1.75, k), h, m, 'bounce'); shove(q, m.d, q.zorb > 0 ? 9 : 4, 2); left -= 1;
-          if (!p.isRemote && !q.isHuman && !q.boss && !mine(q, p.id) && !(q.zorbAt > CC.time) && (p.ballN = (p.ballN || 0) + 1) % 3 === 0) { const l = Math.hypot(m.d[0], m.d[2]) || 1; act(p, 'zorb', { o: [+q.pos.x.toFixed(2), 0, +q.pos.z.toFixed(2)], d: [+(m.d[0] / l).toFixed(3), 0, +(m.d[2] / l).toFixed(3)] }); } }
+        if (q && old) { if (!mine(q, p.id) && !CC.ally(p.id, q) && !(q.ballAt > CC.time)) { q.ballAt = CC.time + 0.6; strike(p, q, 'jelly', 0.12, h, m, 'bounce'); shove(q, [h.nx * -1, 0, h.nz * -1], 2, 1); } }
+        else if (q && !(seen.get(q) > CC.time - 0.4)) { seen.set(q, CC.time); strike(p, q, 'jelly', Math.min(1.4, k), h, m, 'bounce'); shove(q, m.d, q.zorb > 0 ? 9 : 4, 2); left -= 1;
+          if (!p.isRemote && !q.isHuman && !q.boss && !mine(q, p.id) && !(q.zorbAt > CC.time) && (p.ballN = (p.ballN || 0) + 1) % 5 === 0) { const l = Math.hypot(m.d[0], m.d[2]) || 1; act(p, 'zorb', { o: [+q.pos.x.toFixed(2), 0, +q.pos.z.toFixed(2)], d: [+(m.d[0] / l).toFixed(3), 0, +(m.d[2] / l).toFixed(3)] }); } }
         left--; k += 0.25; // each bounce hits harder
         const sp = left > 0 ? Math.max(17, s.vel.length() * 0.95) : 12, x = h.x + h.nx * 0.35, y = h.y + h.ny * 0.35, z = h.z + h.nz * 0.35;
         v.copy(s.vel); const n = v.x * h.nx + v.y * h.ny + v.z * h.nz; if (n < 0) { v.x -= 2 * n * h.nx; v.y -= 2 * n * h.ny; v.z -= 2 * n * h.nz; } if (v.lengthSq() < 1) v.set(h.nx, h.ny + 0.4, h.nz); v.normalize().multiplyScalar(sp); const vx = v.x, vy = Math.max(v.y, h.ny > 0.5 ? 4 : v.y), vz = v.z;
         delayed.push({ t: 0, fn: () => { if (!s.alive) return; s.pos.set(x, y, z); s.vel.set(vx, vy, vz); if (!q && (left > 0 || ++turn % 4 === 0)) aimAt(s, p.id, x, y, z); s.hitDone = false; CC.bodies.wake(s); } }); return true;
       }, Infinity);
     },
-    zorb(p, m) { // every third hit wraps your rival in a jelly ball, and off they bounce
-      const q = CC.foeOf(p); if (!q || q.boss) return; q.zorb = ZORB; q.zorbAt = CC.time + ZORB + 6; q.zorbD = { x: m.d[0], z: m.d[2] }; q.slam = 0; snd('splash', q.pos.x, q.pos.y, q.pos.z, 1, 1.8); CC.fx.dust(q.pos.x, q.pos.y + 0.8, q.pos.z, 18, 0xffa9cf); react(p.id, 'zorb', 'Jelly ball!', '#ff8fc0'); if (q === CC.me) CC.ui.toast('Stuck in a jelly ball!', '#ff8fc0');
+    zorb(p, m) { // every fifth hit wraps your rival in a jelly ball, and off they bounce
+      const q = CC.foeOf(p); if (!q || q.boss) return; q.zorb = ZORB; q.zorbAt = CC.time + ZORB + 10; q.zorbD = { x: m.d[0], z: m.d[2] }; q.slam = 0; snd('splash', q.pos.x, q.pos.y, q.pos.z, 1, 1.8); CC.fx.dust(q.pos.x, q.pos.y + 0.8, q.pos.z, 18, 0xffa9cf); react(p.id, 'zorb', 'Jelly ball!', '#ff8fc0'); if (q === CC.me) CC.ui.toast('Stuck in a jelly ball!', '#ff8fc0');
     },
     pad(p, m) { // on top of another of yours, it makes that one bigger instead
       const old = pads.find(b => b.id === p.id && Math.hypot(b.x - m.at[0], b.z - m.at[2]) < b.R + 0.8);
@@ -135,7 +113,7 @@
     }
   }
   const bang = CC.explode; CC.explode = e => { bang(e); for (const t of twins.slice()) if (Math.hypot(t.x - e.x, t.z - e.z) < e.radius * 0.8) { twins.splice(twins.indexOf(t), 1); CC.fx.dust(t.x, e.y + 0.5, t.z, 8, 0x4b4270); } };
-  Object.assign(TYPES, { warp: ['bolt', 'portal'], slick: ['glob', 'gusher'], jelly: ['bouncer', 'pad'], shade: ['dark', 'dash'], comet: ['star', 'call'] });
+  Object.assign(TYPES, { slick: ['glob', 'gusher'], jelly: ['bouncer', 'pad'], shade: ['dark', 'dash'], comet: ['star', 'call'] });
 
   // ---------------------------------------------------------------- oil
   function spill(x, z, r, id, k) { // k: a number both screens share, so new puddles land in the same places even when old ones have drifted
@@ -201,59 +179,13 @@
     });
   }
 
-  // ---------------------------------------------------------------- portals
-  // Open one under somebody and they drop out of the sky above the other
-  function swallow(p, q, o) {
-    const y = CC.world.surface(o.x, o.z); q.warpT = 2; react(p.id, 'swallow', 'Swallowed!', '#5ee0d0'); if (q.isRemote) return;
-    delayed.push({ t: 0.12, fn: () => { if (!up(q)) return; hidden(q, o.x, y + 9, o.z); q.vel.set(0, -4, 0); if (q.isHuman) { q.gx = o.x; q.gz = o.z; q.think = 0; } snd('catch', o.x, y + 5, o.z, 1, 0.5); if (q === CC.me) CC.fx.shake(0.4); } });
-  }
-  // One portal too many makes the oldest implode
-  function collapse(p, g) {
-    const y = CC.world.surface(g.x, g.z); snd('bigboom', g.x, y, g.z, 0.8, 1.6); CC.post.shock(g.x, y + 1, g.z, 9); CC.fx.shake(0.25); CC.fx.sparks(g.x, y + 1.2, g.z, 26, 0x7ff0e0); CC.fx.flashLight(g.x, y + 1.5, g.z, 0x5ee0d0, 8, 0.3);
-    for (const q of CC.marks(p)) { const l = Math.hypot(q.pos.x - g.x, q.pos.z - g.z) || 1; if (up(q) && l < 5 && Math.abs(q.pos.y - y) < 4) { CC.damage(q, D('warp', 1) * 0.5 * (1 - l / 8), { owner: p.id, kind: 'rift', atk: 'warp', x: g.x, y, z: g.z }); shove(q, [(g.x - q.pos.x) / l, 0, (g.z - q.pos.z) / l], q.isHuman ? 5 : 8, 5); } }
-  }
-  function suck(g, dt, now) { // a linked pair pulls in rivals and everything loose
-    const y = CC.world.surface(g.x, g.z), R = 6;
-    for (const q of CC.targets()) { if (!up(q) || q.isRemote || q.boss || q.warpT > 0 || mine(q, g.id) || CC.ally(g.id, q)) continue; const l = Math.hypot(q.pos.x - g.x, q.pos.z - g.z); if (l < 0.5 || l > R || Math.abs(q.pos.y - y) > 4) continue; const k = Math.min(l, (q.isHuman ? 2.4 : 5) * (1.15 - l / R) * dt) / l; q.pos.x += (g.x - q.pos.x) * k; q.pos.z += (g.z - q.pos.z) * k; } // slower than running, so you can fight it
-    if (now) for (const s of CC.bodies.list) { if (!s.alive || s.held != null || s.mass > 260 || s.warpAt > CC.time || s.onHit && !s.hitDone) continue; const l = Math.hypot(s.pos.x - g.x, s.pos.z - g.z); if (l > R || Math.abs(s.pos.y - y) > 4) continue; const k = 3.4 / Math.max(l, 0.6); s.vel.x += (g.x - s.pos.x) * k; s.vel.z += (g.z - s.pos.z) * k; s.vel.y += 1.6; CC.bodies.wake(s); }
-    if (Math.random() < 0.35) { const a = Math.random() * 6.28; CC.fx.sparks(g.x + Math.cos(a) * 2, y + 0.4 + Math.random() * 2, g.z + Math.sin(a) * 2, 1, 0x7ff0e0); }
-  }
-  function copy(s, o, y) { // a shot that goes into one portal comes out of all the others
-    if (CC.bodies.list.length > 820) return; const f = flying.find(f => f.s === s), c = CC.bodies.spawn({ shape: s.shape, size: s.size, pos: v.set(o.x, y + 1.2, o.z), vel: s.vel, mat: s.mat, life: 4, owner: s.owner, tag: s.tag, onHit: s.onHit }); if (!c) return;
-    c.warpAt = CC.time + 9; aimAt(c, c.owner, o.x, y + 1.2, o.z); w.copy(c.vel).normalize(); c.pos.addScaledVector(w, 0.8); if (f) { c.hidden = true; flying.push({ ...f, s: c, n: boltN++ }); } CC.fx.catchRing(o.x, y + 1.2, o.z, 0xf7b267);
-  }
-  function through(g, o, L) { // whatever touches one comes out of the other
-    const W = CC.world, y = W.surface(g.x, g.z), oy = W.surface(o.x, o.z);
-    for (const q of CC.targets()) {
-      if (!q.alive || q.isRemote || q.boss || q.warpT > 0 || Math.hypot(q.pos.x - g.x, q.pos.z - g.z) > 0.95 || q.pos.y > y + 2.2 || q.pos.y < y - 1) continue; const l = Math.hypot(q.vel.x, q.vel.z), dx = l > 1 ? q.vel.x / l : -Math.sin(q.yaw), dz = l > 1 ? q.vel.z / l : -Math.cos(q.yaw);
-      const h = !q.isHuman && q.human, bring = h && h.alive && !h.isRemote && Math.hypot(h.pos.x - q.pos.x, h.pos.z - q.pos.z) < 6; // your trainer jumps in after you
-      for (const t of bring ? [q, h] : [q]) { t.warpT = 1.2; const e = { x: o.x + dx * (t === q ? 1.3 : 0.4), z: o.z + dz * (t === q ? 1.3 : 0.4) }; CC.keepIn(e, 0.8); hidden(t, e.x, oy + 0.2, e.z); if (t.isHuman) { t.gx = e.x; t.gz = e.z; t.think = 0; } }
-      const out = Math.min(17, Math.max(11, l * 1.7)); q.vel.set(dx * out, 6.5, dz * out); q.onGround = false; q.soft = CC.time + 2.5; // it fires you out the other side
-      if (!q.isHuman && !mine(q, g.id) && !CC.ally(g.id, q)) { CC.damage(q, D('warp', 1) * 0.35, { owner: g.id, kind: 'rift', atk: 'warp', x: o.x, y: oy, z: o.z }); q.stag = Math.max(q.stag || 0, 0.35); }
-      snd('catch', o.x, oy, o.z, 0.8, 1.2); CC.fx.catchRing(o.x, oy + 1, o.z, 0x5ee0d0); CC.post.shock(o.x, oy + 1, o.z, 4); if (q === CC.me) CC.fx.shake(0.25);
-    }
-    const more = []; for (const s of CC.bodies.list) {
-      if (!s.alive || s.mass > 900 || s.held != null || s.warpAt > CC.time || Math.hypot(s.pos.x - g.x, s.pos.z - g.z) > 1.25 || Math.abs(s.pos.y - y - 1) > 1.5) continue;
-      if (!s.onHit && s.vel.lengthSq() < 0.5) continue; const shot = s.onHit && !s.hitDone; s.warpAt = CC.time + (shot ? 0.7 : 2.5); s.vel.multiplyScalar(1.3); if (!shot) { if (s.vel.lengthSq() < 400) s.vel.normalize().multiplyScalar(20); s.owner = g.id; if (aimAt(s, g.id, o.x, oy + 1.2, o.z)) react(g.id, 'junk', 'Portal cannon!', '#5ee0d0'); } s.pos.set(o.x, oy + 1.2, o.z); if (shot && aimAt(s, s.owner, o.x, oy + 1.2, o.z)) react(s.owner, 'trick', 'Portal shot!', '#5ee0d0'); // shots come out aimed at a rival
-      w.copy(s.vel).normalize(); s.pos.addScaledVector(w, 0.8); CC.bodies.wake(s); if (shot && L.length > 2) { more.push(s); } snd('catch', o.x, oy, o.z, 0.4, 1.9);
-    }
-    for (const s of more) { for (const k of L) if (k !== g && k !== o) copy(s, k, W.surface(k.x, k.z)); react(s.owner, 'volley', 'Portal volley!', '#f7b267'); }
-    for (const t of twisters) if (!(t.warpT > CC.time) && Math.hypot(t.x - g.x, t.z - g.z) < 1.3) { t.warpT = CC.time + 3; t.x = o.x + t.dx * 1.6; t.z = o.z + t.dz * 1.6; react(g.id, 'tornado', 'Tornado through the portal!', '#5ee0d0'); }
-  }
-  function seep(g, o) { // fire, lava, water and lightning leak through as well
-    const W = CC.world, f = W.fireAt(g.x, g.z), a = W.waterDepth(g.x, g.z), b = W.waterDepth(o.x, o.z);
-    if ((f > 0.2 || W.moltenAt(g.x, g.z) > 0.3) && b < 0.05 && W.fireAt(o.x, o.z) < 0.1) W.addFire(o.x, o.z, 1.3, 1.5, f > 0.2 ? W.fireOwner(g.x, g.z) : g.id);
-    if (W.chargeAt(g.x, g.z) > 0.1 && b > 0.04) W.electrify(o.x, o.z, 1, W.chargeOwner(g.x, g.z));
-    if (a - b > 0.12) { W.boil(g.x, g.z, 1.2, 0.35); W.addWater(o.x, o.z, 1.2, 0.35); }
-  }
-
   // ---------------------------------------------------------------- trampolines
-  const ZORB = 2.8, WIDEST = 40; let shells = null;
+  const ZORB = 2, WIDEST = 40; let shells = null;
   function splat(p, x, z, R) { const y = CC.world.surface(x, z); for (const q of CC.marks(p)) if (up(q) && Math.hypot(q.pos.x - x, q.pos.z - z) < R + q.radius && Math.abs(q.pos.y - y) < 2) CC.damage(q, D('jelly', 1), { owner: p.id, kind: 'bounce', atk: 'jelly', x, y, z }); }
   // Bounce, bounce higher, then come down on somebody. The further the fall, the bigger the slam
   function slam(q, fall) {
     const p = q, f = fall / 26, k = Math.min(1, f), R = 3 + 6 * (f > 1 ? Math.sqrt(f) : f), x = q.pos.x, y = q.pos.y, z = q.pos.z; CC.fx.catchRing(x, y + 0.3, z, 0xff8fc0); CC.post.shock(x, y + 0.4, z, R); CC.fx.shake(0.2 + k * 0.6); snd('bigboom', x, y, z, 0.6 + k * 0.4, 1.5 - k * 0.7); for (let i = 0; i < 16; i++) { const a = i * 0.393; CC.fx.dust(x + Math.cos(a) * R * 0.6, y + 0.3, z + Math.sin(a) * R * 0.6, 2, 0xffa9cf); } CC.pals.launch(x, y, z, R, 8, p.id, 3, p.id);
-    for (const t of CC.foes(p)) { const l = Math.hypot(t.pos.x - x, t.pos.z - z); if (!up(t) || l > R + t.radius || Math.abs(t.pos.y - y) > 3) continue; CC.damage(t, D('jelly', 1) * (0.5 + 1.1 * f) * (1.1 - 0.5 * l / R), { owner: p.id, kind: 'bounce', atk: 'jelly', x, y, z }); shove(t, [(t.pos.x - x) / (l || 1), 0, (t.pos.z - z) / (l || 1)], 5 + f * 7, 5); }
+    for (const t of CC.foes(p)) { const l = Math.hypot(t.pos.x - x, t.pos.z - z); if (!up(t) || l > R + t.radius || Math.abs(t.pos.y - y) > 3) continue; CC.damage(t, D('jelly', 1) * (0.4 + 0.55 * f) * (1.1 - 0.5 * l / R), { owner: p.id, kind: 'bounce', atk: 'jelly', x, y, z }); shove(t, [(t.pos.x - x) / (l || 1), 0, (t.pos.z - z) / (l || 1)], 5 + f * 7, 5); }
     react(p.id, 'slam', k > 0.6 ? 'MEGA SLAM!' : 'Slam!', '#ff8fc0');
   }
   function stepZorbs(dt) {
@@ -291,7 +223,7 @@
       if (was <= 0) CC.fx.catchRing(f.x, y + 0.2, f.z, 0xffb070);
       if (k < 1) { const p = place(f); CC.fx.flame(v.set(p.x, p.y, p.z), w.set(2, 5, 1), 1.6 * f.s); if (f.s > 1.5) { for (let i = 0; i < 3; i++) CC.fx.flame(v.set(p.x + rnd(f.t, i, 1) * 3 - 1.5, p.y + rnd(f.t, i, 2) * 3, p.z + rnd(f.t, i, 3) * 3 - 1.5), w.set(5, 11, 2), 2.2); CC.fx.shake(0.08 + k * 0.2); } if (Math.random() < 0.6) CC.fx.smoke(v.set(p.x, p.y, p.z), w.set(1, 3, 0), 1.4 * f.s, true); return true; }
       const id = f.p.id, wet = W.waterDepth(f.x, f.z) > 0.1 && CC.map !== 'hell';
-      CC.explode({ x: f.x, y: y + 0.3, z: f.z, radius: 4.4 * f.s, dmg: D('comet', 1) * f.hit, impulse: 10 * f.s, kind: 'fire', atk: 'comet', owner: id }); CC.fx.shake(0.6 * f.s); CC.post.shock(f.x, y + 1, f.z, 9 * f.s); snd('bigboom', f.x, y, f.z, 1, 0.7);
+      CC.explode({ x: f.x, y: y + 0.3, z: f.z, radius: 4.4 * f.s, dmg: D('comet', 1) * f.hit, impulse: 10 * f.s, kind: 'fire', atk: f.atk || 'comet', owner: id }); CC.fx.shake(0.6 * f.s); CC.post.shock(f.x, y + 1, f.z, 9 * f.s); snd('bigboom', f.x, y, f.z, 1, 0.7);
       CC.volcano.light(f.p, f.x, f.z); W.dig(f.x, f.z, 2.6 * f.s, 1.7 * f.s); if (f.s > 1.5) { CC.bodies.blast(f.x, y, f.z, 5 * f.s, 260); CC.combos.shatter(f.x, f.z, 4 * f.s); CC.fx.shake(1); CC.fx.flashLight(f.x, y + 3, f.z, 0xffb070, 16, 0.5); for (let i = 0; i < 26; i++) { const a = i * 0.242; CC.fx.flame(v.set(f.x + Math.cos(a) * 2, y + 0.5, f.z + Math.sin(a) * 2), w.set(Math.cos(a) * 12, 5 + i % 4 * 3, Math.sin(a) * 12), 1.8); CC.fx.smoke(v.set(f.x + Math.cos(a) * 3, y + 1, f.z + Math.sin(a) * 3), w.set(Math.cos(a) * 5, 6, Math.sin(a) * 5), 3, true); } } CC.pals.fry(f.x, f.z, 3.4 * f.s, id);
       if (wet) { W.boil(f.x, f.z, 2.4, 2); for (let i = 0; i < 10; i++) { const a = i * 0.628; W.pushWater(f.x + Math.cos(a) * 1.8, f.z + Math.sin(a) * 1.8, 1.3, Math.cos(a), Math.sin(a), 9); } CC.fx.steam(f.x, y + 1, f.z, 2.5); react(id, 'splash', 'Splashdown!', '#5b93c9'); for (const q of CC.targets()) if (!q.isRemote && up(q) && Math.hypot(q.pos.x - f.x, q.pos.z - f.z) < 7) { q.wet = 1; q.burn = 0; } }
       else { W.melt(f.x, f.z, 2 * f.s, 0.25 * f.s); W.addFire(f.x, f.z, 2.2 * f.s, 5, id); }
@@ -299,19 +231,17 @@
       return false;
     });
   }
-  function place(f) { const k = Math.max(0, 1 - f.t / f.fall); return { x: f.x + 16 * k, y: CC.world.surface(f.x, f.z) + 34 * k + 0.4, z: f.z + 7 * k }; }
+  function place(f) { const k = Math.max(0, 1 - f.t / f.fall); if (f.from) return { x: f.x + (f.from[0] - f.x) * k, y: CC.world.surface(f.x, f.z) * (1 - k * k) + f.from[1] * k * k + 0.4, z: f.z + (f.from[2] - f.z) * k }; return { x: f.x + 16 * k, y: CC.world.surface(f.x, f.z) + 34 * k + 0.4, z: f.z + 7 * k }; }
 
   function step(dt) {
     const now = (look += dt) > 0.2; if (now) look = 0;
-    for (const q of CC.targets()) { if (q.warpT > 0) q.warpT -= dt; if (q.dash > 0) { q.dash -= dt; const go = q.dash > 0 ? 44 : 9; q.vel.set(q.dashD.x * go, q.dashD.y * go + 1, q.dashD.z * go); q.jumped = 0.1; q.soft = CC.time + 3; } if (q.dizzy > 0) { q.dizzy -= dt; if (Math.random() < 0.4) CC.fx.dust(q.pos.x, q.pos.y + q.height + 0.2, q.pos.z, 1, 0x4b4270); } if (q.starT > 0) { q.starT -= dt; if (Math.random() < 0.25) CC.fx.sparks(q.pos.x, q.pos.y + q.height + 0.2, q.pos.z, 1, 0xffe9a8); } }
-    for (const i in portals) { const L = portals[i]; for (const g of L) g.t += dt; if (L.length > 1) L.forEach((g, i) => { suck(g, dt, now); through(g, L[(i + 1) % L.length], L); }); }
-    if ((leak += dt) > 0.5) { leak = 0; for (const i in portals) if (portals[i].length > 1) portals[i].forEach((g, k, L) => seep(g, L[(k + 1) % L.length])); }
+    for (const q of CC.targets()) { if (q.dash > 0) { q.dash -= dt; const go = q.dash > 0 ? 44 : 9; q.vel.set(q.dashD.x * go, q.dashD.y * go + 1, q.dashD.z * go); q.jumped = 0.1; q.soft = CC.time + 3; } if (q.dizzy > 0) { q.dizzy -= dt; if (Math.random() < 0.4) CC.fx.dust(q.pos.x, q.pos.y + q.height + 0.2, q.pos.z, 1, 0x4b4270); } if (q.starT > 0) { q.starT -= dt; if (Math.random() < 0.25) CC.fx.sparks(q.pos.x, q.pos.y + q.height + 0.2, q.pos.z, 1, 0xffe9a8); } }
     stepOil(dt, now); stepPads(dt, now); stepTwins(dt, now); stepFalls(dt); flying = flying.filter(f => f.s.alive);
     for (const f of flying) if (f.kind === 'ball') { const s = f.s; f.idle = s.vel.lengthSq() < 30 ? (f.idle || 0) + dt : 0; if (f.idle > 0.25) { f.idle = 0; const a = Math.random() * 6.28; s.pos.y += 0.05; s.vel.set(Math.cos(a) * 8, 8, Math.sin(a) * 8); s.hitDone = false; CC.bodies.wake(s); } } // no ball ever rests
   }
-  function reset() { flying = []; twins = []; portals = {}; oils = []; pads = []; geysers = []; falls = []; for (const q of CC.players) for (const t of [q, q.human]) if (t) t.warpT = t.starT = t.tar = t.padAt = t.soft = t.gushT = t.grease = t.ballAt = t.dizzy = t.dash = t.darkAt = t.tradeAt = t.zorb = t.zorbAt = t.slam = t.hops = t.hopAt = t.slip = t.ramT = t.oilT = 0; }
+  function reset() { flying = []; twins = []; oils = []; pads = []; geysers = []; falls = []; for (const q of CC.players) for (const t of [q, q.human]) if (t) t.starT = t.tar = t.padAt = t.soft = t.gushT = t.grease = t.ballAt = t.dizzy = t.dash = t.darkAt = t.zorb = t.zorbAt = t.slam = t.hops = t.hopAt = t.slip = t.ramT = t.oilT = 0; }
 
-  // ---------------------------------------------------------------- drawing: little cubes, puddles, pads and portals
+  // ---------------------------------------------------------------- drawing: little cubes, puddles and pads
   const lin = c => new THREE.Color(c).convertSRGBToLinear(), inst = (g, m, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.setColorAt(0, lin('#fff')); CC.scene.add(q); return q; };
   const hue = {}, hot0 = lin('#5a2414'), oil0 = lin('#1b1722');
   function build() {
@@ -325,10 +255,6 @@
       for (let i = 0; i < 9; i++) { const a = i * 2.4; put(p.x + Math.cos(a) * 0.5 * f.s * (i ? 1 : 0), p.y + (i / 9 - 0.5) * 1.2 * f.s, p.z + Math.sin(a) * 0.5 * f.s * (i ? 1 : 0), (i ? 0.8 : 1.3) * f.s, ['#5a3a34', '#ff9a3c', '#3a2622'][i % 3], t * 5 + i); } }
     for (const g of geysers) if (g.t > 0.5 && !g.lit) { const y = W.surface(g.x, g.z); for (let i = 0; i < 16; i++) { const k = (t * 1.4 + i / 16) % 1, a = i * 2.4; put(g.x + Math.cos(a) * k * 1.6, y + 5 * Math.sin(k * 3.14), g.z + Math.sin(a) * k * 1.6, 0.42 - k * 0.2, i % 3 ? '#2a2530' : '#5a4a68', t * 6 + i); } }
     for (const o of oils) if (o.jet > 0) { const y = W.surface(o.x, o.z), h = 3.4 * Math.sin(Math.min(1, o.jet / JET) * 3.14); for (let i = 0; i < 5; i++) { const k = (t * 1.8 + i / 5 + o.x) % 1, a = i * 2.4 + o.z; put(o.x + Math.cos(a) * k, y + h * Math.sin(k * 3.14), o.z + Math.sin(a) * k, 0.36 - k * 0.16, o.lit ? (i % 2 ? '#ff7a1e' : '#ffd04a') : i % 3 ? '#2a2530' : '#5a4a68', t * 6 + i); } }
-    for (const id in portals) for (const g of portals[id]) { const y = W.surface(g.x, g.z) + 1.25, s = Math.min(1, g.t * 4), two = portals[id].length > 1, yaw = Math.atan2(CC.camera.position.x - g.x, CC.camera.position.z - g.z), cx = Math.cos(yaw), cz = -Math.sin(yaw); // a ring of cubes with a swirl inside, always facing you
-      for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283 + t * 0.7, r = 1.25 * s; put(g.x + cx * Math.cos(a) * r, y + Math.sin(a) * r, g.z + cz * Math.cos(a) * r, 0.26 + Math.sin(t * 4 + i) * 0.05, i % 2 ? COL.bolt[g.id % 2 ? 1 : 0] : '#eafffb', a); }
-      if (two) for (let i = 0; i < 22; i++) { const k = (i / 22 + t * 0.35) % 1, a = i * 2.4 + t * 3, r = (glass ? 2.1 - k * 0.9 : 1.05 * (1 - k)) * s; // through a window the swirl is outside the ring, streaming in
-        put(g.x + cx * Math.cos(a) * r, y + Math.sin(a) * r, g.z + cz * Math.cos(a) * r, 0.2 * (1 - k * 0.5), i % 3 ? (g.id % 2 ? '#8a4f1f' : '#1f6f78') : '#bff8ee', a); } }
     for (const b of twins) { const s = Math.min(1, b.t * 4), y = W.surface(b.x, b.z) + Math.sin(t * 3 + b.x) * 0.04, c = Math.cos(b.yaw), k = Math.sin(b.yaw), far = b.kick * 0.25; // a little crab made of shadow
       const at = (x, h, z, e, col) => put(b.x + (x * c + (z + far) * k) * s, y + h * s, b.z + (-x * k + (z + far) * c) * s, e * s, col, 0, b.yaw);
       for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) at(i * 0.36, 0.5 + j * 0.34, 0, 0.37, j ? '#3b3357' : '#2c2644'); for (const e of [-1, 1]) { at(e * 0.72, 0.62, -0.1, 0.27, '#3b3357'); at(e * 0.82, 0.9, -0.2 - far, 0.3, '#574b85'); at(e * 0.26, 0.84, -0.2, 0.12, '#e6d8ff'); for (const l of [0.2, 0.5]) at(e * l, 0.16, 0, 0.17, '#2c2644'); }
@@ -344,18 +270,5 @@
     if (!shells) { if (!CC.players.some(q => q.zorb > 0)) return; shells = [0, 1].map(() => { const q = new THREE.Mesh(new THREE.SphereGeometry(1.25, 14, 10), new THREE.MeshStandardMaterial({ color: lin('#ff8fc0'), transparent: true, opacity: 0.36, roughness: 0.15, emissive: lin('#7a2c50'), side: THREE.DoubleSide, depthWrite: false })); CC.scene.add(q); return q; }); }
     shells.forEach((m, i) => { const q = CC.players[i]; m.visible = !!q && q.zorb > 0; if (m.visible) { m.position.set(q.pos.x, q.pos.y + 0.75, q.pos.z); const s = 1 + Math.sin(CC.time * 14) * 0.06; m.scale.set(s, 2 - s, s); } });
   }
-  // Each linked portal is a window: it shows what is on the other side
-  let panes = null, eye = null, frame = 0;
-  function view(R, scene, cam) {
-    const all = []; if (CC.settings.quality !== 'low') for (const id in portals) { const L = portals[id]; if (L.length > 1) for (let i = 0; i < L.length; i++) all.push([L[i], L[(i + 1) % L.length]]); }
-    if (!panes) { if (!all.length) return; panes = []; eye = new THREE.PerspectiveCamera(70, 1, 0.3, 160); for (let i = 0; i < PANES; i++) { const rt = new THREE.WebGLRenderTarget(288, 288), q = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshBasicMaterial({ map: rt.texture, side: THREE.DoubleSide, toneMapped: false })); q.visible = false; q.userData = { rt, fresh: false }; scene.add(q); panes.push(q); } }
-    const W = CC.world, near = []; panes.forEach((q, i) => {
-      const e = all[i]; if (!e) { q.visible = q.userData.fresh = false; return; } const [g, o] = e, s = Math.min(1, g.t * 4), y = W.surface(g.x, g.z) + 1.25; if (q.userData.key !== g.n + ':' + o.n) { q.userData.key = g.n + ':' + o.n; q.userData.fresh = false; }
-      q.position.set(g.x, y, g.z); q.rotation.set(0, Math.atan2(cam.position.x - g.x, cam.position.z - g.z), 0); q.scale.setScalar(s); q.visible = q.userData.fresh; v.copy(q.position).sub(cam.position); const l = v.length(); cam.getWorldDirection(w); if (l < 40 && v.dot(w) > -1) near.push([q, o, l]);
-    });
-    if (!near.length || ++frame % 3) return; const [q, o] = near[(frame / 3 | 0) % near.length], oy = W.surface(o.x, o.z) + 1.4; v.copy(q.position).sub(cam.position).setY(0).normalize();
-    eye.position.set(o.x + v.x * 0.6, oy, o.z + v.z * 0.6); eye.lookAt(o.x + v.x * 9, oy - 0.3, o.z + v.z * 9); const shown = panes.map(k => k.visible), sh = R.shadowMap.autoUpdate, was = R.getRenderTarget(); panes.forEach(k => { k.visible = false; }); mesh.cube.visible = false; R.shadowMap.autoUpdate = false;
-    R.setRenderTarget(q.userData.rt); R.render(scene, eye); R.setRenderTarget(was); R.shadowMap.autoUpdate = sh; mesh.cube.visible = true; panes.forEach((k, i) => { k.visible = shown[i]; }); q.userData.fresh = q.visible = true;
-  }
-  CC.tricks = { step, sync, view, reset, get state() { return { twins, portals, oils, pads, geysers, falls, flying }; } };
+  CC.tricks = { step, sync, reset, get state() { return { twins, oils, pads, geysers, falls, flying }; } };
 })();

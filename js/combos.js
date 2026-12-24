@@ -127,5 +127,6 @@ window.CC = window.CC || {};
     for (const p of patches) { const k = Math.min(1, p.t * 4) * p.r; o3.position.set(p.x, CC.world.height(p.x, p.z) + 0.02, p.z); if (p.ravine) o3.quaternion.identity(); else { CC.world.normal(p.x, p.z, v); o3.quaternion.setFromUnitVectors(up, v); } o3.scale.set(k, 1, k); o3.updateMatrix(); discs.setMatrixAt(n++, o3.matrix); }
     discs.count = n; discs.visible = n > 0; discs.instanceMatrix.needsUpdate = true;
   }
-  CC.combos = { frost, peaks, iceAt, shatter, zeroG, step, reset, sync, patches, spikes, cracks, get floating() { return zero; } };
+  const skin = (x, z, r, h, lx, lz) => { patch(x, z, r, false); if (h) spike(x, z, h, lx, lz); }; // icy ground, with a spike if h is set
+  CC.combos = { skin, frost, peaks, iceAt, shatter, zeroG, step, reset, sync, patches, spikes, cracks, get floating() { return zero; } };
 })();

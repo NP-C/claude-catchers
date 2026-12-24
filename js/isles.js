@@ -31,7 +31,7 @@
   function rip(m, id) { // runs on both screens
     const k = Math.max(1, Math.min(180, m.k | 0)); level = Math.max(level, k); if (!Array.isArray(m.c)) return;
     m.c.slice(0, 24).forEach((q, i) => { if (Array.isArray(q) && q.length === 3 && q.every(n => typeof n === 'number' && isFinite(n)) && CC.inside(q[0], q[2]) && Math.abs(q[1]) < 40) queue.push({ t: i * 0.07, q, rise: k * STEP }); });
-    CC.foam.react(id, 'rip' + k, 'The ground rises ' + k * STEP + ' metres!', '#c79aff'); CC.fx.shake(0.6);
+    if (id != null) CC.foam.react(id, 'rip' + k, 'The ground rises ' + k * STEP + ' metres!', '#c79aff'); CC.fx.shake(0.6);
   }
   function step(dt) {
     queue = queue.filter(e => { if ((e.t -= dt) > 0) return true; make(e.q[0], e.q[1], e.q[2], e.rise); return false; });

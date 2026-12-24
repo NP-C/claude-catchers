@@ -2,12 +2,14 @@
 (function () {
 'use strict';
 var CC = window.CC;
-var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen', 'warp', 'slick', 'jelly', 'shade', 'comet'];
+var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen', 'slick', 'jelly', 'shade', 'comet', 'jinx', 'boom', 'titan', 'echo'];
 var LOOKS = {
   ember: ['#e2683f', '#ffc46b'], tide: ['#5b93c9', '#bfe3f5'], fault: ['#a67c58', '#d9b36c'], volt: ['#eab84a', '#5a4fcf'], alka: ['#7fa65a', '#dcef8a'],
   magna: ['#8c95a3', '#c8503f'], rime: ['#93cde0', '#f3fbfd'], gale: ['#ece7da', '#3fa08f'], orbit: ['#7d67b8', '#edb3e6'], tempo: ['#d9809a', '#f6dfa6'],
   haiku: ['#f0a98f', '#fff1dc'], sonnet: ['#5a6fc0', '#ffd27a'], bloom: ['#86cf9c', '#f58fb0'], lumen: ['#fbe9a0', '#ffffff'],
-  warp: ['#4fb8ad', '#f7b267'], slick: ['#5f5470', '#e8b04a'], jelly: ['#f28bb8', '#ffe0ee'], shade: ['#574b85', '#c3adff'], comet: ['#46598f', '#ffe9a8'],
+  slick: ['#5f5470', '#e8b04a'], jelly: ['#f28bb8', '#ffe0ee'], shade: ['#574b85', '#c3adff'], comet: ['#46598f', '#ffe9a8'],
+  jinx: ['#8a4fb0', '#ffd45e'], boom: ['#3f3d49', '#ff7a2a'], titan: ['#c98a55', '#f3e3c0'], echo: ['#3f8f8a', '#bdf5ec'],
+  sonata: ['#3a4590', '#ffd27a'], legion: ['#f0a98f', '#fff1dc'],
   opus: ['#d97757', '#faf9f5'], fable: ['#5a1f22', '#ff6a1f']
 };
 var INK = '#1f1e1d', U = 0.07;
@@ -149,10 +151,6 @@ function def(id) {
   } else if (id === 'lumen') {
     b.box(-7, 6, -4, 14, 1, 8, c2).box(-6, 6, -4, 12, 1, 1, c); ['#e58a72', '#f2c66b', '#8fcf8a', '#6fb6e0', '#a98be0'].forEach(function (q, i) { g.box(-5 + i * 2, 5, 4, 2, 5, 1, q); }); // a rainbow on its back
     g.box(-1, 12, -1, 3, 3, 3, '#fff3b8'); add('spin', [0, 13, 0], 'glow', function (v) { for (var i = 0; i < 8; i++) { var a = i * 0.785; v.set(Math.round(Math.cos(a) * 4), 0, Math.round(Math.sin(a) * 4), '#ffc84a').set(Math.round(Math.cos(a) * 5), 0, Math.round(Math.sin(a) * 5), '#ffe48a'); } }); claw = '#ffffff'; clawD = '#ffd75a';
-  } else if (id === 'warp') { // a ring to step through on its back, one half each colour
-    b.box(-7, 6, -4, 14, 1, 8, c2).box(-6, 6, -4, 12, 1, 1, c).box(-2, 11, 0, 4, 1, 2, dark);
-    for (var wi = -5; wi < 5; wi++) for (var wj = 0; wj < 10; wj++) { var wl = Math.hypot(wi + 0.5, wj - 4.5); if (wl > 3.6 && wl < 5.3) g.set(wi, wj + 11, 1, wi < 0 ? '#8ff5e6' : c2).set(wi, wj + 11, 0, wi < 0 ? '#5ee0d0' : c2); else if (wl <= 3.6) b.set(wi, wj + 11, 1, (wi * wi + wj * 3) % 5 < 2 ? '#1f6f78' : '#174f5c'); }
-    clawD = c2;
   } else if (id === 'slick') { // a barrel, dripping
     b.box(-3, 11, -2, 6, 7, 5, '#c8503f').box(-3, 12, -2, 6, 1, 5, '#8f3a30').box(-3, 16, -2, 6, 1, 5, '#8f3a30').box(-2, 18, -1, 4, 1, 3, '#1b1722').box(1, 12, 3, 2, 5, 1, '#1b1722').box(-7, 9, -5, 3, 2, 1, '#1b1722').box(5, 8, -5, 2, 3, 1, '#1b1722').box(-5, 5, 4, 3, 6, 1, '#1b1722').box(0, 7, 4, 4, 4, 1, '#1b1722');
     g.box(-1, 13, -3, 2, 3, 1, c2); add('bubble', [2, 20, 0], 'paint', function (v) { v.box(-1, -1, -1, 2, 2, 2, '#1b1722'); }); clawD = '#1b1722'; claw = c2;
@@ -165,6 +163,28 @@ function def(id) {
   } else if (id === 'comet') { // a star with a long tail
     [[-5, 9, 4], [3, 5, 4], [5, 8, 4], [-3, 5, 4], [1, 9, 4], [-6, 11, 1], [6, 11, -2]].forEach(function (p) { g.set(p[0], p[1], p[2], '#ffffff'); });
     g.box(-2, 13, -3, 4, 4, 4, c2).box(-1, 12, -2, 2, 6, 2, c2).box(-3, 14, -2, 6, 2, 2, c2).box(-1, 14, 1, 3, 3, 3, '#ffc46b').box(0, 15, 4, 2, 2, 3, '#ff9a5c').box(0, 16, 7, 1, 1, 3, '#e2683f'); claw = c2; clawD = '#ffc46b';
+  } else if (id === 'jinx') { // a jester's hat, a die on its back and two odd halves
+    b.box(0, 3, -4, 7, 8, 8, '#d98a3f').box(0, 3, -4, 7, 1, 8, '#b56f2f').box(0, 10, -3, 6, 1, 6, '#e8a05a').box(-5, 11, -2, 10, 2, 5, c2);
+    b.box(-7, 13, -1, 4, 3, 3, c).box(-9, 14, -1, 2, 2, 3, c).box(3, 13, -1, 4, 3, 3, '#3fa08f').box(7, 14, -1, 2, 2, 3, '#3fa08f').box(-1, 13, 0, 2, 4, 2, '#c8503f'); g.box(-10, 12, -1, 2, 2, 2, c2).box(8, 12, -1, 2, 2, 2, c2).box(-1, 17, 0, 2, 2, 2, c2);
+    b.box(-3, 4, 4, 6, 6, 2, '#faf9f5').box(-2, 5, 6, 1, 1, 1, INK).box(1, 5, 6, 1, 1, 1, INK).box(-2, 8, 6, 1, 1, 1, INK).box(1, 8, 6, 1, 1, 1, INK); add('bubble', [5, 20, 0], 'paint', function (v) { v.box(-1, -2, 0, 3, 4, 1, '#faf9f5').box(0, -1, -1, 1, 2, 1, '#c8503f'); }); claw = c2; clawD = '#3fa08f';
+  } else if (id === 'boom') { // a round bomb with a lit fuse on top
+    b.box(-3, 11, -2, 6, 6, 6, '#24222b').box(-4, 12, -1, 8, 4, 4, '#24222b').box(-2, 12, -3, 4, 4, 8, '#24222b').box(-1, 17, 0, 2, 1, 2, '#8c95a3').box(0, 18, 1, 1, 2, 1, '#c9a070').box(-7, 5, -4, 14, 1, 8, c2).box(-6, 5, -4, 12, 1, 1, c); g.box(-3, 14, -3, 1, 2, 1, '#ffffff');
+    [-4, -1, 2].forEach(function (x) { b.box(x, 4, 4, 2, 6, 1, '#d8432f').box(x, 10, 4, 1, 1, 1, '#c9a070'); }); flame([0, 20, 1], 1, ['#ff7a2a', '#ffb03c', '#ffe08a']); claw = c2; clawD = '#24222b';
+  } else if (id === 'titan') { // stone plates and a bronze crown
+    b.box(-7, 11, -4, 14, 1, 8, deep).both(3, 12, -4, 3, 2, 2, c2).both(3, 12, 2, 3, 2, 2, c2).box(-1, 12, -4, 2, 3, 2, c2).both(6, 6, -3, 2, 6, 6, deep).both(6, 11, -2, 2, 2, 4, c2).box(-5, 4, 4, 10, 6, 1, deep).box(-3, 5, 5, 6, 4, 1, c2);
+    g.box(-1, 6, 6, 2, 2, 1, '#ffb03c').box(-1, 15, -4, 2, 1, 1, '#ffd45e'); claw = deep; clawD = c2;
+  } else if (id === 'echo') { // a satellite dish, and rings of its own outline
+    b.box(-1, 11, 0, 2, 3, 2, dark); for (var ei = -5; ei < 5; ei++) for (var ej = 0; ej < 9; ej++) { var el = Math.hypot(ei + 0.5, ej - 4); if (el < 5) b.set(ei, ej + 13, el > 3.4 ? 0 : 1, el > 4 ? c2 : '#e8f7f4'); } g.box(-1, 16, -2, 2, 2, 3, '#7fe0d4');
+    [[-6, 0], [-4, 1], [-2, 2]].forEach(function (p) { g.box(p[0], 4 + p[1], 4, 1, 7 - p[1] * 2, 1, c2).box(-p[0] - 1, 4 + p[1], 4, 1, 7 - p[1] * 2, 1, c2); }); add('bubble', [-6, 15, 1], 'glow', function (v) { v.box(-1, -1, 0, 1, 3, 1, '#7fe0d4').box(1, -2, 0, 1, 5, 1, '#bdf5ec'); }); claw = c2; clawD = dark;
+  } else if (id === 'sonata') { // Sonnet with a crown, gold cups and speakers
+    var ink2 = '#1c2250', gd = '#ffd27a'; b.both(7, 5, -3, 2, 6, 6, gd).both(8, 6, -2, 2, 4, 4, ink2).both(6, 11, -1, 1, 3, 2, ink2).box(-6, 14, -1, 12, 1, 2, ink2).box(-7, 3, -4, 14, 1, 8, ink2);
+    b.box(-4, 15, -2, 8, 2, 5, gd).both(3, 17, -2, 1, 2, 1, gd).both(3, 17, 2, 1, 2, 1, gd).box(-1, 17, -2, 2, 3, 1, gd); g.box(-1, 15, -3, 2, 1, 1, '#ff6fa8').both(9, 7, -1, 1, 2, 2, '#ff6fa8');
+    for (var qi = -6; qi < 6; qi++) for (var qj = 0; qj < 7; qj++) { var qx = Math.abs(qi + 0.5) - 3, ql = Math.hypot(qx, qj - 3); b.set(qi, qj + 4, 4, ql < 2.7 ? ql < 1 ? gd : ink2 : c); }
+    [[-5, 20], [5, 19], [0, 23]].forEach(function (p, i) { add('bubble', [p[0], p[1], 1], 'glow', function (v) { var k = i % 2 ? '#ff6fa8' : '#ffd27a'; v.box(-2, -2, 0, 2, 2, 1, k).box(-1, 0, 0, 1, 4, 1, k).box(0, 3, 0, 2, 1, 1, k); }); }); claw = gd; clawD = ink2;
+  } else if (id === 'legion') { // a whole pile of little Clawds holding on
+    var tot = function (tint) { return function (v) { v.box(-2, 1, -1, 4, 3, 3, tint).both(2, 2, 0, 1, 1, 1, tint).both(1, 0, -1, 1, 1, 3, shade(tint, -0.1)).set(-2, 3, -1, INK).set(-2, 2, -1, INK).set(1, 3, -1, INK).set(1, 2, -1, INK); }; };
+    b.box(-7, 5, -4, 14, 1, 8, c2).box(-6, 5, -4, 12, 1, 1, c); [[0, 11, -2, '#d97757'], [-4, 11, 1, '#6a9bcc'], [4, 11, 1, '#8fae6a'], [0, 11, 2, '#e8b45a'], [-2, 15, 0, '#faf3e6'], [3, 15, 0, '#d9809a'], [0, 19, 0, '#d97757'], [-8, 8, 0, '#8fae6a'], [8, 8, 0, '#e8b45a']].forEach(function (p) { add('bubble', [p[0], p[1], p[2]], 'paint', tot(p[3])); });
+    b.box(-4, 4, 4, 8, 6, 1, c2).box(-3, 5, 5, 6, 1, 1, '#c8503f').box(-3, 7, 5, 6, 1, 1, '#c8503f'); claw = c2; clawD = '#d97757';
   } else if (id === 'opus') {
     b.box(-7, 11, -4, 14, 1, 8, c2).box(-5, 12, -2, 6, 1, 5, c2).box(2, 12, -3, 4, 1, 4, c2).box(-6, 10, -5, 4, 1, 1, c2).box(3, 10, -5, 3, 1, 1, c2).box(-5, 10, 4, 6, 1, 1, c2).box(-4, 9, 4, 2, 1, 1, c2).box(3, 10, 4, 3, 1, 1, c2); // snow settled on it
   } else if (id === 'fable') {

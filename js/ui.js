@@ -325,10 +325,13 @@ window.CC = window.CC || {};
     sonnet: { n: [90, 270], ring: true, gap: 15, grow: 12 },
     bloom: { n: [0, 72, 144, 216, 288], dot: true, gap: 11, grow: 7 },
     lumen: { n: [0, 45, 90, 135, 180, 225, 270, 315], dot: true, gap: 10, grow: 5 },
-    warp: { n: [90, 270], ring: true, gap: 12, grow: 8 },
     slick: { n: [180], ring: true, dot: true, gap: 12, grow: 8 },
     jelly: { n: [0, 120, 240], ring: true, dot: true, gap: 12, grow: 10 },
     shade: { n: [45, 225], dot: true, gap: 11, grow: 6 },
+    jinx: { n: [45, 135, 225, 315], dot: true, gap: 13, grow: 13 },
+    boom: { n: [0, 180], ring: true, dot: true, gap: 13, grow: 11 },
+    titan: { n: [90, 270], dot: true, gap: 16, grow: 10 },
+    echo: { n: [90, 270], ring: true, dot: true, gap: 12, grow: 9 },
     comet: { n: [0, 72, 144, 216, 288], gap: 9, grow: 6 },
     none: { n: [0, 90, 180, 270], dot: true, gap: 8, grow: 8 }
   };
@@ -456,7 +459,7 @@ window.CC = window.CC || {};
     var boss = foe && foe.boss; if (changed('bossOn', !!boss)) els.hud.classList.toggle('boss', !!boss);
     if (boss) {
       var st = CC.boss.state; text('rwho', els.rivalWho, CC.BOSS[boss].name); bar('rth', els.rivalTrainer, foe.hp / foe.maxHp);
-      var pal = CC.coop && CC.players[1 - me.id]; text('rname', els.rivalName, st && st.move === 'stun' ? 'Stunned! It takes extra damage' : pal ? (pal.alive ? "Your friend's trainer: " + Math.ceil(pal.human.hp) + ' health' : 'Your friend is down') : boss === 'fable' ? 'Weak to water and ice' : 'Knows every element'); bar('rhp', els.rivalHp, st && st.move === 'stun' ? 1 : (foe.poise || 0) / foe.stunMax);
+      var pal = CC.coop && CC.players[1 - me.id]; text('rname', els.rivalName, st && st.move === 'stun' ? 'Stunned! It takes extra damage' : pal ? (pal.alive ? "Your friend's trainer: " + Math.ceil(pal.human.hp) + ' health' : 'Your friend is down') : CC.BOSS[boss].tip); bar('rhp', els.rivalHp, st && st.move === 'stun' ? 1 : (foe.poise || 0) / foe.stunMax);
     } else if (rivalOn) {
       text('rwho', els.rivalWho, foe.out ? 'No crabs left! Finish it' : foe.open > 0 ? 'Double damage! ' + Math.ceil(foe.open) : 'Rival trainer'); var rh = foe.human; bar('rth', els.rivalTrainer, rh ? rh.hp / rh.maxHp : 0);
       var fc = crabInfo(CC.crabOf(foe)), weak = CC.CRABS.filter(function (c) { return CC.effect(c.id, fc.id) > 1; }).map(function (c) { return c.element.toLowerCase(); });
@@ -648,6 +651,7 @@ window.CC = window.CC || {};
       });
     }
     $('host-btn').addEventListener('click', function () { host(null); });
+    CC.CRABS.forEach(function (c) { var li = document.createElement('li'), b = document.createElement('b'), L = CC.beats(c.id).map(function (d) { return crabInfo(d).element.toLowerCase(); }); if (!L.length) return; b.textContent = c.element; li.appendChild(b); li.appendChild(document.createTextNode(' beats ' + (L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' : '') + L[L.length - 1] + '.')); $('types').appendChild(li); });
     document.querySelectorAll('[data-coop]').forEach(function (b) { b.addEventListener('click', function () { host(b.dataset.coop); }); });
     $('join-code').addEventListener('input', function () {
       this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);

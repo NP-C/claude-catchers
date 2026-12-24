@@ -95,6 +95,8 @@
         <button type="button" class="btn primary" data-go="bot">Fight the computer</button>
         <button type="button" class="btn bossbtn" data-go="opus"><img data-boss="opus" alt=""><span>Fight Opus<small>Boss</small></span></button>
         <button type="button" class="btn bossbtn hell" data-go="fable"><img data-boss="fable" alt=""><span>Fight Fable<small>Hell</small></span></button>
+        <button type="button" class="btn bossbtn" data-go="sonata"><img data-boss="sonata" alt=""><span>Fight Sonnet<small>Concert</small></span></button>
+        <button type="button" class="btn bossbtn" data-go="legion"><img data-boss="legion" alt=""><span>Fight Haiku<small>Swarm</small></span></button>
       </div>
       <div class="menu">
         <button type="button" class="btn" data-go="practice">Practice</button>
@@ -138,6 +140,8 @@
         <div class="coop">
           <button type="button" class="btn bossbtn hostbtn" data-coop="opus"><img data-boss="opus" alt=""><span>Fight Opus<small>Together</small></span></button>
           <button type="button" class="btn bossbtn hell hostbtn" data-coop="fable"><img data-boss="fable" alt=""><span>Fight Fable<small>Together</small></span></button>
+          <button type="button" class="btn bossbtn hostbtn" data-coop="sonata"><img data-boss="sonata" alt=""><span>Fight Sonnet<small>Together</small></span></button>
+          <button type="button" class="btn bossbtn hostbtn" data-coop="legion"><img data-boss="legion" alt=""><span>Fight Haiku<small>Together</small></span></button>
         </div>
         <div id="code-box" hidden>
           <span>Share this code with your friend</span>
@@ -179,26 +183,14 @@
         </div>
         <div>
           <h3>Type matchups</h3>
-          <ul class="combos" id="types">
-            <li><b>Electricity</b> beats water, fire and wind.</li>
-            <li><b>Water</b> beats fire, chemistry, gravity and swarm.</li>
-            <li><b>Fire</b> beats chemistry, metal, ice and nature.</li>
-            <li><b>Chemistry</b> beats metal, earth, gravity and swarm.</li>
-            <li><b>Metal</b> beats earth, electricity, ice and light.</li>
-            <li><b>Earth</b> beats electricity, water, wind and sound.</li>
-            <li><b>Ice</b> beats water, earth, wind and nature.</li>
-            <li><b>Wind</b> beats fire, chemistry, gravity and sound.</li>
-            <li><b>Gravity</b> beats metal, electricity, ice and light.</li>
-            <li><b>Swarm</b> beats wind, gravity and nature.</li>
-            <li><b>Sound</b> beats metal, fire and swarm.</li>
-            <li><b>Nature</b> beats water, earth and light.</li>
-            <li><b>Light</b> beats ice, chemistry and sound.</li>
-          </ul>
+          <ul class="combos" id="types"></ul>
           <p class="note">A good matchup does 1.5 times the damage, a bad one about two thirds. A star marks your crabs with the advantage.</p>
           <h3>Bosses</h3>
           <ul class="combos">
             <li><b>Opus</b> is a giant crab that uses every element. When it charges, get rock or steel between you and it. The crash stuns it.</li>
             <li><b>Fable</b> fights in hell. The lava burns and keeps rising. Water and ice hurt Fable most, and ice turns lava to rock.</li>
+            <li><b>Sonnet</b> plays a concert on the reef. Jump on the beat, and keep moving round when the beams spin.</li>
+            <li><b>Haiku</b> brings its whole family. Clear out the little Clawds before they stack up into a giant.</li>
             <li><b>Fill the stun bar</b> with fast damage and a boss drops its guard. Red circles show where the next hit lands, and you can jump over shockwaves.</li>
           </ul>
           <p class="note">Bring a friend: choose Play with a friend, then a boss. You cannot hurt each other, bosses have more health, and you only lose when both trainers are down.</p>
@@ -218,6 +210,8 @@
             <li><b>Break a beaver dam</b> in the grove to flood the stream, then electrify it.</li>
             <li><b>Set tall grass alight</b> and the fire spreads. Wet grass will not burn.</li>
           </ul>
+          <h3>Disasters</h3>
+          <p class="note">Every couple of minutes the map turns on everyone: an earthquake, a meteor shower, rising lava, a tsunami, or no gravity. You get five seconds of warning. There are none in boss fights.</p>
           <h3>Physics combos</h3>
           <ul class="combos">
             <li><b>Water and electricity.</b> Zap a pool and everyone in the connected water gets shocked.</li>
@@ -239,17 +233,19 @@
             <li><b>Chemistry set.</b> Alka's second attack picks one of eight chemicals. Every vial leaves a puddle for the rest of the match, and a different chemical thrown into it sets off one of 28 reactions: a cheap Supernova, meteors, an ice mountain, a twister, a lightning tower and more.</li>
             <li><b>Watch your aim.</b> Your attacks hit your own trainer too, at half damage. Your own fire tornadoes, fires and explosions also hurt your crab. Knock out your own trainer and you lose.</li>
             <li><b>Mountains and valleys.</b> Rime's frost bomb throws up two icy ridges with a slide between them. Next to a ravine it freezes the whole thing, and you slide through at almost double speed. Gale's wind pushes you even faster on ice, and fire melts it.</li>
+            <li><b>Metal shredder.</b> Send Gale's twister through five or more of Magna's balls and it pulls in every ball on the map. Zap it with Volt and the whole thing goes live. Only a frost bomb stops it.</li>
+            <li><b>Burning sky.</b> Shoot one of Orbit's floating chunks with fire. The fire spreads from chunk to chunk, and they fall on your rival as meteors.</li>
+            <li><b>Frozen wave.</b> Hit Tide's wave with ice, or freeze the water it leaves behind, for a giant ice wall you can climb from the back.</li>
+            <li><b>Berserk Clawd.</b> The giant Clawd drinks any potion near it and goes wild. Potions stack.</li>
             <li><b>Zero gravity.</b> Use a gravity well during Overclock and everything floats. Hold jump to rise.</li>
             <li><b>Boiling.</b> Fire boils water away.</li>
             <li><b>Cracks.</b> Fissures drain pools and trip people. Hit the same spot again for a much deeper ditch. Climbing out is slow.</li>
             <li><b>Build with dirt.</b> Every boulder leaves a pile where it lands. Stack them into a hill.</li>
             <li><b>Floating islands.</b> When a gravity well ends, chunks of the whole map tear loose and hang in the air for good: 2 metres up the first time, then 4, 6, 8 and on, with more chunks each time. Risen chunks never move again, so the layers pile up. Hold jump beside one to drift up its side.</li>
             <li><b>Melted ground.</b> Fire sinks into whatever it burns, and Lumen's Supernova turns a whole side of the map into a glowing canyon. The burning lines on the ground show where.</li>
-            <li><b>Portals.</b> Open as many as you like, all linked in a ring. A shot into one comes out of every other, aimed at your rival. Tornadoes, fire, water and your trainer go through too.</li>
-            <li><b>Trading places.</b> Warp's bolt swaps you with whoever it hits. Swap with a rival's trainer to pull them away from their crab, or with your own to save them.</li>
             <li><b>Oil.</b> Every gusher makes each puddle on the map throw out another, so it doubles every time. On its own oil Slick has no friction, no drag and no top speed, and it bounces off the edge of the map. Rivals slip. One spark burns it all.</li>
             <li><b>Trampolines.</b> Each bounce in a row goes higher, and you slam down where you land. Put one on top of another to make it bigger. They send any shot back, and pass fire and lightning on to rivals who bounce.</li>
-            <li><b>Jelly balls.</b> Every third hit with Jelly's bouncer traps your rival in a ball that bounces around the map.</li>
+            <li><b>Jelly balls.</b> Every fifth hit with Jelly's bouncer traps your rival in a ball that bounces around the map.</li>
             <li><b>Potions.</b> Anyone can drink Tempo's potions, rivals too. Each one doubles attack speed and halves damage. Stack as many as you can find, and Overclock multiplies them again, up to one shot every frame.</li>
             <li><b>Shadow twins.</b> Every third dash leaves one, with no limit. Each copies your shots and bursts on anyone who touches it. Fire and blasts destroy them.</li>
             <li><b>Meteors.</b> Comet's meteors turn into a shower on Orbit's gravity well, leave steel for Magna, and wake a volcano in a deep hole.</li>
@@ -333,6 +329,8 @@
 <script src="js/storm.js"></script>
 <script src="js/towers.js"></script>
 <script src="js/chem.js"></script>
+<script src="js/chaos.js"></script>
+<script src="js/mayhem.js"></script>
 <script src="js/bot.js"></script>
 <script src="js/p2p.js"></script>
 <script src="js/net.js"></script>

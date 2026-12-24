@@ -26,7 +26,7 @@ window.CC = window.CC || {};
   };
   CC.blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, fire: false, alt: false, net: false, grab: false, swap: -1 });
 
-  CC.eye = (p, out) => { out.x = p.pos.x; out.y = p.pos.y + CC.EYE; out.z = p.pos.z; return out; };
+  CC.eye = (p, out) => { out.x = p.pos.x; out.y = p.pos.y + CC.EYE * (p.big > 1 ? p.big : 1); out.z = p.pos.z; return out; };
   CC.aim = (p, out) => {
     const c = Math.cos(p.pitch);
     out.x = -Math.sin(p.yaw) * c; out.y = Math.sin(p.pitch); out.z = -Math.cos(p.yaw) * c;
@@ -52,7 +52,7 @@ window.CC = window.CC || {};
     if (p.human) CC.human.spawn(p.human);
   };
 
-  const BY_KIND = { fire: 'ember', water: 'tide', earth: 'fault', electric: 'volt', ice: 'rime', wind: 'gale', gravity: 'orbit', swarm: 'haiku', sound: 'sonnet', plant: 'bloom', light: 'lumen', rift: 'warp', tar: 'slick', bounce: 'jelly', shadow: 'shade', star: 'comet' };
+  const BY_KIND = { fire: 'ember', water: 'tide', earth: 'fault', electric: 'volt', ice: 'rime', wind: 'gale', gravity: 'orbit', swarm: 'haiku', sound: 'sonnet', plant: 'bloom', light: 'lumen', tar: 'slick', bounce: 'jelly', shadow: 'shade', star: 'comet', echo: 'echo' };
 
   // A knockout leaves that side's trainer open, and pumps up the crab that is still standing
   function faint(p) {
@@ -91,6 +91,8 @@ window.CC = window.CC || {};
     const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? CC.BOSSHIT : 1); // a trainer running beside you should be able to last
     const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
     amount *= eff;
+    if (from && atk && from !== p && !from.isHuman) { const c = CC.crabOf(from), k = CC.BORROW[c]; if (k && atk !== c) amount *= k; } // Jinx and Echo hit with other crabs' attacks
+    if (p.big > 1 && !p.isHuman) amount /= Math.sqrt(p.big); // a big Titan shrugs things off
     if (p.isHuman) {
       if (own) amount *= 0.5;
       if (p.owner.open > 0 && !(p.owner.out && from && from.boss)) amount *= 2; // chasing a new crab with a boss about is hard enough
@@ -186,7 +188,7 @@ window.CC = window.CC || {};
     if (p.alive) {
       const slow = (p.shock > 0 ? 0.55 : 1) * (p.chill > 0 ? 0.6 : 1) * (1 - 0.45 * CC.clamp(sub / 1.2, 0, 1)) * (p.magnet ? 0.8 : 1) * (p.swapWait > 0 ? 0.35 : 1) * (p.stag > 0 ? 0.25 : p.slowT > 0 ? 0.75 : 1) * (p.hold ? 0.85 : 1) * (p.nova > 0 ? 0.2 : 1) * p.slowK;
       const ice = p.onGround && !p.boss ? CC.combos.iceAt(p.pos.x, p.pos.z) : 0; // ice is quick, a frozen ravine much quicker
-      const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow * (ice === 2 ? 1.9 : ice ? 1.4 : 1) * (p.grease > 0 ? 1.55 : 1);
+      const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow * (ice === 2 ? 1.9 : ice ? 1.4 : 1) * (p.grease > 0 ? 1.55 : 1) * (p.big > 1 ? 1 + (p.big - 1) * 0.12 : 1);
       if (ice === 2 && Math.random() < 0.25 && p.vel.lengthSq() > 60) CC.fx.dust(p.pos.x, p.pos.y + 0.3, p.pos.z, 1, 0xe9fbff);
       let mx = I.mx, mz = I.mz;
       const m = Math.hypot(mx, mz);
@@ -204,7 +206,7 @@ window.CC = window.CC || {};
       if (p.onGround || m > 0.05 || sub > 0.5) { p.vel.x += (tx - p.vel.x) * k; p.vel.z += (tz - p.vel.z) * k; }
       if (!I.jump) p.clung = false;
       if (I.jump && p.onGround && !p.clung) {
-        W.normal(p.pos.x, p.pos.z, nrm); p.vel.y = nrm.y < STEEP && !ice && !p.boss && p.pos.y < ground + 0.1 ? 3.5 : 7; p.onGround = false; p.jumped = 0.25; // hardly any foothold on a wall
+        W.normal(p.pos.x, p.pos.z, nrm); p.vel.y = nrm.y < STEEP && !ice && !p.boss && p.pos.y < ground + 0.1 ? 3.5 : 7 * Math.sqrt(p.big > 1 ? p.big : 1); p.onGround = false; p.jumped = 0.25; // hardly any foothold on a wall
         CC.audio.play('jump', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 });
       }
       if (depth > 1.8) { if (sub > 0.45) { p.onGround = false; p.jumped = Math.max(p.jumped || 0, 0.05 + dt); } if (sub > 0.45) p.vel.y += (I.jump ? 34 : 24) * Math.min(1.3, sub + 0.3) * dt; if (I.jump && sub > 0.2 && sub < 0.9 && p.vel.y < 2) { p.vel.y = 6.5; p.jumped = 0.25; } } // out of your depth: you float, and jumping leaps out of the water

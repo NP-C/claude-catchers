@@ -10,7 +10,7 @@
     reef: { top: ['#a9b4cc', '#bcc6da', '#d0d8e8'], dirt: ['#5a6a90', '#44527a', '#384468'], sky: [0x080f26, 0x3a5f8c], sun: 0xb8ceff, hemi: [0x8fb4ea, 0x3f5280, 0.6], drift: ['#9ffcff', '#d9ffff'], fall: 0.2, glow: 1.6, rays: 0.5, water: 0x2f8fb8, night: 1 },
     hell: { top: ['#4a3438', '#5a3f40', '#3d2a2e'], dirt: ['#3a2529', '#2a1a1e', '#5a2a20'], sky: [0x14060a, 0xa8330f], sun: 0xff9a66, hemi: [0xff9a6a, 0xc23a12, 0.55], drift: ['#ff9a3c', '#ffd06a'], fall: 1.1, glow: 1.15, rays: 0.35, water: 0xff7a1e, night: 1, heat: 1 }
   };
-  let S, cam, sky, hemi, sun, fill, land = {}, cur = '', peek = '', pop = 1, crabs = [], opus, fable, men = [], drift, bits = [], cubes, t = 0, mx = 0, my = 0, sx = 0, sy = 0, duel = 1.2, page, shots = [], vw = 0, vh = 0;
+  let S, cam, sky, hemi, sun, fill, land = {}, cur = '', peek = '', pop = 1, crabs = [], stars = {}, men = [], drift, bits = [], cubes, t = 0, mx = 0, my = 0, sx = 0, sy = 0, duel = 1.2, page, shots = [], vw = 0, vh = 0;
   const v = new THREE.Vector3(), o = new THREE.Object3D(), col = new THREE.Color(), sunDir = new THREE.Vector3(0.5, 0.36, -0.79).normalize();
   const lin = c => new THREE.Color(c).convertSRGBToLinear(), rnd = (a, b) => a + Math.random() * (b - a);
   const H = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
@@ -53,7 +53,7 @@
     hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 0.6); sun = new THREE.DirectionalLight(0xffffff, 1); fill = new THREE.DirectionalLight(0xfff0e0, 0.42); sun.position.copy(sunDir).multiplyScalar(30); fill.position.set(-8, 9, 14); S.add(hemi, sun, fill);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 5, far: 60 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
     const puffs = CC.vox.cloud(), pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); S.puffs = []; for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(puffs, pm), a = i * 2.4; m.position.set(Math.cos(a) * rnd(10, 20), rnd(-7, -3.5) + (i % 3 === 0 ? 11 : 0), -Math.abs(Math.sin(a)) * 16 - 2); m.scale.set(rnd(2.4, 4), rnd(0.9, 1.3), rnd(1.6, 2.4)); S.add(m); S.puffs.push(m); }
-    opus = star('opus', 2.7); fable = star('fable', 2.7); fable.k = 0;
+    for (const id in CC.BOSS) { stars[id] = star(id, 2.7); if (id !== 'opus') stars[id].k = 0; }
     CC.crabs.ids.forEach((id, i) => { const m = CC.crabs.make(id, 0.84), a = i / CC.crabs.ids.length * Math.PI * 1.5 - 0.35, r = i % 2 ? 5.4 : 3.2; const c = { id, m, x: Math.cos(a) * r, z: Math.sin(a) * r * 0.75 + 1.7, yaw: Math.PI, to: Math.PI, hop: 0, fire: 0, hurt: 0, walk: 0, wait: rnd(0, 3), tx: 0, tz: 0, color: CC.crabById[id].color, color2: CC.crabById[id].color2 }; c.tx = c.x; c.tz = c.z; if (pondAt(c.x, c.z)) { c.x = c.tx = -c.x; } S.add(m); crabs.push(c); });
     [['#6a9bcc', -4.4, 0.2, 2.6], ['#d97757', 4.3, -1, 3.5]].forEach(p => { const m = CC.crabs.trainer(p[0]); m.scale.setScalar(1.05); m.position.set(p[1], 0, p[2]); m.rotation.y = p[3]; m.traverse(q => { if (q.isMesh) q.castShadow = true; }); S.add(m); men.push(m); });
     drift = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial(), 150); cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 220);
@@ -90,19 +90,20 @@
       if (Math.random() < 0.8) bits.length < 200 && bits.push({ x, y, z, vx: 0, vy: 0.5, vz: 0, s: 0.14, l: 0.3, t: 0, c: lin(s.c.color2) }); s.px = x; s.py = y; s.pz = z;
       if (k < 1) return true; b.hop = 1; b.spin = false; b.hurt = 0.9; burst(x, 0.6, z, s.c.color, s.c.color2, 22, 2.6); if (pose) CC.post.shock(x, 0.6, z, 1.6); return false;
     });
-    const boss = peek === 'fable';
-    for (const [q, on] of [[opus, !boss], [fable, boss]]) { q.k += ((on ? 1 : 0) - q.k) * Math.min(1, dt * 9); q.hop = Math.max(0, q.hop - dt * 1.6); q.m.visible = q.k > 0.02; q.m.scale.setScalar(Math.max(0.01, q.s * q.k)); q.m.position.y = Math.sin(q.hop * Math.PI) * 1.4; q.m.rotation.y = Math.PI - sx * 0.35; q.fire = Math.max(0, q.fire - dt * 0.8); q.m.userData.anim(t * 0.8, { walk: 0, fire: q.fire > 0.05 ? Math.min(1, q.fire * 2) : 0 }); if (q.was && !q.hop) { crabs.forEach(c => { c.hop = 0.8; c.spin = false; }); burst(0.2, 0.2, -1, '#ffffff', LOOK[cur].top[1], 26, 3); } q.was = q.hop > 0; }
-    if (peek && !fable.fire && !opus.fire) (boss ? fable : opus).fire = 1;
+    const top = shown();
+    for (const id in stars) { const q = stars[id], on = q === top; q.k += ((on ? 1 : 0) - q.k) * Math.min(1, dt * 9); q.hop = Math.max(0, q.hop - dt * 1.6); q.m.visible = q.k > 0.02; q.m.scale.setScalar(Math.max(0.01, q.s * q.k)); q.m.position.y = Math.sin(q.hop * Math.PI) * 1.4; q.m.rotation.y = Math.PI - sx * 0.35; q.fire = Math.max(0, q.fire - dt * 0.8); q.m.userData.anim(t * 0.8, { walk: 0, fire: q.fire > 0.05 ? Math.min(1, q.fire * 2) : 0 }); if (q.was && !q.hop) { crabs.forEach(c => { c.hop = 0.8; c.spin = false; }); burst(0.2, 0.2, -1, '#ffffff', LOOK[cur].top[1], 26, 3); } q.was = q.hop > 0; }
+    if (peek && !top.fire) top.fire = 1;
     men.forEach((m, i) => m.userData.anim(t + i, { speed: 0, fire: Math.max(0, Math.sin(t * 0.9 + i * 2)) * 0.6 }));
   }
   let pose = false; // true while the scene is really on screen
 
   // Tiny Clawds potter about at everyone's feet, and three of them sit on the boss
+  const PLACE = { opus: 'snow', fable: 'hell', sonata: 'reef', legion: 'grove' }, shown = () => stars[peek] || stars.opus;
   let tots, tot = [];
   function totsStep(dt) {
     if (!tots) { tots = new THREE.InstancedMesh(CC.pals.tiny(), CC.pals.tinyMat(), 34); tots.castShadow = tots.receiveShadow = true; tots.frustumCulled = false; S.add(tots);
       for (let i = 0; i < 34; i++) { const a = rnd(0, 6.28), r = rnd(2.5, 6.9); tot.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0, vy: 0, yaw: rnd(0, 6.28), tx: 0, tz: 0, w: rnd(0, 3), s: rnd(0.8, 1.15), top: i < 3 ? i - 1 : null, p: rnd(0, 6) }); tot[i].tx = tot[i].x; tot[i].tz = tot[i].z; tots.setColorAt(i, lin(CC.pals.TINTS[i % CC.pals.TINTS.length])); } }
-    const q = peek === 'fable' ? fable : opus;
+    const q = shown();
     tot.forEach((c, i) => {
       let walk = 0; c.w -= dt; if (c.y > 0 || c.vy > 0) { c.vy -= 12 * dt; c.y = Math.max(0, c.y + c.vy * dt); if (!c.y) c.vy = 0; }
       if (c.top !== null) { if (c.w < 0) { c.w = rnd(0.8, 3); c.vy = rnd(2, 3.4); } o.position.set(0.2 + c.top * 0.85, q.m.position.y + q.s * q.k * 0.84 + 0.02 + c.y, -1.9 + (c.top ? 0.1 : 0.45)); c.yaw = Math.PI + Math.sin(t * 0.8 + c.p) * 0.5; }
@@ -118,7 +119,7 @@
 
   function draw(dt) {
     if (!S) stage(); dt = Math.min(dt, 0.05); t += dt; CC.wind.value = t;
-    theme(peek === 'fable' ? 'hell' : peek === 'opus' ? 'snow' : LOOK[CC.settings.map] ? CC.settings.map : 'grove');
+    theme(PLACE[peek] ? PLACE[peek] : LOOK[CC.settings.map] ? CC.settings.map : 'grove');
     const w = innerWidth, h = innerHeight, tall = w < h * 1.05 || w < 760, L = LOOK[cur];
     pop = Math.min(1, pop + dt * 1.8); const e = pop >= 1 ? 1 : 1 - Math.pow(2, -9 * pop) * Math.cos(pop * 9); land[cur].scale.set(1, 0.5 + 0.5 * e, 1); land[cur].position.y = (e - 1) * 0.6;
     pose = true; move(dt); totsStep(dt); sx += (mx - sx) * Math.min(1, dt * 3); sy += (my - sy) * Math.min(1, dt * 3);
@@ -143,7 +144,7 @@
     page.addEventListener('pointerdown', e => { // poke a crab and it jumps
       if (!S || e.target.closest('button,details,input,select,.composer')) return; const ray = new THREE.Raycaster(); ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam);
       let best = null, bd = 0.75; for (const c of crabs) { const d = ray.ray.distanceToPoint(v.set(c.x, 0.5, c.z)); if (d < bd) { bd = d; best = c; } } if (best) { best.hop = 1; best.spin = true; burst(best.x, 0.7, best.z, best.color, best.color2, 14, 2); return; }
-      const q = peek === 'fable' ? fable : opus; if (ray.ray.distanceToPoint(v.set(0.2, 1.4, -1.9)) < 1.9 && !q.hop) q.hop = 1;
+      const q = shown(); if (ray.ray.distanceToPoint(v.set(0.2, 1.4, -1.9)) < 1.9 && !q.hop) q.hop = 1;
     });
   }
   addEventListener('DOMContentLoaded', init);

@@ -48,5 +48,5 @@ window.CC = window.CC || {};
     for (const f of flasks) { const x = f.s ? f.s.pos.x : f.x, z = f.s ? f.s.pos.z : f.z, y = f.s ? f.s.pos.y - 0.2 : CC.world.surface(x, z) + 0.25 + Math.sin(T * 3 + x) * 0.08, r = T * (f.s ? 9 : 1.4) + x; put(x, y + 0.2, z, 0.5, 0.4, r, PINK); put(x, y + 0.24, z, 0.34, 0.42, r + 0.785, HOT); put(x, y + 0.5, z, 0.2, 0.22, r, HOT); put(x, y + 0.65, z, 0.24, 0.12, r, CORK); if (!f.s) for (let i = 0; i < 4; i++) { const a = i * 1.571 + T * 1.2; put(x + Math.cos(a) * 0.75, CC.world.surface(x, z) + 0.08, z + Math.sin(a) * 0.75, 0.16, 0.08, a, GOLD); } }
     mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
   }
-  CC.tonic = { step, sync, reset: () => { flasks = []; for (const p of CC.players) { p.tonics = []; p.perch = null; p.leapT = 0; } if (mesh) mesh.count = 0; }, list: () => flasks };
+  CC.tonic = { step, sync, reset: () => { flasks = []; for (const p of CC.players) { p.tonics = []; p.perch = null; p.leapT = 0; } if (mesh) mesh.count = 0; }, drop: k => { flasks = flasks.filter(f => f.k !== k); }, list: () => flasks };
 })();

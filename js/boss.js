@@ -1,4 +1,4 @@
-// The two boss crabs. Opus fights with every element in the snow; Fable burns the place down.
+// The boss crabs. Opus fights with every element in the snow, Fable burns the place down, Sonnet (sonata) turns the reef into a concert and Haiku (legion) brings a whole swarm.
 // A boss is a player with p.boss set: no trainer, no swapping, one big health bar.
 // Co-op: the host's screen runs the boss and announces every move. The friend's screen plays the same moves on its copy, so each screen decides its own player's hits.
 window.CC = window.CC || {};
@@ -7,10 +7,16 @@ window.CC = window.CC || {};
   const T = CC.BOSS = {
     opus: { name: 'Opus', hp: 620, stun: 85, speed: 0.72, scale: 2.7, gap: [1.5, 1.05, 0.7], map: 'grove', winter: true, tint: 0xd97757,
       hint: 'Make it charge into rock or steel to stun it', moves: [['swipe', 'charge', 'slam', 'volley'], ['swipe', 'charge', 'slam', 'volley', 'element', 'element'], ['swipe', 'charge', 'slam', 'volley', 'element', 'element', 'nova']],
-      calls: ['Opus is getting serious!', 'Opus is furious!'] },
+      tip: 'Knows every element', element: 'Everything', color: '#d97757', color2: '#faf0e2', calls: ['Opus is getting serious!', 'Opus is furious!'] },
     fable: { name: 'Fable', hp: 600, stun: 105, speed: 0.86, scale: 3, gap: [1.15, 0.8, 0.5], map: 'hell', tint: 0xff4a1c,
       hint: 'Weak to water and ice', moves: [['swipe', 'charge', 'slam', 'volley', 'breath'], ['swipe', 'charge', 'slam', 'breath', 'meteors', 'nova'], ['swipe', 'charge', 'slam', 'breath', 'meteors', 'meteors', 'nova', 'volley']],
-      calls: ['The lava is rising!', 'All hell breaks loose!'] },
+      tip: 'Weak to water and ice', element: 'Hellfire', color: '#5a1512', color2: '#ff6a1f', calls: ['The lava is rising!', 'All hell breaks loose!'] },
+    sonata: { name: 'Sonnet', hp: 600, stun: 95, speed: 0.78, scale: 2.6, gap: [1.35, 0.95, 0.6], map: 'reef', tint: 0xffd27a, as: 'sonnet',
+      hint: 'Jump on the beat', moves: [['swipe', 'riff', 'beat', 'slam'], ['swipe', 'riff', 'beat', 'solo', 'bassdrop', 'slam'], ['riff', 'beat', 'beat', 'solo', 'solo', 'bassdrop', 'slam']],
+      tip: 'Weak to earth, wind and light', element: 'Symphony', color: '#3a4590', color2: '#ffd27a', calls: ['Sonnet turns it up!', 'Sonnet goes for the encore!'] },
+    legion: { name: 'Haiku', hp: 560, stun: 90, speed: 0.95, scale: 2.4, gap: [1.2, 0.85, 0.5], map: 'grove', tint: 0xf0a98f, as: 'haiku',
+      hint: 'Do not let the little ones pile up', moves: [['swipe', 'brood', 'poem', 'slam'], ['swipe', 'brood', 'poem', 'downpour', 'fuse', 'slam'], ['brood', 'poem', 'poem', 'downpour', 'fuse', 'slam', 'charge']],
+      tip: 'Weak to water, chemistry and sound', element: 'Swarm', color: '#f0a98f', color2: '#fff1dc', calls: ['Haiku calls the family!', 'Haiku calls EVERYONE!'] },
   };
   const LEVEL = { easy: { hp: 0.7, dmg: 0.7, gap: 1.35 }, normal: { hp: 1, dmg: 1, gap: 1 }, hard: { hp: 1.25, dmg: 1.25, gap: 0.75 } };
   const lvl = () => LEVEL[CC.coop ? CC.coop.diff : CC.settings.difficulty] || LEVEL.normal, TWO = 1.75, PAIR = 1.5, HURRY = 0.65; // health against two players
@@ -18,9 +24,9 @@ window.CC = window.CC || {};
   const snd = (n, p, vol = 1, rate = 1) => CC.audio.play(n, { x: p.x, y: p.y, z: p.z, vol, rate });
   let S = null, marks = [], later = [];
 
-  for (const id in T) CC.crabById[id] = { id, name: T[id].name, element: id === 'fable' ? 'Hellfire' : 'Everything', color: id === 'fable' ? '#5a1512' : '#d97757', color2: id === 'fable' ? '#ff6a1f' : '#faf0e2', blurb: '', primary: { name: '', cooldown: 0, cost: 0, dmg: 0 }, alt: { name: '', cooldown: 0, cost: 0, dmg: 0 } };
+  for (const id in T) CC.crabById[id] = { id, name: T[id].name, element: T[id].element, color: T[id].color, color2: T[id].color2, blurb: '', primary: { name: '', cooldown: 0, cost: 0, dmg: 0 }, alt: { name: '', cooldown: 0, cost: 0, dmg: 0 } };
   const eff = CC.effect;
-  CC.effect = (atk, def) => def === 'fable' ? (atk === 'tide' || atk === 'rime' ? CC.STRONG : atk === 'ember' ? 0.5 : 1) : atk === 'fable' ? 1 : eff(atk, def);
+  CC.effect = (atk, def) => def === 'fable' ? (atk === 'tide' || atk === 'rime' ? CC.STRONG : atk === 'ember' ? 0.5 : 1) : atk === 'fable' ? 1 : eff(atk, T[def] && T[def].as || def); // Sonnet and Haiku have the same weak spots as their small selves
 
   function setup(p, id) {
     const t = T[id]; p.boss = id; p.maxHp = Math.round(t.hp * lvl().hp * (CC.coop ? TWO : 1)); p.radius = 0.5 * t.scale; p.height = 1.15 * t.scale; p.slowK = t.speed; p.bv = V(); p.stunMax = t.stun * (CC.coop ? 2.4 : 1); p.crabs = [id];
@@ -92,6 +98,7 @@ window.CC = window.CC || {};
   const dirTo = (p, spread = 0) => { const w = p.yaw + spread; return [-Math.sin(w), 0, -Math.cos(w)]; };
   const front = (p, d, up) => [p.pos.x - Math.sin(p.yaw) * d, p.pos.y + up, p.pos.z - Math.cos(p.yaw) * d].map(n => +n.toFixed(3));
   const inside = (x, z, m) => { const o = { x, z }; CC.keepIn(o, m); return o; };
+  const POEMS = [['Small crab, big shadow', 'the whole beach leans in to watch', 'your trainer should run'], ['Seventeen small steps', 'every one of them is mine', 'and none of them miss'], ['The tide goes back out', 'it saw how many we are', 'it will not return'], ['One Clawd is a pet', 'forty Clawds are a problem', 'you have a problem']];
   const MOVES = {
     swipe(p, q, dt) {
       p.altGlow = 1; if (S.t < 0.5) face(p, q.pos.x, q.pos.z, 4, dt); p.pitch = S.t < 0.5 ? 0.5 : -0.4;
@@ -162,6 +169,48 @@ window.CC = window.CC || {};
       for (const f of foes(p)) if (!S.hit[f.id] && Math.abs(flat(c, f) - S.r) < 0.8 && low(f) && f.pos.y - CC.world.height(f.pos.x, f.pos.z) < 0.7) { S.hit[f.id] = 1; hurt(p, f, 14, 9, 6, c); }
       return S.r > CC.ARENA * 1.2;
     },
+    // ---- Sonnet
+    riff(p, q, dt) { // waves of sound along the ground, to a rhythm
+      face(p, q.pos.x, q.pos.z, 3.5, dt); p.fireGlow = 1; const n = 3 + S.phase; p.pitch = Math.sin(S.t * 14) * 0.25;
+      if (S.t > 0.5 && (S.n || 0) < n && S.t > 0.5 + (S.n || 0) * 0.42) { S.n = (S.n || 0) + 1; CC.weapons.act(p, 'chord', { o: front(p, p.radius + 0.8, 0.2), d: dirTo(p, (S.rng() - 0.5) * 0.3) }); }
+      return S.t > 0.9 + n * 0.42;
+    },
+    beat(p, q, dt) { // three or more rings, one on every beat
+      const n = 3 + S.phase, B = 0.72; p.altGlow = 1; p.pitch = Math.sin(S.t / B * Math.PI * 2) * 0.35; if (!S.rings) { S.rings = []; S.n = 0; mark(p.pos.x, p.pos.z, 4, 0.8); CC.ui.toast('Jump to the beat!', '#ffd27a'); }
+      if (S.n < n && S.t > 0.8 + S.n * B) { S.n++; S.rings.push({ x: p.pos.x, z: p.pos.z, r: 1.5, hit: {} }); CC.fx.shake(0.3); snd('bigboom', p.pos, 0.8, 0.8 + (S.n % 2) * 0.3); CC.post.shock(p.pos.x, p.pos.y + 0.6, p.pos.z, 5); }
+      for (const g of S.rings) { g.r += 10 * dt; c.set(g.x, p.pos.y, g.z); for (let i = 0; i < 5; i++) { const t = Math.random() * 6.283, x = g.x + Math.cos(t) * g.r, z = g.z + Math.sin(t) * g.r; if (CC.inside(x, z)) CC.fx.sparks(x, CC.world.surface(x, z) + 0.35, z, 2, i % 2 ? 0xffd27a : 0xff6fa8); }
+        for (const f of foes(p)) if (!g.hit[f.id] && Math.abs(flat(c, f) - g.r) < 0.7 && f.pos.y - CC.world.height(f.pos.x, f.pos.z) < 0.7) { g.hit[f.id] = 1; hurt(p, f, 9, 6, 4, c); } }
+      S.rings = S.rings.filter(g => g.r < CC.ARENA * 1.15); return S.n >= n && !S.rings.length;
+    },
+    solo(p, q, dt) { // beams of light and sound that sweep round like a record
+      const n = 2 + S.phase, LEN = 15; p.altGlow = 1; p.pitch = 0.3; if (!S.lane) { S.lane = true; S.way = S.rng() < 0.5 ? 1 : -1; S.a0 = p.yaw + 0.8; S.hit = {}; CC.ui.toast('Guitar solo!', '#ff6fa8'); snd('zap', p.pos, 1, 0.5);
+        for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, LEN), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff6fa8 : 0xffd27a, transparent: true, opacity: 0.9 })); CC.scene.add(m); marks.push({ mesh: m, t: 0, time: 5.6, beam: { p, st: S, off: i / n * 6.283, len: LEN } }); } }
+      const live = S.t > 0.9; S.ang = S.a0 + S.way * Math.max(0, S.t - 0.9) * (0.95 + S.phase * 0.15);
+      if (live) { p.yaw = S.ang; if ((S.tick = (S.tick || 0) + dt) > 0.24) { S.tick = 0; snd('clang', p.pos, 0.35, 0.7 + (S.n = ((S.n || 0) + 1) % 5) * 0.2); }
+        for (const f of foes(p)) { if (S.hit[f.id] > S.t || f.pos.y - CC.world.height(f.pos.x, f.pos.z) > 0.85) continue; const x = f.pos.x - p.pos.x, z = f.pos.z - p.pos.z; for (let i = 0; i < n; i++) { const w = S.ang + i / n * 6.283, along = -Math.sin(w) * x - Math.cos(w) * z, off = Math.abs(-Math.sin(w) * z + Math.cos(w) * x); if (along > 0 && along < LEN + 0.5 && off < f.radius + 0.25) { S.hit[f.id] = S.t + 0.7; a.set(p.pos.x, f.pos.y, p.pos.z); hurt(p, f, 10, 6, 5, a); break; } } } }
+      return S.t > 5.5;
+    },
+    bassdrop(p, q, dt) { p.altGlow = 1; p.pitch = S.t < 0.9 ? 0.5 : -0.4; if (!S.lane) { S.lane = true; mark(p.pos.x, p.pos.z, 5, 0.9, null, 0x8fa4f0); } if (S.t > 0.9 && !S.did) { S.did = true; CC.weapons.act(p, 'drop', { o: front(p, 1.6, 0.1), d: dirTo(p) }); } return S.t > 1.7; },
+    // ---- Haiku
+    brood(p, q, dt) { // the little ones pour out
+      face(p, q.pos.x, q.pos.z, 4, dt); p.fireGlow = 1; const n = 5 + S.phase * 3; p.pitch = Math.sin(S.t * 20) * 0.2; if (S.t > 0.35 && (S.n || 0) < n && S.t > 0.35 + (S.n || 0) * 0.1) { const i = S.n = (S.n || 0) + 1, d = dirTo(p, (S.rng() - 0.5) * 1.5); CC.weapons.act(p, 'bop', { o: front(p, p.radius * 0.6, p.height + 0.3), d: [d[0] * 0.8, 0.6, d[2] * 0.8], k: i }); }
+      return S.t > 0.8 + n * 0.1;
+    },
+    downpour(p, q, dt) { // it rains Clawds
+      p.pitch = 0.6; p.altGlow = 1; if (S.did) return S.t > 1.6; if (S.t < 0.4) return false; S.did = true; CC.ui.toast('It is raining Clawds!', '#f0a98f'); const n = 9 + S.phase * 4, rng = S.rng, off = Array.from({ length: n * 2 }, () => rng() - 0.5);
+      for (let i = 0; i < n; i++) soon(i * 0.17, () => { const f = i % 3 === 0 ? foes(p)[1] || aimAt(p) : aimAt(p), w = i % 3 === 2 ? 12 : 4, g = inside(f.pos.x + f.vel.x * 0.6 + off[i * 2] * w, f.pos.z + f.vel.z * 0.6 + off[i * 2 + 1] * w, 0.6), y = CC.world.surface(g.x, g.z);
+        mark(g.x, g.z, 2.1, 1.1, () => { if (!p.alive) return; CC.fx.shake(0.15); snd('thud', { x: g.x, y, z: g.z }, 0.8, 0.8); CC.fx.dust(g.x, y + 0.3, g.z, 12, 0xf0a98f); a.set(g.x, y, g.z); const at = a.clone(); for (const f of foes(p)) if (Math.hypot(f.pos.x - g.x, f.pos.z - g.z) < 2.2 && low(f)) hurt(p, f, 10, 6, 5, at); if (i % 2 === 0) CC.weapons.act(p, 'bop', { o: [g.x, y + 1.2, g.z].map(n => +n.toFixed(2)), d: [0.05, -0.99, 0.05], k: i }); });
+        const m = new THREE.Mesh(CC.pals.tiny(), CC.pals.tinyMat()); m.scale.setScalar(3.4); m.position.set(g.x + 6, y + 26, g.z + 4); CC.scene.add(m); marks.push({ mesh: m, t: 0, time: 1.1, fly: { x: g.x, y, z: g.z } }); }); return false;
+    },
+    poem(p, q, dt) { // five, seven, five. Every syllable lands somewhere
+      p.altGlow = 1; p.pitch = 0.3; face(p, q.pos.x, q.pos.z, 2, dt); if (!S.poem) { S.poem = POEMS[Math.floor(S.rng() * POEMS.length) % POEMS.length]; S.n = 0; }
+      if (S.n < 3 && S.t > 0.3 + S.n * 1.05) { const i = S.n++, count = [5, 7, 5][i], f = aimAt(p), w = p.yaw + (i === 1 ? 0 : 1.571) + (S.rng() - 0.5) * 0.5, cx = f.pos.x + f.vel.x * 0.5, cz = f.pos.z + f.vel.z * 0.5; CC.ui.toast(S.poem[i], '#fff1dc'); snd('clang', p.pos, 0.5, 0.8 + i * 0.25);
+        for (let k = 0; k < count; k++) { const l = (k - (count - 1) / 2) * 2.7, x = cx - Math.sin(w) * l, z = cz - Math.cos(w) * l; if (!CC.inside(x, z, 0.5)) continue; mark(x, z, 1.6, 0.95 + k * 0.05, () => { if (!p.alive) return; const y = CC.world.surface(x, z); CC.explode({ x, y: y + 0.2, z, radius: 1.9, dmg: 11, impulse: 6, kind: 'nitro', atk: 'fable', owner: p.id, plain: true }); CC.fx.dust(x, y + 0.3, z, 8, 0xf58fb0); }, 0xf58fb0); } }
+      return S.t > 3.6;
+    },
+    fuse(p, q, dt) { // everybody climbs on top of each other
+      p.altGlow = 1; p.pitch = 0.5; const n = CC.pals.army(p); if (n < 5 && !S.did) return MOVES.brood(p, q, dt); if (S.t > 0.8 && !S.did) { S.did = true; CC.ui.toast('They are stacking up!', '#f0a98f'); CC.weapons.act(p, 'swarm', { o: front(p, p.radius + 1.5, 0), d: dirTo(p), k: n }); } return S.t > 1.6;
+    },
     breath(p, q, dt) {
       face(p, q.pos.x, q.pos.z, S.t < 0.7 ? 3 : 0.95, dt); p.pitch = S.t < 0.7 ? 0.5 : -0.1; p.fireGlow = 1;
       if (S.t < 0.7) { if (Math.random() < 0.5) CC.fx.sparks(...front(p, p.radius + 0.4, p.height * 0.5), 2, 0xff8a2a); return false; }
@@ -186,7 +235,7 @@ window.CC = window.CC || {};
       return false;
     },
   };
-  const RANGE = { swipe: d => d < 5.5 ? 3.5 : 0, charge: d => d > 6 ? 1.6 : 0.3, slam: d => d > 3.5 ? 1.3 : 0.6, volley: d => d > 6 ? 1.2 : 0.2, breath: d => d < 11 ? 1.6 : 0.3 };
+  const RANGE = { swipe: d => d < 5.5 ? 3.5 : 0, charge: d => d > 6 ? 1.6 : 0.3, slam: d => d > 3.5 ? 1.3 : 0.6, volley: d => d > 6 ? 1.2 : 0.2, breath: d => d < 11 ? 1.6 : 0.3, riff: d => d > 4 ? 1.4 : 0.6, solo: d => d < 13 ? 1.3 : 0.3 };
 
   function prey() { if (!CC.coop) return CC.players.find(q => !q.boss); const L = CC.players.slice(0, 2).filter(q => q.alive); return L.find(q => S && q.id === S.who) || L[0] || CC.players[0]; }
   function aimAt(p) { const me = prey(), h = me.human; return h && h.alive && (me.hp <= 0 || me.down > 0 || S && S.hunt) ? h : me; }
@@ -211,7 +260,8 @@ window.CC = window.CC || {};
     p.keepVel = false; p.burn = p.shock = 0; p.wet = 0; p.stag = 0; p.fireGlow = Math.max(0, p.fireGlow - dt * 4); p.altGlow = Math.max(0, p.altGlow - dt * 4); p.pitch *= 1 - Math.min(1, dt * 6);
     const I = p.input; I.mx = I.mz = 0; I.jump = I.sprint = false; p.flaming = false;
     stepMarks(dt);
-    for (const m of marks) if (m.fly) { const k = m.t / m.time; m.mesh.position.set(m.fly.x + 6 * (1 - k), m.fly.y + 26 * (1 - k), m.fly.z + 4 * (1 - k)); m.mesh.rotation.x += dt * 5; CC.fx.flame(a.copy(m.mesh.position), b.set(1, 2, 1), 0.8); }
+    for (const m of marks) if (m.fly) { const k = m.t / m.time; m.mesh.position.set(m.fly.x + 6 * (1 - k), m.fly.y + 26 * (1 - k), m.fly.z + 4 * (1 - k)); m.mesh.rotation.x += dt * 5; if (p.boss === 'legion') m.mesh.rotation.z += dt * 7; else CC.fx.flame(a.copy(m.mesh.position), b.set(1, 2, 1), 0.8); }
+    for (const m of marks) if (m.beam) { const e = m.beam, w = (e.st.ang || 0) + e.off; if (S !== e.st || S.move !== 'solo') { m.t = m.time; continue; } const live = S.t > 0.9; m.mesh.visible = S.ang !== undefined; m.mesh.scale.set(live ? 1 + Math.sin(CC.time * 40) * 0.25 : 0.2, live ? 1 : 0.2, 1); m.mesh.rotation.y = w; m.mesh.position.set(p.pos.x - Math.sin(w) * e.len / 2, p.pos.y + 0.5, p.pos.z - Math.cos(w) * e.len / 2); }
     if (S.lava < S.lavaTo) { S.lava = Math.min(S.lavaTo, S.lava + dt * 0.05); CC.world.lava(S.lava); }
     const left = p.hp / p.maxHp, ph = left > 0.62 ? 0 : left > 0.3 ? 1 : 2;
     if (ph > S.phase) {
@@ -242,6 +292,7 @@ window.CC = window.CC || {};
     const along = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx), mv = S && S.move;
     if (mv === 'charge') { const R = p.radius + 1.7; if (side < R && along > -1 && along < 26) k += 1 + 3 * (1 - side / R); }
     if (mv === 'breath' && d < 13.5 && along / d > 0.72 && !covered(p, x, z)) k += 1.5 + 8 * (along / d - 0.72) + (13.5 - d) * 0.12;
+    if (mv === 'solo') { const n = 2 + S.phase; for (let i = 0; i < n; i++) { const w = (S.ang || p.yaw) + i / n * 6.283 + S.way * 0.25, al = -Math.sin(w) * dx - Math.cos(w) * dz, of = Math.abs(-Math.sin(w) * dz + Math.cos(w) * dx); if (al > 0 && al < 15.5 && of < 1.8) k += 1 + 1.5 * (1 - of / 1.8); } }
     for (const b of CC.bodies.list) { // boulders and fireballs on their way
       if (!b.alive || b.owner !== p.id) continue; const v = Math.hypot(b.vel.x, b.vel.z); if (v < 6) continue;
       const ox = x - b.pos.x, oz = z - b.pos.z, ah = (ox * b.vel.x + oz * b.vel.z) / v, off = Math.abs(ox * b.vel.z - oz * b.vel.x) / v; const w = p.boss === 'fable' ? 3.6 : 2; if (ah > -1 && ah < 16 && off < w) k += 2 * (1 - off / w) + 0.5; // fireballs burst wide
@@ -260,6 +311,8 @@ window.CC = window.CC || {};
     if (mv === 'charge' && S.t > 0.9 && side < p.radius + 1.3 && along > 0 && along < p.radius + 5) return true;
     if (mv === 'breath' && S.t > 0.65 && d < 12.5 && along / d > 0.9 && !covered(p, x, z)) return true;
     if (mv === 'nova' && S.did) { const g = Math.hypot(x - S.x, z - S.z) - S.r; if (g > 0 && g < 2.6) return true; }
+    if (mv === 'beat' && S.rings) for (const r of S.rings) { const g = Math.hypot(x - r.x, z - r.z) - r.r; if (g > 0 && g < 2.4) return true; }
+    if (mv === 'solo' && S.t > 0.85) { const n = 2 + S.phase; for (let i = 0; i < n; i++) { const w = S.ang + i / n * 6.283 + S.way * 0.12, al = -Math.sin(w) * dx - Math.cos(w) * dz, of = Math.abs(-Math.sin(w) * dz + Math.cos(w) * dx); if (al > 0 && al < 15.5 && of < 1) return true; } }
     for (const m of marks) if (m.r && m.time - m.t < 0.22 && Math.hypot(x - m.x, z - m.z) < m.r + 0.6) return true;
     for (const b of CC.bodies.list) {
       if (!b.alive || b.owner !== p.id) continue; const v = Math.hypot(b.vel.x, b.vel.z); if (v < 6) continue;

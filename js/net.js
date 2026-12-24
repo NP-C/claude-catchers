@@ -6,7 +6,7 @@ window.CC = window.CC || {};
   // participant the room admits can play, whatever their edit rights.
   // Lost messages are harmless: unacknowledged actions ride along in every send until acked.
 
-  var PROTO = 'cc26';
+  var PROTO = 'cc27';
   var SEND_MS = 70;          // ~14 state sends a second
   var URGENT_MS = 50;        // a pending action may go out this soon after the last send
   var HANDSHAKE_MS = 200;
@@ -22,7 +22,7 @@ window.CC = window.CC || {};
   var ACT_RATE = 400, ACT_BURST = 600;   // incoming actions per second
   var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   var TEAM_MAX = 250;        // one character per crab and one for its health
-  var CRAB_IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen', 'warp', 'slick', 'jelly', 'shade', 'comet'];
+  var CRAB_IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen', 'slick', 'jelly', 'shade', 'comet', 'jinx', 'boom', 'titan', 'echo'];
 
   var roomApi = null, usePromise = null;
   var S = null;              // current session, null when not connected
@@ -56,7 +56,7 @@ window.CC = window.CC || {};
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
   function clean(v, depth) {
     if (v === null || typeof v === 'boolean') return v;
-    if (typeof v === 'number') return num(v, -1e6, 1e6, 0);
+    if (typeof v === 'number') return num(v, -2147483648, 2147483647, 0); // wide enough for a 31-bit seed: both screens must roll the same dice
     if (typeof v === 'string') return v.slice(0, 128);
     if (typeof v !== 'object' || depth > 4) return null;
     if (Array.isArray(v)) {

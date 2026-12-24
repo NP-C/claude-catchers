@@ -36,7 +36,7 @@
     for (const f of CC.marks(q.p)) {
       if (f === q.p.human || !f.alive || f.hp <= 0 || f.safe > 0 || f.down > 0 || f.out) continue; const x = f.pos.x - q.x, z = f.pos.z - q.z, r = f.radius + 0.4;
       if (x * x + z * z > r * r || f.pos.y > CC.world.surface(f.pos.x, f.pos.z) + HIGH) continue; // jump over it
-      CC.damage(f, q.pow, { owner: q.p.id, kind: 'sound', nibble: q.n > 0, x: q.x - q.dx, y: f.pos.y, z: q.z - q.dz }); // an echo does not stop anyone from healing
+      CC.damage(f, q.pow * (q.n ? 0.5 : 1), { owner: q.p.id, kind: 'sound', nibble: q.n > 0, x: q.x - q.dx, y: f.pos.y, z: q.z - q.dz }); // an echo does not stop anyone from healing
       if (!q.n) K.shove(f, [q.dx, 0, q.dz], f.isHuman ? 0.4 : 1, 0.1); if (q.bass && !q.n && !f.isRemote && !f.boss && !(f.bassT > CC.time - 1)) { f.bassT = CC.time; f.vel.y = Math.max(f.vel.y, f.isHuman ? 3 : 7); f.onGround = false; f.jumped = 0.2; }
       CC.fx.sparks(q.x, f.pos.y + 0.5, q.z, 2, 0x8fa4f0); return true;
     }

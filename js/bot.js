@@ -27,7 +27,7 @@ window.CC = window.CC || {};
   // Launch speeds (m/s) and gravity factor used for aiming. speed 0 = aim straight.
   var BALL = {
     fireball: { v: 24, g: 1 }, boulder: { v: 30, g: 1 }, nitro: { v: 22, g: 1 },
-    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, tick: { v: 19, g: 1 }, bop: { v: 28, g: 1 }, bolt: { v: 34, g: 1 }, glob: { v: 25, g: 1 }, bouncer: { v: 27, g: 1 }, dark: { v: 32, g: 1 }, star: { v: 38, g: 1 }, jet: { v: 0, g: 0 }
+    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, card: { v: 32, g: 1 }, bomb: { v: 22, g: 1 }, ping: { v: 34, g: 1 }, tick: { v: 19, g: 1 }, bop: { v: 28, g: 1 }, bolt: { v: 34, g: 1 }, glob: { v: 25, g: 1 }, bouncer: { v: 27, g: 1 }, dark: { v: 32, g: 1 }, star: { v: 38, g: 1 }, jet: { v: 0, g: 0 }
   };
 
   // range/min in metres; hold = held stream; need = energy wanted if crabs.js data is missing
@@ -61,13 +61,16 @@ window.CC = window.CC || {};
             W('bloom', true, { kind: 'strike', delay: 0.3, min: 0, range: 24, need: 34 })],
     lumen: [W('lumen', false, { kind: 'direct', min: 0, range: 26, hold: true, need: 12 }),
             W('lumen', true, { kind: 'direct', min: 7, range: 34, need: 85 })],
-    warp: [W('warp', false, { kind: 'arc', ball: 'bolt', min: 0, range: 26, need: 12 }), W('warp', true, { kind: 'strike', delay: 0.1, min: 3, range: 22, need: 28 })],
     slick: [W('slick', false, { kind: 'arc', ball: 'glob', min: 0, range: 22, need: 12 }), W('slick', true, { kind: 'strike', delay: 0.5, min: 3, range: 24, need: 36 })],
     jelly: [W('jelly', false, { kind: 'arc', ball: 'bouncer', min: 0, range: 24, need: 12 }), W('jelly', true, { kind: 'strike', delay: 0.1, min: 0, range: 20, need: 30 })],
     shade: [W('shade', false, { kind: 'arc', ball: 'dark', min: 0, range: 26, need: 12 }), W('shade', true, { kind: 'direct', min: 1, range: 8, need: 22 })],
+    jinx: [W('jinx', false, { kind: 'arc', ball: 'card', min: 0, range: 26, need: 12 }), W('jinx', true, { kind: 'strike', delay: 0.4, min: 3, range: 26, need: 45 })],
+    boom: [W('boom', false, { kind: 'arc', ball: 'bomb', min: 4, range: 26, need: 18 }), W('boom', true, { kind: 'direct', min: 3, range: 16, need: 40 })],
+    titan: [W('titan', false, { kind: 'direct', min: 0, range: 3.4, need: 14 }), W('titan', true, { kind: 'direct', min: 0, range: 60, need: 36 })],
+    echo: [W('echo', false, { kind: 'arc', ball: 'ping', min: 0, range: 26, need: 12 }), W('echo', true, { kind: 'direct', min: 0, range: 40, need: 45 })],
     comet: [W('comet', false, { kind: 'arc', ball: 'star', min: 0, range: 30, need: 12 }), W('comet', true, { kind: 'strike', delay: 1.7, min: 10, range: 30, need: 60 })]
   };
-  var PREF = { ember: 6, tide: 10, fault: 14, volt: 14, alka: 14, magna: 20, rime: 14, gale: 9, orbit: 15, tempo: 16, haiku: 14, sonnet: 8, bloom: 2.6, lumen: 16, warp: 13, slick: 12, jelly: 11, shade: 12, comet: 16 };
+  var PREF = { ember: 6, tide: 10, fault: 14, volt: 14, alka: 14, magna: 20, rime: 14, gale: 9, orbit: 15, tempo: 16, haiku: 14, sonnet: 8, bloom: 2.6, lumen: 16, slick: 12, jelly: 11, shade: 12, comet: 16, jinx: 14, boom: 13, titan: 2.6, echo: 14 };
 
   var STEER = [0, 0.5, -0.5, 1.0, -1.0, 1.55, -1.55, 2.3, -2.3, PI];
 
@@ -309,7 +312,8 @@ window.CC = window.CC || {};
     else if (id === 'sonnet') s = d < 11 ? 8 : d < 15 ? 4 : 1;
     else if (id === 'bloom') s = (d < 9 ? 8 : 4) + (p.hp < 25 ? 2 : 0);
     else if (id === 'lumen') s = d < 26 ? 6 : 2;
-    else if (id === 'warp' || id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet') s = d < 24 ? 6.3 : 3;
+    else if (id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet' || id === 'jinx' || id === 'boom' || id === 'echo') s = d < 24 ? 6.3 : 3;
+    else if (id === 'titan') s = (d < 9 ? 8 : 4) + Math.min(5, (p.grown || 0) * 0.7);
     else if (id === 'tempo') s = rushReady(p) ? 11 : -3; // wind up, then hand over to a real fighter
     if (wet && id === 'ember') s -= 3;
     var w = WEAPONS[id];
@@ -366,7 +370,7 @@ window.CC = window.CC || {};
     else if (id === 'alka') pick = (wet && d > b.min && !easy) || (r < 0.15 && d > b.min && d < b.range) ? b : a;
     else if (id === 'magna') pick = (S.steel || d < 9) && r < 0.35 ? b : a;
     else if (id === 'rime') pick = d > b.min && d < b.range && (wet || r < 0.25) ? b : a;
-    else if (id === 'gale' || id === 'orbit' || id === 'sonnet' || id === 'bloom' || id === 'lumen' || id === 'warp' || id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet') pick = d > b.min && d < b.range && r < (id === 'lumen' ? 0.12 : 0.32) ? b : a; // Supernova takes 6 seconds, so not too often
+    else if (id === 'gale' || id === 'orbit' || id === 'sonnet' || id === 'bloom' || id === 'lumen' || id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet' || id === 'jinx' || id === 'boom' || id === 'echo' || id === 'titan') pick = d > b.min && d < b.range && r < (id === 'lumen' ? 0.12 : 0.32) ? b : a; // Supernova takes 6 seconds, so not too often
     else if (id === 'haiku') pick = CC.pals.army(p) > 17 ? b : a; // gather a crowd, then fuse it
     else if (id === 'tempo') pick = rushReady(p) ? b : a;
     var en = p.energy == null ? 100 : p.energy;

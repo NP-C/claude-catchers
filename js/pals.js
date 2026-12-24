@@ -45,10 +45,10 @@
   }
   /* ---------- the giant Clawd: every tiny one in a single body. It cannot be killed, only knocked over ---------- */
   let giants = []; const giant = p => giants.find(g => g.p === p), mob = () => giants.length ? minis.concat(giants) : minis;
-  function bash(g, dmg, by) { if (g.dizzy > 0 || g.p.id === by) return; g.sore += dmg; g.shake = 1; if (g.sore < CC.GIANT.tough + g.n * 0.35) return; g.sore = 0; g.dizzy = CC.GIANT.nap; g.wind = 0; CC.foam.react(by, 'topple', 'Giant Clawd knocked over!', '#d97757'); snd('bigboom', g.x, g.y, g.z, 0.9, 0.9); CC.fx.shake(0.3); }
+  function bash(g, dmg, by) { if (g.dizzy > 0 || g.rage && g.rage.length || g.p.id === by) return; g.sore += dmg; g.shake = 1; if (g.sore < CC.GIANT.tough + g.n * 0.35) return; g.sore = 0; g.dizzy = CC.GIANT.nap; g.wind = 0; CC.foam.react(by, 'topple', 'Giant Clawd knocked over!', '#d97757'); snd('bigboom', g.x, g.y, g.z, 0.9, 0.9); CC.fx.shake(0.3); }
   function ease(p, e) { const g = e && giant(p); if (!g) return; const d = Math.hypot(e[0] - g.x, e[1] - g.z), k = d > 8 ? 1 : 0.04; g.x += (e[0] - g.x) * k; g.z += (e[1] - g.z) * k; } // online, the one it hunts says where it is
   function stepGiant(g, dt) {
-    const G = CC.GIANT, W = CC.world; g.t = (g.t || 0) + dt; const H = 1.1 * Math.pow(g.n, 0.42); g.H += (H - g.H) * Math.min(1, dt * 2.5); g.w = g.H * 0.55; g.pop = Math.max(0, g.pop - dt); g.shake = Math.max(0, (g.shake || 0) - dt * 4); g.sore = Math.max(0, g.sore - dt * 1.5); g.cd -= dt; g.walk = 0;
+    const mad = (g.rage ? g.rage.length : 0) + (g.p.boost > 0 ? 1 : 0), G = CC.GIANT, W = CC.world; g.t = (g.t || 0) + dt; const H = 1.1 * Math.pow(g.n, 0.42); g.H += (H - g.H) * Math.min(1, dt * 2.5); g.w = g.H * 0.55; g.pop = Math.max(0, g.pop - dt); g.shake = Math.max(0, (g.shake || 0) - dt * 4); g.sore = Math.max(0, g.sore - dt * 1.5); g.cd -= dt; g.walk = 0;
     let gy = W.surface(g.x, g.z); for (const b of CC.bodies.blocks) if (b.alive && Math.abs(b.x - g.x) < b.half + g.w * 0.4 && Math.abs(b.z - g.z) < b.half + g.w * 0.4 && b.y + b.half < g.y + 1 + g.H * 0.5) gy = Math.max(gy, b.y + b.half); g.y += (gy - g.y) * Math.min(1, dt * 6);
     for (const s of CC.bodies.list.slice()) if (s.alive && s.onHit && !s.hitDone && s.owner !== g.p.id && !(CC.players[s.owner] && CC.ally(g.p.id, CC.players[s.owner]))) { const x = s.pos.x - g.x, z = s.pos.z - g.z, l = Math.hypot(x, z) || 1; if (l > g.w || s.pos.y < g.y || s.pos.y > g.y + g.H) continue; s.hitDone = true; bash(g, 7, s.owner); s.onHit(s, { speed: 20, x: s.pos.x, y: s.pos.y, z: s.pos.z, nx: x / l, ny: 0, nz: z / l, other: 'ground', water: false }); } // it walks in front of shots
     for (const f of CC.foes(g.p)) if (f.flaming || f.jetting || f.gusting) { const x = g.x - f.pos.x, z = g.z - f.pos.z, l = Math.hypot(x, z) || 1; if (l < 9 + g.w && (-Math.sin(f.yaw) * x - Math.cos(f.yaw) * z) / l > 0.85) bash(g, 7 * dt, f.id); }
@@ -56,8 +56,9 @@
     const dx = (t.pos.x - g.x) / (bd || 1), dz = (t.pos.z - g.z) / (bd || 1), e = Math.atan2(-dx, -dz) - g.yaw; g.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 4); const reach = g.w + t.radius + 0.4;
     if (g.wind > 0) { if ((g.wind -= dt) > 0) return; const R = g.w + 1.3 + g.H * 0.15, x = g.x + dx * g.w * 0.5, z = g.z + dz * g.w * 0.5; CC.fx.catchRing(x, g.y + 0.2, z, 0xf0a58a); CC.post.shock(x, g.y + 0.3, z, R); snd('bigboom', x, g.y, z, 0.8, 1.5 - Math.min(0.9, g.H * 0.08)); CC.fx.dust(x, g.y + 0.2, z, 14, 0xc9a58f); if (CC.me && CC.me.pos.distanceTo(v.set(x, g.y, z)) < 14) CC.fx.shake(Math.min(0.6, 0.1 + g.H * 0.05));
       for (const q of CC.foes(g.p)) { const l = Math.hypot(q.pos.x - x, q.pos.z - z); if (q.alive && q.hp > 0 && l < R + q.radius && q.pos.y < g.y + 1.2 + g.H * 0.1 && q.pos.y > g.y - 3) { CC.damage(q, G.stomp * Math.pow(g.n, 0.5), { owner: g.p.id, kind: 'swarm', atk: 'haiku', x, y: g.y, z }); shove(q, [dx, 0, dz], 4 + g.H * 0.6, 5); } } return; } // jump to dodge a small one
-    if (bd < reach && g.cd <= 0) { g.cd = G.every; g.wind = 0.45; return; }
-    if (bd > reach * 0.8) { const sp = G.pace * dt; g.x += dx * sp; g.z += dz * sp; g.walk = 1; CC.keepIn(g, 0.6); const was = g.step; g.step += dt * 5 / (0.6 + g.H * 0.16); if (Math.floor(was) !== Math.floor(g.step)) { snd('thud', g.x, g.y, g.z, Math.min(1, 0.25 + g.H * 0.09), 1.3 - Math.min(0.9, g.H * 0.1)); CC.fx.dust(g.x, g.y + 0.1, g.z, 3, 0xc9a58f); if (g.H > 3.5 && CC.me && Math.hypot(CC.me.pos.x - g.x, CC.me.pos.z - g.z) < 16) CC.fx.shake(0.05 + g.H * 0.012); } }
+    if (bd < reach && g.cd <= 0) { g.cd = G.every / (1 + mad); g.wind = mad ? 0.25 : 0.45; return; }
+    const sm = g.smell, sx = sm ? sm.x - g.x : 0, sz = sm ? sm.z - g.z : 0, sl = Math.hypot(sx, sz) || 1; // a potion nearby comes first
+    if (bd > reach * 0.8 || sm) { const sp = G.pace * (1 + Math.min(6, mad) * 0.55) * dt; g.x += (sm ? sx / sl : dx) * sp; g.z += (sm ? sz / sl : dz) * sp; g.walk = 1; CC.keepIn(g, 0.6); const was = g.step; g.step += dt * 5 / (0.6 + g.H * 0.16); if (Math.floor(was) !== Math.floor(g.step)) { snd('thud', g.x, g.y, g.z, Math.min(1, 0.25 + g.H * 0.09), 1.3 - Math.min(0.9, g.H * 0.1)); CC.fx.dust(g.x, g.y + 0.1, g.z, 3, 0xc9a58f); if (g.H > 3.5 && CC.me && Math.hypot(CC.me.pos.x - g.x, CC.me.pos.z - g.z) < 16) CC.fx.shake(0.05 + g.H * 0.012); } }
   }
   const boom = CC.explode; CC.explode = e => { boom(e); launch(e.x, e.y, e.z, e.radius * 1.5, 9, null, e.dmg > 0 ? 2.3 : 0, e.owner && typeof e.owner === 'object' ? e.owner.id : e.owner); };
   CC.bus.on('faint', () => { cheer = 2.2; });
@@ -228,7 +229,7 @@ swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay.
     novas = novas.filter(q => (q.t -= dt) > 0); whips = whips.filter(q => (q.t += dt) < 0.2);
     if (!settled) { settled = true; people(); } cheer = Math.max(0, cheer - dt);
     size = CC.players.map(army);
-    if (size[0] + size[1]) for (const b of CC.bodies.list) { // anything thrown or rolling fast bowls them over
+    if (size.some(n => n)) for (const b of CC.bodies.list) { // anything thrown or rolling fast bowls them over
       if (!b.alive || b.vel.lengthSq() < 80) continue; for (const m of minis) if (m.p && m.p.id !== b.owner && Math.abs(m.x - b.pos.x) < 0.65 && Math.abs(m.z - b.pos.z) < 0.65 && Math.abs(m.y + 0.3 - b.pos.y) < 0.8) hurt(m, 2, b.owner);
     }
     sort(); minis = minis.filter(m => !stepMini(m, dt)); for (const g of giants) stepGiant(g, dt); flying = flying.filter(f => f.s.alive && !f.s.done);

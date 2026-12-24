@@ -54,7 +54,7 @@ window.CC = window.CC || {};
     build((Math.random() * 1e6) | 0);
   }
   function build(seed) {
-    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.sound.reset(); CC.isles.reset(); CC.volcano.reset(); CC.storm.reset(); CC.towers.reset(); CC.chem.reset(); CC.tricks.reset(); CC.tonic.reset();
+    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.sound.reset(); CC.isles.reset(); CC.volcano.reset(); CC.storm.reset(); CC.towers.reset(); CC.chem.reset(); CC.tricks.reset(); CC.tonic.reset(); CC.chaos.reset(); CC.mayhem.reset();
     for (const p of CC.players) { p.fell = false; CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
     if (CC.boss) CC.boss.reset();
     deadT = 0; over = null;
@@ -210,7 +210,7 @@ window.CC = window.CC || {};
   let g_net = false, g_grab = false;
   // The camera orbits a point just above the shell
   function hunt(p) { let d = 1e9, b = null; for (const w of CC.wild) if (w.alive) { const k = Math.hypot(w.x - p.human.pos.x, w.z - p.human.pos.z); if (k < d) { d = k; b = w; } } return 'No crabs left! ' + (!b ? 'Wait for a wild one to turn up.' : b.boxed && d < 6 ? 'It is cornered. Grab it!' : b.tired && d < 14 ? 'It is getting tired. Keep chasing!' : 'Chase a wild crab into a corner. Nearest: ' + Math.round(d) + ' m'); }
-  function pivot(p, out) { if (p.out) { const h = p.human.pos; return out.set(h.x, h.y + 3.4, h.z); } return out.set(p.pos.x, p.pos.y + 1.75, p.pos.z); }
+  function pivot(p, out) { if (p.out) { const h = p.human.pos; return out.set(h.x, h.y + 3.4, h.z); } return out.set(p.pos.x, p.pos.y + 1.75 * (p.big > 1 ? p.big : 1), p.pos.z); }
 
   // ---- simulation
   function step(dt) {
@@ -260,7 +260,7 @@ window.CC = window.CC || {};
 
   function draw(dt) {
     const C = CC.camera;
-    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.sound.sync(); CC.volcano.sync(); CC.tricks.sync(); CC.tonic.sync(); CC.storm.sync(dt); CC.towers.sync(); CC.chem.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
+    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.sound.sync(); CC.volcano.sync(); CC.tricks.sync(); CC.tonic.sync(); CC.chaos.sync(); CC.mayhem.sync(); CC.storm.sync(dt); CC.towers.sync(); CC.chem.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
     for (const p of CC.players) if (p.rig) {
       const id = CC.crabOf(p), out = p.hp <= 0 || !p.alive, sp = Math.hypot(p.vel.x, p.vel.z);
       if (id !== p.shown) { // sent out
@@ -274,7 +274,7 @@ window.CC = window.CC || {};
       p.rig.position.copy(p.pos); g.rotation.y = p.yaw;
       g.visible = !(p === CC.me && fp) && !(p.safe > 0 && p.pop >= 1 && Math.floor(CC.time * 12) % 3 === 0);
       p.ring.visible = !out && g.visible;
-      const pop = p.pop < 1 ? p.pop * (1 + Math.sin(p.pop * Math.PI) * 0.35) : 1; g.scale.setScalar(Math.max(0.02, pop));
+      const pop = p.pop < 1 ? p.pop * (1 + Math.sin(p.pop * Math.PI) * 0.35) : 1; g.scale.setScalar(Math.max(0.02, pop) * (p.big > 1 && !p.boss ? p.big : 1)); p.ring.scale.setScalar(p.boss ? CC.BOSS[p.boss].scale : p.big > 1 ? p.big : 1);
       c.rotation.set(out ? 0 : CC.clamp(p.pitch, -0.5, 0.6) * 0.45, 0, p.flop * Math.PI + (p.stag > 0 ? Math.sin(CC.time * 45) * 0.22 : 0)); c.position.y = p.flop * 0.75 * (p.boss ? CC.BOSS[p.boss].scale : 1); // belly up when it faints
       c.userData.anim(CC.time + p.id * 7, { walk: out ? 0 : p.onGround ? Math.min(1, sp / 5) : 0.4, fire: Math.max(p.fireGlow, p.altGlow), hurt: out || p.stag > 0 || p.hurtGlow > 0.4 });
       g.updateMatrixWorld(true); if (c.userData.muzzle) c.userData.muzzle.getWorldPosition(p.muzzle);
@@ -294,7 +294,7 @@ window.CC = window.CC || {};
       const cp = Math.cos(cam.pitch); v2.set(-Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp);
       if (fp && !p.out) CC.eye(p, C.position);
       else { // pull back until something is in the way
-        pivot(p, C.position); v4.copy(v2).negate(); let r = p.out ? 6.5 : p.nova > 0 ? 8.5 : 4.3;
+        pivot(p, C.position); v4.copy(v2).negate(); let r = p.out ? 6.5 : p.nova > 0 ? 8.5 : 4.3 * Math.pow(p.big > 1 ? p.big : 1, 0.9);
         const h = CC.bodies.raycast(C.position, v4, r + 0.3), g = CC.world.raycast(C.position, v4, r + 0.3);
         if (h && !(h.body && h.body.r < 0.5)) r = Math.min(r, h.t - 0.3); if (g) r = Math.min(r, g.t - 0.3);
         r = Math.max(0.3, r); camR = r < camR ? r : CC.lerp(camR, r, 1 - Math.exp(-6 * dt)); C.position.addScaledVector(v4, camR); if (CC.world.rained() > 0 && CC.world.waterDepth(C.position.x, C.position.z) > 1.8) C.position.y = Math.max(C.position.y, CC.world.surface(C.position.x, C.position.z) + 0.45); // keep the view above the flood
@@ -315,7 +315,7 @@ window.CC = window.CC || {};
     CC.fx.sync(dt); if (CC.me) CC.ui.sync(dt);
     const o = CC.world.mood(), doom = CC.doom(dt); if (doom > 0.01) { o.heat = Math.max(o.heat, doom); o.rays *= 1 - doom; o.glow += doom * 0.5 + CC.glare() * 1.6; o.thr = Math.max(0.5, (o.thr || 0.8) - CC.glare() * 0.25); } o.hot = CC.weapons.tornadoes().map(w => ({ x: w.x, y: CC.world.surface(w.x, w.z) + 3, z: w.z })); o.hurt = CC.me ? Math.max(0, Math.min(1, CC.me.hurtGlow || 0)) : 0;
     { const k = CC.storm.dark(); if (k > 0.01) { o.rays *= 1 - k; o.sat = (o.sat || 1) * (1 - k * 0.35); } }
-    CC.tricks.view(CC.renderer, CC.scene, C); CC.post.render(CC.scene, C, dt, o);
+    CC.post.render(CC.scene, C, dt, o);
   }
   let camR = 4.3, eyeY = null, lastQ = 'high';
 
