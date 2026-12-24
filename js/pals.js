@@ -55,7 +55,7 @@
     if (g.dizzy > 0) { g.dizzy -= dt; return; } let t = null, bd = 1e9; for (const f of CC.foes(g.p)) if (f.alive && f.hp > 0) { const l = Math.hypot(f.pos.x - g.x, f.pos.z - g.z); if (l < bd) { bd = l; t = f; } } if (!t) return;
     const dx = (t.pos.x - g.x) / (bd || 1), dz = (t.pos.z - g.z) / (bd || 1), e = Math.atan2(-dx, -dz) - g.yaw; g.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 4); const reach = g.w + t.radius + 0.4;
     if (g.wind > 0) { if ((g.wind -= dt) > 0) return; const R = g.w + 1.3 + g.H * 0.15, x = g.x + dx * g.w * 0.5, z = g.z + dz * g.w * 0.5; CC.fx.catchRing(x, g.y + 0.2, z, 0xf0a58a); CC.post.shock(x, g.y + 0.3, z, R); snd('bigboom', x, g.y, z, 0.8, 1.5 - Math.min(0.9, g.H * 0.08)); CC.fx.dust(x, g.y + 0.2, z, 14, 0xc9a58f); if (CC.me && CC.me.pos.distanceTo(v.set(x, g.y, z)) < 14) CC.fx.shake(Math.min(0.6, 0.1 + g.H * 0.05));
-      for (const q of CC.foes(g.p)) { const l = Math.hypot(q.pos.x - x, q.pos.z - z); if (q.alive && q.hp > 0 && l < R + q.radius && q.pos.y < g.y + 1.2 + g.H * 0.1 && q.pos.y > g.y - 3) { CC.damage(q, G.stomp * Math.pow(g.n, 0.5), { owner: g.p.id, kind: 'swarm', atk: 'haiku', x, y: g.y, z }); shove(q, [dx, 0, dz], 4 + g.H * 0.6, 5); } } return; } // jump to dodge a small one
+      for (const q of CC.foes(g.p)) { const l = Math.hypot(q.pos.x - x, q.pos.z - z); if (q.alive && q.hp > 0 && l < R + q.radius && q.pos.y < g.y + 1.2 + g.H * 0.1 && q.pos.y > g.y - 3) { CC.damage(q, G.stomp * Math.pow(g.might || g.n, 0.5), { owner: g.p.id, kind: 'swarm', atk: 'haiku', x, y: g.y, z }); shove(q, [dx, 0, dz], 4 + g.H * 0.6, 5); } } return; } // jump to dodge a small one
     if (bd < reach && g.cd <= 0) { g.cd = G.every / (1 + mad); g.wind = mad ? 0.25 : 0.45; return; }
     const sm = g.smell, sx = sm ? sm.x - g.x : 0, sz = sm ? sm.z - g.z : 0, sl = Math.hypot(sx, sz) || 1; // a potion nearby comes first
     if (bd > reach * 0.8 || sm) { const sp = G.pace * (1 + Math.min(6, mad) * 0.55) * dt; g.x += (sm ? sx / sl : dx) * sp; g.z += (sm ? sz / sl : dz) * sp; g.walk = 1; CC.keepIn(g, 0.6); const was = g.step; g.step += dt * 5 / (0.6 + g.H * 0.16); if (Math.floor(was) !== Math.floor(g.step)) { snd('thud', g.x, g.y, g.z, Math.min(1, 0.25 + g.H * 0.09), 1.3 - Math.min(0.9, g.H * 0.1)); CC.fx.dust(g.x, g.y + 0.1, g.z, 3, 0xc9a58f); if (g.H > 3.5 && CC.me && Math.hypot(CC.me.pos.x - g.x, CC.me.pos.z - g.z) < 16) CC.fx.shake(0.05 + g.H * 0.012); } }
@@ -88,7 +88,7 @@
           const a = m.ph * 2 + CC.time * 0.8, crowd = Math.min(1.9, Math.sqrt(size[m.p.id] || 0) * 0.16), gap = t.radius + 0.15 + H(m.ph) * crowd, up = t.pos.y - m.y; dx = t.pos.x + Math.cos(a) * gap - m.x; dz = t.pos.z + Math.sin(a) * gap - m.z; sp = 6.8;
           if (Math.hypot(t.pos.x - m.x, t.pos.z - m.z) < t.radius + 0.85 + crowd && Math.abs(up) < 3.5 && m.cd <= 0) {
             m.cd = CC.NIBBLE.every * rnd(0.9, 1.1); m.vy = up > 1 ? 7 : 3.6; m.vx = m.vz = 0; m.air = true; m.spin = 0;
-            { CC.damage(t, CC.NIBBLE.bite, { owner: m.p.id, kind: 'swarm', nibble: true, x: m.x, y: m.y, z: m.z }); if (m.burn > 0 && !t.isRemote && t.wet < 0.5 && Math.random() < 0.25) { t.burn = Math.max(t.burn, 1.5); t.burnOwner = m.p.id; } if (Math.random() < 0.4) snd('thud', m.x, m.y, m.z, 0.25, 2.4); }
+            { CC.damage(t, CC.NIBBLE.bite * (m.bite || 1), { owner: m.p.id, kind: 'swarm', nibble: true, x: m.x, y: m.y, z: m.z }); if (m.burn > 0 && !t.isRemote && t.wet < 0.5 && Math.random() < 0.25) { t.burn = Math.max(t.burn, 1.5); t.burnOwner = m.p.id; } if (Math.random() < 0.4) snd('thud', m.x, m.y, m.z, 0.25, 2.4); }
           }
         }
       } else { // pottering about
@@ -129,13 +129,13 @@
       snd('throw', m.o[0], m.o[1], m.o[2], 0.7, 1.7);
       for (const s of [0, -0.1, 0.1]) { const c = Math.cos(s), k = Math.sin(s), d = [m.d[0] * c - m.d[2] * k, m.d[1], m.d[0] * k + m.d[2] * c]; toss(p, { o: m.o, d }, 28, 0.24, 'bop', (h, q) => {
         if (q) { CC.damage(q, D('haiku', 0), { owner: p.id, kind: 'swarm', x: m.o[0], y: h.y, z: m.o[2] }); shove(q, m.d, 3, 1); } snd('thud', h.x, h.y, h.z, 0.5, 2);
-        const x = h.x - m.d[0] * 0.4, z = h.z - m.d[2] * 0.4; add({ x, z, y: h.y, vx: -m.d[0] * 3, vz: -m.d[2] * 3, vy: 5, air: true, spin: 9, p });
+        const x = h.x - m.d[0] * 0.4, z = h.z - m.d[2] * 0.4; add({ x, z, y: h.y, vx: -m.d[0] * 3, vz: -m.d[2] * 3, vy: 5, air: true, spin: 9, p, bite: CC.punch(p) }); // thrown at 10x speed, each one bites a tenth as hard, like every other sped-up attack
       }); }
     },
 swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay. Later swarms feed it
       const k = Math.min(CC.NIBBLE.max, Math.max(0, m.k | 0)) + CC.GIANT.seed; let g = giant(p); const own = minis.filter(q => q.p === p); snd('catch', m.o[0], m.o[1], m.o[2], 1, 0.7); snd('bigboom', m.o[0], m.o[1], m.o[2], 0.6, 1.6);
       if (!g) { giants.push(g = { p, big: true, n: 0, x: m.o[0] + m.d[0] * 2, z: m.o[2] + m.d[2] * 2, y: m.o[1], yaw: 0, hp: 1, sore: 0, dizzy: 0, cd: 1.5, wind: 0, step: 0, pop: 0, w: 0.5, H: 0.4, from: [] }); CC.keepIn(g, 1); }
-      g.from = own.slice(0, 80).map(q => ({ x: q.x, y: q.y, z: q.z, c: q.c })); g.t = 0; minis = minis.filter(q => q.p !== p); offT = null; g.n += k; g.pop = 1; CC.foam.react(p.id, 'giant', 'Giant Clawd: ' + g.n + ' strong!', '#d97757'); if (p !== CC.me && CC.state === 'play') CC.ui.toast('A giant Clawd is coming!', '#d97757'); CC.fx.catchRing(g.x, g.y + 0.5, g.z, 0xf0a58a); CC.fx.shake(0.3);
+      g.from = own.slice(0, 80).map(q => ({ x: q.x, y: q.y, z: q.z, c: q.c })); g.t = 0; minis = minis.filter(q => q.p !== p); offT = null; g.n += k; g.might = (g.might || 0) + CC.GIANT.seed + (k - CC.GIANT.seed) * (own.length ? own.reduce((n, q) => n + (q.bite || 1), 0) / own.length : 1); g.pop = 1; CC.foam.react(p.id, 'giant', 'Giant Clawd: ' + g.n + ' strong!', '#d97757'); if (p !== CC.me && CC.state === 'play') CC.ui.toast('A giant Clawd is coming!', '#d97757'); CC.fx.catchRing(g.x, g.y + 0.5, g.z, 0xf0a58a); CC.fx.shake(0.3);
     },
     whip(p, m) { // Bloom fights up close: it lunges and lashes everything in front of it
       snd('throw', m.o[0], m.o[1], m.o[2], 0.8, 1.5); whips.push({ p, d: m.d, t: 0, s: (K.lash = -(K.lash || 1)) }); const at = new THREE.Vector3().fromArray(m.o); let got = 0;
