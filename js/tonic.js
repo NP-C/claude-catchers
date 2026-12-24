@@ -8,6 +8,11 @@ window.CC = window.CC || {};
   const sips = p => p.tonics ? p.tonics.length : 0;
   CC.haste = p => { const h = (p.boost > 0 ? 4 : 1) * Math.pow(2, sips(p)), c = CC.crabById[CC.crabOf(p)], cd = c && c.primary.cooldown; return cd ? Math.max(1, Math.min(h, Math.round(cd * 60))) : h; };
   CC.punch = p => (p.boost > 0 ? 2 : 1) / CC.haste(p);
+  // An attack keeps the strength it was fired with, however late it lands. CC.power is the stamp of the attack being worked on right now
+  CC.power = null;
+  CC.mint = id => { if (id && typeof id === 'object') id = id.id; if (CC.power && CC.power.id === id) return CC.power; const p = CC.players && id != null && CC.players[id]; return p ? { id, k: CC.punch(p), b: p.jinxT > CC.time ? 'jinx' : CC.crabOf(p) } : null; }; // k: how strong, b: which crab made it
+  CC.might = id => { const pw = CC.mint(id); return pw ? Math.min(1, pw.k) : 1; }; // for healing, shoving and energy stealing, which speed must not multiply either
+  CC.withPower = (pw, fn) => { const was = CC.power; CC.power = pw || null; try { return fn(); } finally { CC.power = was; } };
   CC.thrift = p => Math.pow(2, sips(p)); // a potion also makes each attack cheaper and energy come back faster
   DO.tick = (p, m) => {
     const s = CC.bodies.spawn({ shape: 'sphere', size: 0.2, pos: v.fromArray(m.o), vel: w.fromArray(m.d).multiplyScalar(19), mat: 'stone', life: 4, owner: p.id, tag: 'tick' }); if (!s) return; s.hidden = true; flasks.push({ s, t: 0 }); snd('throw', m.o[0], m.o[1], m.o[2], 0.6, 1.5);

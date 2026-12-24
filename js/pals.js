@@ -55,7 +55,7 @@
     if (g.dizzy > 0) { g.dizzy -= dt; return; } let t = null, bd = 1e9; for (const f of CC.foes(g.p)) if (f.alive && f.hp > 0) { const l = Math.hypot(f.pos.x - g.x, f.pos.z - g.z); if (l < bd) { bd = l; t = f; } } if (!t) return;
     const dx = (t.pos.x - g.x) / (bd || 1), dz = (t.pos.z - g.z) / (bd || 1), e = Math.atan2(-dx, -dz) - g.yaw; g.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 4); const reach = g.w + t.radius + 0.4;
     if (g.wind > 0) { if ((g.wind -= dt) > 0) return; const R = g.w + 1.3 + g.H * 0.15, x = g.x + dx * g.w * 0.5, z = g.z + dz * g.w * 0.5; CC.fx.catchRing(x, g.y + 0.2, z, 0xf0a58a); CC.post.shock(x, g.y + 0.3, z, R); snd('bigboom', x, g.y, z, 0.8, 1.5 - Math.min(0.9, g.H * 0.08)); CC.fx.dust(x, g.y + 0.2, z, 14, 0xc9a58f); if (CC.me && CC.me.pos.distanceTo(v.set(x, g.y, z)) < 14) CC.fx.shake(Math.min(0.6, 0.1 + g.H * 0.05));
-      for (const q of CC.foes(g.p)) { const l = Math.hypot(q.pos.x - x, q.pos.z - z); if (q.alive && q.hp > 0 && l < R + q.radius && q.pos.y < g.y + 1.2 + g.H * 0.1 && q.pos.y > g.y - 3) { CC.damage(q, G.stomp * Math.pow(g.might || g.n, 0.5), { owner: g.p.id, kind: 'swarm', atk: 'haiku', x, y: g.y, z }); shove(q, [dx, 0, dz], 4 + g.H * 0.6, 5); } } return; } // jump to dodge a small one
+      for (const q of CC.foes(g.p)) { const l = Math.hypot(q.pos.x - x, q.pos.z - z); if (q.alive && q.hp > 0 && l < R + q.radius && q.pos.y < g.y + 1.2 + g.H * 0.1 && q.pos.y > g.y - 3) { CC.damage(q, G.stomp * Math.pow(g.might || g.n, 0.5), { pw: { id: g.p.id, k: 1 }, owner: g.p.id, kind: 'swarm', atk: 'haiku', x, y: g.y, z }); shove(q, [dx, 0, dz], 4 + g.H * 0.6, 5); } } return; } // jump to dodge a small one
     if (bd < reach && g.cd <= 0) { g.cd = G.every / (1 + mad); g.wind = mad ? 0.25 : 0.45; return; }
     const sm = g.smell, sx = sm ? sm.x - g.x : 0, sz = sm ? sm.z - g.z : 0, sl = Math.hypot(sx, sz) || 1; // a potion nearby comes first
     if (bd > reach * 0.8 || sm) { const sp = G.pace * (1 + Math.min(6, mad) * 0.55) * dt; g.x += (sm ? sx / sl : dx) * sp; g.z += (sm ? sz / sl : dz) * sp; g.walk = 1; CC.keepIn(g, 0.6); const was = g.step; g.step += dt * 5 / (0.6 + g.H * 0.16); if (Math.floor(was) !== Math.floor(g.step)) { snd('thud', g.x, g.y, g.z, Math.min(1, 0.25 + g.H * 0.09), 1.3 - Math.min(0.9, g.H * 0.1)); CC.fx.dust(g.x, g.y + 0.1, g.z, 3, 0xc9a58f); if (g.H > 3.5 && CC.me && Math.hypot(CC.me.pos.x - g.x, CC.me.pos.z - g.z) < 16) CC.fx.shake(0.05 + g.H * 0.012); } }
@@ -129,7 +129,7 @@
       snd('throw', m.o[0], m.o[1], m.o[2], 0.7, 1.7);
       for (const s of [0, -0.1, 0.1]) { const c = Math.cos(s), k = Math.sin(s), d = [m.d[0] * c - m.d[2] * k, m.d[1], m.d[0] * k + m.d[2] * c]; toss(p, { o: m.o, d }, 28, 0.24, 'bop', (h, q) => {
         if (q) { CC.damage(q, D('haiku', 0), { owner: p.id, kind: 'swarm', x: m.o[0], y: h.y, z: m.o[2] }); shove(q, m.d, 3, 1); } snd('thud', h.x, h.y, h.z, 0.5, 2);
-        const x = h.x - m.d[0] * 0.4, z = h.z - m.d[2] * 0.4; add({ x, z, y: h.y, vx: -m.d[0] * 3, vz: -m.d[2] * 3, vy: 5, air: true, spin: 9, p, bite: CC.punch(p) }); // thrown at 10x speed, each one bites a tenth as hard, like every other sped-up attack
+        const x = h.x - m.d[0] * 0.4, z = h.z - m.d[2] * 0.4; add({ x, z, y: h.y, vx: -m.d[0] * 3, vz: -m.d[2] * 3, vy: 5, air: true, spin: 9, p, bite: CC.mint(p.id).k }); // thrown at 10x speed, each one bites a tenth as hard, like every other sped-up attack
       }); }
     },
 swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay. Later swarms feed it
@@ -146,12 +146,12 @@ swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay.
       }
       for (const n of mob()) if (n.p && n.p !== p && Math.hypot(n.x - m.o[0] - m.d[0] * 2, n.z - m.o[2] - m.d[2] * 2) < 2.2 + (n.w || 0)) hurt(n, 2, p.id);
       const x = m.o[0] + m.d[0] * 2.4, y = m.o[1] + m.d[1] * 2.4, z = m.o[2] + m.d[2] * 2.4; CC.env.by(p.id); CC.bodies.blast(x, y, z, 1.4, 60); CC.env.by(null); CC.combos.shatter(x, z, 1.3);
-      if (p.isRemote || p.hp <= 0) return; if (got) p.hp = Math.min(p.maxHp, p.hp + D('bloom', 0) * 0.3);
+      if (p.isRemote || p.hp <= 0) return; if (got) p.hp = Math.min(p.maxHp, p.hp + D('bloom', 0) * 0.3 * CC.might(p.id));
       let near = 9; for (const q of CC.foes(p)) if (q.alive && q.hp > 0) near = Math.min(near, Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z)); if (near > 2) { p.vel.x += m.d[0] * 6; p.vel.z += m.d[2] * 6; }
     },
-    bramble(p, m) { const wet = CC.map !== 'hell' && CC.world.waterDepth(m.at[0], m.at[2]) > 0.04; brambles.push({ p, x: m.at[0], z: m.at[2], t: 0, R: wet ? 5.4 : 3.9, fire: 0, k: Math.floor(m.at[0] * 7 + m.at[2] * 13) }); snd('rock', m.at[0], m.at[1], m.at[2], 0.6, 1.6); CC.env.plant(p.id, m.at[0], m.at[2]); if (wet) CC.foam.react(p.id, 'grow', 'Watered brambles!', '#8fd0a0'); },
+    bramble(p, m) { const wet = CC.map !== 'hell' && CC.world.waterDepth(m.at[0], m.at[2]) > 0.04; brambles.push({ p, pw: CC.mint(p.id), x: m.at[0], z: m.at[2], t: 0, R: wet ? 5.4 : 3.9, fire: 0, k: Math.floor(m.at[0] * 7 + m.at[2] * 13) }); snd('rock', m.at[0], m.at[1], m.at[2], 0.6, 1.6); CC.env.plant(p.id, m.at[0], m.at[2]); if (wet) CC.foam.react(p.id, 'grow', 'Watered brambles!', '#8fd0a0'); },
     nova(p, m) { // the aim locks here, and both screens draw the ground it will burn
-      const l = Math.hypot(m.d[0], m.d[2]) || 1, y = CC.clamp(m.d[1], -0.12, 0.08), k = Math.sqrt(1 - y * y); p.novaD = [m.d[0] / l * k, y, m.d[2] / l * k]; p.nova = NOVA.charge + NOVA.fire; p.novaN = 0; p.novaT = 0;
+      const l = Math.hypot(m.d[0], m.d[2]) || 1, y = CC.clamp(m.d[1], -0.12, 0.08), k = Math.sqrt(1 - y * y); p.novaD = [m.d[0] / l * k, y, m.d[2] / l * k]; p.nova = NOVA.charge + NOVA.fire; p.novaPw = CC.mint(p.id); p.novaN = 0; p.novaT = 0;
       snd('wave', m.o[0], m.o[1], m.o[2], 1, 0.4); snd('thunder', m.o[0], m.o[1], m.o[2], 1, 0.4); if (p !== CC.me && CC.state === 'play') CC.ui.toast(CC.coop && !p.boss ? 'Your friend is charging a Supernova!' : 'SUPERNOVA INCOMING', '#ff5a2c');
     },
     ray(p, m) { // one pulse of the giant cone. The shooter's screen sends its line, so both screens melt the same canyon
@@ -201,7 +201,7 @@ swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay.
     }
     if (was > NOVA.fire) { snd('bigboom', p.pos.x, p.pos.y, p.pos.z, 1, 0.5); snd('thunder', p.pos.x, p.pos.y, p.pos.z, 1, 0.5); CC.post.shock(p.pos.x, p.pos.y + 0.7, p.pos.z, 14); CC.fx.shake(1); CC.world.melt(p.pos.x, p.pos.z, 2, 0.1); }
     p.altGlow = 1; if (p.isRemote || p.novaN >= NOVA.pulses || NOVA.fire - p.nova < p.novaN * NOVA.fire / NOVA.pulses) return;
-    p.novaN++; CC.eye(p, eye); const r = n => +n.toFixed(3), d = p.novaD; K.act(p, 'ray', { o: [r(eye.x + d[0] * 0.9), r(eye.y + d[1] * 0.9), r(eye.z + d[2] * 0.9)], d: d.map(r), k: p.novaN === NOVA.pulses ? 1 : 0 });
+    p.novaN++; CC.eye(p, eye); const r = n => +n.toFixed(3), d = p.novaD; CC.withPower(p.novaPw, () => K.act(p, 'ray', { o: [r(eye.x + d[0] * 0.9), r(eye.y + d[1] * 0.9), r(eye.z + d[2] * 0.9)], d: d.map(r), k: p.novaN === NOVA.pulses ? 1 : 0 }));
   }
 
   // Light bounces off steel and ice, and each bounce leans towards a rival it can see
@@ -236,7 +236,7 @@ swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay.
     beams = beams.filter(b => (b.t -= dt) > 0);
     brambles = brambles.filter(b => {
       b.t += dt; const g = Math.min(1, b.t * 2.2), R = b.R * g, id = b.p.id;
-      for (const f of CC.marks(b.p)) if (f.alive && f.hp > 0 && Math.hypot(f.pos.x - b.x, f.pos.z - b.z) < R && f.pos.y < CC.world.surface(f.pos.x, f.pos.z) + 1.1) { CC.damage(f, D('bloom', 1) / 3 * dt, { owner: id, kind: 'plant', x: b.x, y: 0, z: b.z }); if (!f.isRemote) { f.slowT = Math.max(f.slowT || 0, 0.3); f.vel.x *= 1 - 2.5 * dt; f.vel.z *= 1 - 2.5 * dt; } }
+      for (const f of CC.marks(b.p)) if (f.alive && f.hp > 0 && Math.hypot(f.pos.x - b.x, f.pos.z - b.z) < R && f.pos.y < CC.world.surface(f.pos.x, f.pos.z) + 1.1) { CC.damage(f, D('bloom', 1) / 3 * dt, { pw: b.pw, owner: id, kind: 'plant', x: b.x, y: 0, z: b.z }); if (!f.isRemote) { f.slowT = Math.max(f.slowT || 0, 0.3); f.vel.x *= 1 - 2.5 * dt; f.vel.z *= 1 - 2.5 * dt; } }
       if (!b.fire) { for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, l = Math.random() * R; if (CC.world.fireAt(b.x + Math.cos(a) * l, b.z + Math.sin(a) * l) > 0.2) { b.fire = 1; b.t = Math.max(b.t, 6.4); CC.foam.react(id, 'bush', 'Burning brambles!', '#ff5a2c'); break; } } }
       else if ((b.f = (b.f || 0) - dt) < 0) { b.f = 0.3; CC.world.addFire(b.x, b.z, b.R, 4, id); }
       return b.t < 8.5;

@@ -77,11 +77,11 @@ window.CC = window.CC || {};
       const r = TWO['' + Math.min(k, w) + Math.max(k, w)]; CC.foam.react(p.id, 'mix' + k + w, r[0], KINDS[k][1]); for (const u of [k, w]) CC.fx.dust(c.x, y + 0.6, c.z, 16, new THREE.Color(KINDS[u][1]).getHex()); CC.fx.catchRing(c.x, y + 0.4, c.z, new THREE.Color(KINDS[k][1]).getHex()); r[1](p, c.x, y, c.z, m); return;
     }
     ALONE[k](p, c.x, y, c.z); const same = puddles.find(q => q.k === k && Math.hypot(q.x - c.x, q.z - c.z) < 1.5); if (same) { same.t = 0; return; }
-    if (puddles.length >= MOST) puddles.shift(); puddles.push({ x: c.x, z: c.z, k, t: 0, id: p.id, seed: c.x * 3.1 + c.z * 5.7 });
+    if (puddles.length >= MOST) puddles.shift(); puddles.push({ x: c.x, z: c.z, k, t: 0, pw: CC.mint(p.id), id: p.id, seed: c.x * 3.1 + c.z * 5.7 });
   };
   function step(dt) {
     puddles = puddles.filter(q => (q.t += dt) < LAST); fly = fly.filter(f => f.s.alive && !f.s.done);
-    for (const q of puddles) if (q.k === 5) { const p = CC.players[q.id]; if (!p) continue; for (const f of CC.marks(p)) if (f.alive && f.hp > 0 && f !== p.human && Math.hypot(f.pos.x - q.x, f.pos.z - q.z) < 1.5 + f.radius * 0.5 && f.pos.y < W().surface(q.x, q.z) + 0.8) { CC.damage(f, 2.2 * dt, { owner: q.id, kind: 'acid', atk: 'alka', x: q.x, y: f.pos.y, z: q.z }); if (!f.isRemote) f.slowT = Math.max(f.slowT || 0, 0.2); } }
+    for (const q of puddles) if (q.k === 5) { const p = CC.players[q.id]; if (!p) continue; for (const f of CC.marks(p)) if (f.alive && f.hp > 0 && f !== p.human && Math.hypot(f.pos.x - q.x, f.pos.z - q.z) < 1.5 + f.radius * 0.5 && f.pos.y < W().surface(q.x, q.z) + 0.8) { CC.damage(f, 2.2 * dt, { pw: q.pw, owner: q.id, kind: 'acid', atk: 'alka', x: q.x, y: f.pos.y, z: q.z }); if (!f.isRemote) f.slowT = Math.max(f.slowT || 0, 0.2); } }
     for (const f of fly) if (Math.random() < 0.4) CC.fx.sparks(f.s.pos.x, f.s.pos.y, f.s.pos.z, 1, new THREE.Color(KINDS[f.k][1]).getHex());
   }
   const LIN = KINDS.map(k => new THREE.Color(k[1]).convertSRGBToLinear());

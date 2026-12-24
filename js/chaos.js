@@ -46,9 +46,9 @@
       for (const o of CC.tricks.state.oils) if (!o.lit && !o.fuse && Math.hypot(o.x - q.x, o.z - q.z) < r) CC.foam.light(o.x, CC.world.surface(o.x, o.z), o.z, 0.2, q.p.id);
       while (q.list.length && q.list[0].l < r && n < 5) {
         const s = q.list.shift().s; if (!s.alive || s.held != null) continue; n++; const x = s.pos.x, y = s.pos.y, z = s.pos.z, keep = s.tag === 'slug' || s.tag === 'ball';
-        if (!keep) CC.bodies.remove(s); else { s.vel.set((Math.random() - 0.5) * 16, 9 + Math.random() * 5, (Math.random() - 0.5) * 16); s.owner = q.p.id; s.hurt = true; CC.bodies.wake(s); }
-        if (q.n++ < FULL) CC.explode({ x, y: y + 0.1, z, radius: 2.8, dmg: D('boom', 1) * 0.3, impulse: 6, kind: 'nitro', atk: 'boom', owner: q.p.id, plain: true, share: true });
-        else { CC.fx.sparks(x, y, z, 6, 0xffb050); for (const f of CC.marks(q.p)) if (up(f) && Math.hypot(f.pos.x - x, f.pos.y + 0.6 - y, f.pos.z - z) < 2.8) CC.damage(f, D('boom', 1) * 0.12, { owner: q.p.id, kind: 'blast', atk: 'boom', foam: true, x, y, z }); }
+        if (!keep) CC.bodies.remove(s); else { s.vel.set((Math.random() - 0.5) * 16, 9 + Math.random() * 5, (Math.random() - 0.5) * 16); s.owner = q.p.id; s.pw = q.pw; s.hurt = true; CC.bodies.wake(s); }
+        if (q.n++ < FULL) CC.withPower(q.pw, () => CC.explode({ x, y: y + 0.1, z, radius: 2.8, dmg: D('boom', 1) * 0.3, impulse: 6, kind: 'nitro', atk: 'boom', owner: q.p.id, plain: true, share: true }));
+        else { CC.fx.sparks(x, y, z, 6, 0xffb050); for (const f of CC.marks(q.p)) if (up(f) && Math.hypot(f.pos.x - x, f.pos.y + 0.6 - y, f.pos.z - z) < 2.8) CC.damage(f, D('boom', 1) * 0.12, { pw: q.pw, owner: q.p.id, kind: 'blast', atk: 'boom', foam: true, x, y, z }); }
       }
       return q.list.length && q.t < 9 || q.t < 3.2;
     });
@@ -69,7 +69,7 @@
 
   // ---------------------------------------------------------------- Echo
   const MAIN = ['boulder', 'shard', 'slug', 'orb', 'dark', 'star', 'glob', 'bouncer', 'bop', 'chord', 'vial', 'arc', 'fireball', 'bomb', 'ping'];
-  function note(p, type, x, y, z) { log.push({ type, x, y, z, t: CC.time, by: p.id }); if (log.length > 400) log.shift(); if (MAIN.includes(type)) main[p.id] = type; }
+  function note(p, type, x, y, z) { log.push({ type, x, y, z, t: CC.time, by: p.id, k: CC.might(p.id) }); if (log.length > 400) log.shift(); if (MAIN.includes(type)) main[p.id] = type; }
   CC.heard = (p, type, m) => { // every attack goes through here as it is made, on both screens
     if (!ALL.includes(type) || m.ghost || CC.crabOf(p) === 'echo' || type === 'meteor' && m.k === 2) return; const o = m.o || m.at; if (Array.isArray(o)) note(p, type, p.pos.x, p.pos.y, p.pos.z);
   };
@@ -100,7 +100,7 @@
     bomb(p, m) { snd('throw', m.o[0], m.o[1], m.o[2], 0.9, 0.8); toss(p, m, 'bomb', 22, PIECE[0].s, h => burst(p, h, 0, Math.abs(m.d[0] * 37 + m.d[2] * 91)), 6); },
     chain(p, m) {
       const x = m.o[0], z = m.o[2], list = CC.bodies.list.filter(s => s.alive && s.held == null && !(s.onHit && !s.hitDone && !s.done && s.tag !== 'ball')).map(s => ({ s, l: Math.hypot(s.pos.x - x, s.pos.z - z) })).sort((a, b) => a.l - b.l);
-      waves.push({ p, x, z, t: 0, n: 0, list }); snd('bigboom', x, m.o[1], z, 1, 0.6); CC.fx.catchRing(x, m.o[1], z, 0xff7a2a); CC.post.shock(x, m.o[1], z, 10); CC.fx.shake(0.5); react(p.id, 'chain', list.length > 30 ? list.length + ' explosions!' : 'Chain reaction!', '#ff9a3c');
+      waves.push({ p, pw: CC.mint(p.id), x, z, t: 0, n: 0, list }); snd('bigboom', x, m.o[1], z, 1, 0.6); CC.fx.catchRing(x, m.o[1], z, 0xff7a2a); CC.post.shock(x, m.o[1], z, 10); CC.fx.shake(0.5); react(p.id, 'chain', list.length > 30 ? list.length + ' explosions!' : 'Chain reaction!', '#ff9a3c');
       const a0 = Math.atan2(m.d[2], m.d[0]); for (let i = 0; i < 7; i++) { const a = a0 + (i - 3) * 0.32; toss(p, { o: [x, m.o[1] + 0.5, z], d: [Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8] }, 'bomb', 9 + (i % 3) * 3.5, PIECE[1].s, h => burst(p, h, 1, a + 1), 6); }
     },
     smash(p, m) {
@@ -114,7 +114,7 @@
     },
     enlarge(p) { if (!p.isRemote) act(p, 'bulk', { o: [p.pos.x, p.pos.y, p.pos.z].map(r2), d: [0, 0, 1], k: (p.grown || 0) + 1 }); },
     bulk(p, m) {
-      p.grown = Math.max(p.grown || 0, CC.clamp(m.k | 0, 0, 5000)); const B = 1 + GROW * p.grown, x = p.pos.x, y = p.pos.y, z = p.pos.z; if (!p.isRemote && p.hp > 0) { p.hp = Math.min(p.maxHp, p.hp + 8); p.vel.y = Math.max(p.vel.y, 4); p.onGround = false; p.jumped = 0.2; }
+      p.grown = Math.max(p.grown || 0, CC.clamp(m.k | 0, 0, 5000)); const B = 1 + GROW * p.grown, x = p.pos.x, y = p.pos.y, z = p.pos.z; if (!p.isRemote && p.hp > 0) { p.hp = Math.min(p.maxHp, p.hp + 8 * CC.might(p.id)); p.vel.y = Math.max(p.vel.y, 4); p.onGround = false; p.jumped = 0.2; }
       CC.fx.catchRing(x, y + 0.4, z, 0xd8a26a); CC.fx.catchRing(x, y + 1.2 * B, z, 0xffe08a); CC.post.shock(x, y + 0.6, z, 3 + B * 2); CC.fx.shake(0.3); snd('bigboom', x, y, z, 0.8, Math.max(0.35, 1.2 - B * 0.1)); if (p === CC.me) CC.ui.toast('Size x' + B.toFixed(1), '#d8a26a'); else if (p.grown % 3 === 0) CC.ui.toast((CC.ally(p.id, CC.me || p) ? "Your friend's" : 'The rival') + ' Titan is ' + B.toFixed(1) + ' times as big!', '#d8a26a');
       for (const q of CC.marks(p)) { const l = Math.hypot(q.pos.x - x, q.pos.z - z) || 1; if (up(q) && !mine(q, p.id) && l < 2.2 + B * 1.2 && Math.abs(q.pos.y - y) < 2 + B) { CC.damage(q, D('titan', 1) * 0.6, { owner: p.id, kind: 'impact', atk: 'titan', x, y, z }); shove(q, [(q.pos.x - x) / l, 0, (q.pos.z - z) / l], 9, 5); } }
     },
@@ -125,16 +125,16 @@
     replay(p) { // the last ten seconds of everyone's attacks, all at once, from where they were made and all at your rival
       if (p.isRemote) return; let L = log.filter(e => e.t > CC.time - MEMORY).slice(-REPLAY); const own = CC.foes(p).filter(up); if (!own.length) return;
       while (L.length < 5) L.push({ type: 'ping', x: p.pos.x + (Math.random() - 0.5) * 8, z: p.pos.z + (Math.random() - 0.5) * 8 }); // a quiet moment echoes too
-      const out = L.map((e, i) => { const q = own[i % own.length], n = SPOT.includes(e.type) ? 3 : 1.2, t = { x: q.pos.x + (Math.random() - 0.5) * n, z: q.pos.z + (Math.random() - 0.5) * n }; CC.keepIn(t, 0.8); return [ALL.indexOf(e.type), r2(e.x), r2(e.z), r2(t.x), r2(t.z), Math.floor(Math.random() * 1e5)]; });
+      const out = L.map((e, i) => { const q = own[i % own.length], n = SPOT.includes(e.type) ? 3 : 1.2, t = { x: q.pos.x + (Math.random() - 0.5) * n, z: q.pos.z + (Math.random() - 0.5) * n }; CC.keepIn(t, 0.8); return [ALL.indexOf(e.type), r2(e.x), r2(e.z), r2(t.x), r2(t.z), Math.floor(Math.random() * 1e5), +(e.k === undefined ? 1 : e.k).toFixed(4)]; });
       for (let i = 0; i < out.length; i += 24) act(p, 'again', { o: [p.pos.x, p.pos.y, p.pos.z].map(r2), d: [0, 0, 1], l: out.slice(i, i + 24), k: out.length, i });
     },
     again(p, m) {
       if (!Array.isArray(m.l)) return; if (!m.i) { CC.fx.catchRing(m.o[0], m.o[1] + 0.6, m.o[2], 0x7fe0d4); CC.post.shock(m.o[0], m.o[1] + 0.6, m.o[2], 12); snd('wave', m.o[0], m.o[1], m.o[2], 1, 1.7); CC.ui.toast(p === CC.me ? (m.k | 0) + ' attacks, all over again!' : 'Echo replays ' + (m.k | 0) + ' attacks!', '#7fe0d4'); }
       m.l.slice(0, 24).forEach((e, i) => {
-        if (!Array.isArray(e) || e.length !== 6 || !e.every(n => Number.isFinite(n)) || !CC.inside(e[1], e[2], -1) || !CC.inside(e[3], e[4], -1)) return; const type = ALL[e[0] | 0]; if (!type) return;
+        if (!Array.isArray(e) || e.length !== 7 || !e.every(n => Number.isFinite(n)) || !CC.inside(e[1], e[2], -1) || !CC.inside(e[3], e[4], -1)) return; const type = ALL[e[0] | 0]; if (!type) return;
         delayed.push({ t: 0.2 + ((m.i | 0) + i) * 0.025, fn: () => {
           const W = CC.world, y = W.surface(e[1], e[2]) + 1.6, ty = W.surface(e[3], e[4]), dx = e[3] - e[1], dz = e[4] - e[2], l = Math.hypot(dx, dz) || 1, sp = CC.bot && CC.bot.ballistics && CC.bot.ballistics[type] ? CC.bot.ballistics[type].v : 40, t = l / sp; let d = [dx, ty + 0.7 - y + (type === 'arc' || type === 'orb' ? 0 : CC.G * t * t / 2), dz]; const n = Math.hypot(...d) || 1; d = d.map(q => q / n);
-          CC.fx.catchRing(e[1], y - 0.6, e[2], 0x7fe0d4); const a = make(type, [e[1] + d[0], y, e[2] + d[2]], d, [e[3], ty, e[4]], type === 'vial' ? e[5] % 8 : e[5]); a.ghost = 1; DO[type](p, a);
+          CC.fx.catchRing(e[1], y - 0.6, e[2], 0x7fe0d4); const a = make(type, [e[1] + d[0], y, e[2] + d[2]], d, [e[3], ty, e[4]], type === 'vial' ? e[5] % 8 : e[5]); a.ghost = 1; const was = CC.mint(p.id); CC.withPower({ id: p.id, k: was.k * CC.clamp(e[6], 0, 1), b: 'echo' }, () => DO[type](p, a));
         } });
       });
     },

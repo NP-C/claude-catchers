@@ -108,7 +108,7 @@ window.CC = window.CC || {};
   function hit(b, dmg, dir, owner) {
     const p = b.prop; if (!p.up) return;
     if (owner == null) owner = lastBy;
-    p.by = owner; p.shake = Math.min(1, p.shake + dmg / 60); p.hp -= dmg;
+    p.by = owner; p.pw = CC.mint(owner); p.shake = Math.min(1, p.shake + dmg / 60); p.hp -= dmg;
     if (dir) { p.dx = dir.x; p.dz = dir.z; }
     if (p.kind === 'tree' && dmg > 5) leaves(p, 5);
     if (p.hp <= 0) want(p, p.dx, p.dz, owner);
@@ -119,6 +119,7 @@ window.CC = window.CC || {};
   }
   // Only the attacker's own screen may release a prop online; accidents belong to the host
   function want(p, dx, dz, owner) {
+    if (p.pw && p.pw.id === owner && CC.power !== p.pw) return CC.withPower(p.pw, () => want(p, dx, dz, owner));
     const all = CC.players, who = all.find(o => o.id === owner), online = CC.mode === 'online' && CC.state !== 'menu';
     const l = Math.hypot(dx || 0, dz || 0);
     if (l > 0.01) { dx /= l; dz /= l; } else { const t = p.k * 40 + p.i; dx = Math.cos(t); dz = Math.sin(t); }
@@ -140,10 +141,10 @@ window.CC = window.CC || {};
   }
 
   function release(p, dx, dz, owner) {
-    if (p.kind === 'fuel') { p.up = false; p.t = 0; p.owner = owner; p.fuse = 0.12; for (const b of p.blocks) CC.bodies.dropStatic(b); p.blocks.length = 0; return; }
+    if (p.kind === 'fuel') { p.up = false; p.t = 0; p.owner = owner; p.pw = CC.mint(owner); p.fuse = 0.12; for (const b of p.blocks) CC.bodies.dropStatic(b); p.blocks.length = 0; return; }
     const B = CC.bodies, W = CC.world;
     const burning = p.blocks.some(b => b.burning > 0);
-    p.up = false; p.t = 0; p.owner = owner; p.hits = {}; p.landed = false; p.pv = null;
+    p.up = false; p.t = 0; p.owner = owner; p.pw = CC.mint(owner); p.hits = {}; p.landed = false; p.pv = null;
     for (const b of p.blocks) B.dropStatic(b);
     p.blocks.length = 0;
     if (p.kind === 'tree') {
@@ -201,7 +202,7 @@ window.CC = window.CC || {};
       const vx = b.vel.x + b.spin.y * az - b.spin.z * ay, vy = b.vel.y + b.spin.z * ax - b.spin.x * az, vz = b.vel.z + b.spin.x * ay - b.spin.y * ax;
       const sp = Math.hypot(vx, vy, vz); if (sp < 2.8) continue;
       p.hits[t.id] = true;
-      CC.damage(t, (tree ? 28 : 26) * CC.clamp(sp / 6.5, 0.45, 1), { owner: p.owner, kind: 'impact', atk: null, x: b.pos.x, y: b.pos.y, z: b.pos.z });
+      CC.damage(t, (tree ? 28 : 26) * CC.clamp(sp / 6.5, 0.45, 1), { pw: p.pw, owner: p.owner, kind: 'impact', atk: null, x: b.pos.x, y: b.pos.y, z: b.pos.z });
       snd('thud', t.pos.x, t.pos.y, t.pos.z, 1); CC.fx.dust(t.pos.x, t.pos.y + 0.5, t.pos.z, 14, 0xb8a27a);
       if (!t.isRemote) { const k = 5 / (sp || 1); t.vel.x += vx * k; t.vel.z += vz * k; t.vel.y += 2.5; t.onGround = false; t.jumped = 0.2; }
     }
@@ -241,7 +242,7 @@ window.CC = window.CC || {};
 
   function step(dt) {
     for (const p of props) {
-      if (p.fuse > 0 && (p.fuse -= dt) <= 0) bang(p.x, p.y + 0.6, p.z, p.owner);
+      if (p.fuse > 0 && (p.fuse -= dt) <= 0) CC.withPower(p.pw, () => bang(p.x, p.y + 0.6, p.z, p.owner));
       if (p.up && p.kind === 'fuel' && CC.world.fireAt(p.x, p.z) > 0.2) { const o = CC.world.fireOwner(p.x, p.z); want(p, 1, 0, o); continue; }
       p.shake = Math.max(0, p.shake - dt * 2.5);
       if (p.up) {
@@ -271,7 +272,7 @@ window.CC = window.CC || {};
   }
   // Lightning prefers the tallest thing around
   function tall(x, z, r) { let best = null; for (const p of props) if (p.up && p.kind === 'tree') { const d = Math.hypot(p.x - x, p.z - z); if (d < r) { r = d; best = p; } } return best; }
-  function strike(p, dx, dz, owner) { if (!p.up) return; for (const b of p.blocks) CC.bodies.ignite(b); p.by = owner; p.hp = 0; want(p, dx, dz, owner); }
+  function strike(p, dx, dz, owner) { if (!p.up) return; for (const b of p.blocks) CC.bodies.ignite(b); p.by = owner; p.pw = CC.mint(owner); p.hp = 0; want(p, dx, dz, owner); }
 
   // A computer player that has a tree or rock lined up with its target shoots that instead
   const lure = { };
@@ -380,7 +381,7 @@ window.CC = window.CC || {};
   }
 
   CC.bus.on('fissure', e => { // a crack under the roots tips the tree
-    for (const p of props) if (p.up && Math.hypot(p.x - e.x, p.z - e.z) < 1.9) { p.by = e.owner; p.hp = 0; want(p, e.dx, e.dz, e.owner); }
+    for (const p of props) if (p.up && Math.hypot(p.x - e.x, p.z - e.z) < 1.9) { p.by = e.owner; p.pw = (CC.players[e.owner] || {}).fissurePw || CC.mint(e.owner); p.hp = 0; want(p, e.dx, e.dz, e.owner); }
   });
   CC.env = { plant, wash, init, reset, step, sync, hit, lost, act, tall, strike, trick, carry, bang, tankMesh, palmMesh, by(o) { lastBy = o; }, get props() { return props; } };
 })();

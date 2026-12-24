@@ -91,14 +91,14 @@ window.CC = window.CC || {};
     const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? CC.BOSSHIT : 1); // a trainer running beside you should be able to last
     const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
     amount *= eff;
-    if (from && from !== p && !from.isHuman && !from.boss) { const c = from.jinxT > CC.time ? 'jinx' : CC.crabOf(from), k = CC.BORROW[c]; if (k && atk !== c) amount *= k; } // Jinx and Echo hit with other crabs' attacks
+    if (from && from !== p && !from.isHuman && !from.boss) { const pw = src.pw || CC.power, c = pw && pw.id === ownerId && pw.b || (from.jinxT > CC.time ? 'jinx' : CC.crabOf(from)), k = CC.BORROW[c]; if (k && atk !== c) amount *= k; } // Jinx and Echo hit with other crabs' attacks
     if (p.big > 1 && !p.isHuman) amount /= Math.sqrt(p.big); // a big Titan shrugs things off
     if (p.isHuman) {
       if (own) amount *= 0.5;
       if (p.owner.open > 0 && !(p.owner.out && from && from.boss)) amount *= 2; // chasing a new crab with a boss about is hard enough
       if (p.watched && !own) amount *= 0.7; // your crab is right there
     }
-    if (from && from !== p && !src.nibble && src.x != null && src.kind !== 'fall') amount *= CC.punch(from); // potions and Overclock trade power for speed
+    if (from && from !== p && !src.nibble && (src.pw || src.x != null) && src.kind !== 'fall') { const pw = src.pw || CC.power; amount *= pw && pw.id === ownerId ? pw.k : CC.punch(from); } // potions and Overclock trade power for speed
     if (p.boss) { if (ownerId === p.id || src.kind === 'fall') return; amount = CC.boss.struck(p, amount); }
     if (ownerId === p.id && src.kind !== 'fall') amount *= src.chem ? 0.9 : 0.5; // chemistry does not care who made it
     if (CC.me && ownerId === CC.me.id && p !== CC.me && !own) {

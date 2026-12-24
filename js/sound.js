@@ -8,7 +8,7 @@
   const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); }; // the same on both screens
   const seed = m => (m.o[0] * 13.7 + m.o[2] * 7.3 + m.d[0] * 31.1 + m.d[2] * 17.9) % 997;
   function emit(p, x, z, a, gap, pow, k, bass) {
-    drops.push({ p, x, z, dx: Math.sin(a), dz: Math.cos(a), gap, pow, k, bass, n: 0, s: 0, pn: CC.punch(p) });
+    drops.push({ p, x, z, dx: Math.sin(a), dz: Math.cos(a), gap, pow, k, bass, n: 0, s: 0, pw: CC.mint(p.id) });
     let have = 0, old = null, next = null; for (const q of drops) if (q.p === p) { have++; if (!old) old = q; else if (!next) next = q; }
     if (have > MAX) { next.pow += old.pow; drops.splice(drops.indexOf(old), 1); } // too many to draw: two old ones join up, so no sound is lost
   }
@@ -36,7 +36,7 @@
     for (const f of CC.marks(q.p)) {
       if (f === q.p.human || !f.alive || f.hp <= 0 || f.safe > 0 || f.down > 0 || f.out) continue; const x = f.pos.x - q.x, z = f.pos.z - q.z, r = f.radius + 0.4;
       if (x * x + z * z > r * r || f.pos.y > CC.world.surface(f.pos.x, f.pos.z) + HIGH) continue; // jump over it
-      CC.damage(f, q.pow * (q.n ? 0.5 * q.pn : 1), { owner: q.p.id, kind: 'sound', nibble: q.n > 0, x: q.x - q.dx, y: f.pos.y, z: q.z - q.dz }); // an echo does not stop anyone from healing
+      CC.damage(f, q.pow * (q.n ? 0.5 * q.pw.k : 1), { pw: q.pw, owner: q.p.id, kind: 'sound', nibble: q.n > 0, x: q.x - q.dx, y: f.pos.y, z: q.z - q.dz }); // an echo does not stop anyone from healing
       if (!q.n) K.shove(f, [q.dx, 0, q.dz], f.isHuman ? 0.4 : 1, 0.1); if (q.bass && !q.n && !f.isRemote && !f.boss && !(f.bassT > CC.time - 1)) { f.bassT = CC.time; f.vel.y = Math.max(f.vel.y, f.isHuman ? 3 : 7); f.onGround = false; f.jumped = 0.2; }
       CC.fx.sparks(q.x, f.pos.y + 0.5, q.z, 2, 0x8fa4f0); return true;
     }

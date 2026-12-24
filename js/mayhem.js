@@ -20,17 +20,17 @@
     g.keep = 1; g.want = Math.max(g.want || 0, 5.4); let n = 0; const tall = 2.6 * R;
     for (const s of CC.bodies.list) { // steel from the whole map flies in and rides round and round
       if (!s.alive || s.mat !== 'steel' || s.held != null && s.held !== 'shred' || s.held === 'shred' && s.rider !== g || s.onHit && !s.hitDone && s.age < 0.4) continue;
-      s.held = 'shred'; s.rider = g; s.owner = g.p.id; if (g.fire > 0.1) s.hot = 1; n++; const h = (n * 0.7549) % 1, a = n * 2.4 - g.t * (7 - h * 3), r = R * (0.35 + h * 0.75), x = g.x + Math.cos(a) * r, z = g.z + Math.sin(a) * r, far = Math.hypot(s.pos.x - g.x, s.pos.z - g.z);
+      s.held = 'shred'; s.rider = g; s.owner = g.p.id; s.pw = g.pw; if (g.fire > 0.1) s.hot = 1; n++; const h = (n * 0.7549) % 1, a = n * 2.4 - g.t * (7 - h * 3), r = R * (0.35 + h * 0.75), x = g.x + Math.cos(a) * r, z = g.z + Math.sin(a) * r, far = Math.hypot(s.pos.x - g.x, s.pos.z - g.z);
       if (far > R + 2.5) { const k = Math.min(40, 14 + far) / far, high = CC.world.surface(s.pos.x, s.pos.z) + 3; s.vel.set((g.x - s.pos.x) * k, CC.clamp((high - s.pos.y) * 4, -12, 12), (g.z - s.pos.z) * k); } // on its way over the hills
       else { s.vel.set((x - s.pos.x) * 9, (y + 0.4 + h * tall - s.pos.y) * 5, (z - s.pos.z) * 9); const l = s.vel.length(); if (l > 48) s.vel.multiplyScalar(48 / l); }
       CC.bodies.wake(s);
     }
     g.steel = n; if (!n && g.shredT > 3) { g.shred = false; g.keep = 0; return; }
     const cut = 5 + Math.min(16, n * 0.12), own = g.t > 6; // the blades. They do not care whose they are once it has been going for a while
-    for (const q of own ? CC.targets() : CC.foes(g.p)) { if (!up(q) || CC.ally(g.p.id, q)) continue; const l = Math.hypot(q.pos.x - g.x, q.pos.z - g.z); if (l > R + 0.8 || q.pos.y > y + tall) continue; CC.damage(q, cut * dt, { owner: g.p.id, kind: 'impact', atk: 'magna', reckless: own }); if (Math.random() < 0.3) CC.fx.sparks(q.pos.x, q.pos.y + 0.7, q.pos.z, 3, 0xffd9a0); }
+    for (const q of own ? CC.targets() : CC.foes(g.p)) { if (!up(q) || CC.ally(g.p.id, q)) continue; const l = Math.hypot(q.pos.x - g.x, q.pos.z - g.z); if (l > R + 0.8 || q.pos.y > y + tall) continue; CC.damage(q, cut * dt, { pw: g.pw, owner: g.p.id, kind: 'impact', atk: 'magna', reckless: own }); if (Math.random() < 0.3) CC.fx.sparks(q.pos.x, q.pos.y + 0.7, q.pos.z, 3, 0xffd9a0); }
     if (Math.random() < 0.3) { const a = Math.random() * 6.28; CC.fx.sparks(g.x + Math.cos(a) * R, y + Math.random() * tall, g.z + Math.sin(a) * R, 1, 0xffd9a0); }
     if ((g.grind = (g.grind || 0) - dt) <= 0) { g.grind = 0.45; snd('clang', g.x, y, g.z, 0.4, 0.6 + Math.random() * 0.5); for (const k of CC.bodies.blocks.slice()) if (k.alive && !k.float && Math.hypot(k.x - g.x, k.z - g.z) < R) CC.bodies.hitBlock(k, 60, v.set(g.dx, 0, g.dz), g.p.id); }
-    if (g.live > 0) { g.live -= dt; if ((g.spark = (g.spark || 0) - dt) <= 0) { g.spark = 0.7; wired = true; conduct(g.liveBy || g.p, new THREE.Vector3(g.x, y + 1.5, g.z), D('volt', 0) * 0.45, [], R); wired = false; } } // Volt lit it up
+    if (g.live > 0) { g.live -= dt; if ((g.spark = (g.spark || 0) - dt) <= 0) { g.spark = 0.7; wired = true; CC.withPower(g.livePw, () => conduct(g.liveBy || g.p, new THREE.Vector3(g.x, y + 1.5, g.z), D('volt', 0) * 0.45, [], R)); wired = false; } } // Volt lit it up
   }
   let wired = false;
   const free = g => { for (const s of CC.bodies.list) if (s.held === 'shred' && (s.rider === g || !twisters.includes(s.rider))) { s.held = null; s.rider = null; s.hurt = true; s.flung = CC.time; CC.bodies.wake(s); } };
@@ -38,7 +38,7 @@
     let g = twisters.find(q => q.p === p && q.k === m.k); if (!g) { DO.twister(p, { o: m.o, d: m.d, k: m.k }); g = twisters[twisters.length - 1]; g.t = 3.6; } if (g.shred) return;
     g.shred = true; g.shredT = 0; g.keep = 1; g.turns = g.turns || 0; if (p.isRemote) { g.x = m.o[0]; g.z = m.o[2]; } react(p.id, 'shred', 'METAL SHREDDER!', '#c9d2dc'); if (p.isRemote) CC.ui.toast('A metal shredder is loose!', '#c8503f'); CC.fx.shake(0.4); snd('clang', g.x, CC.world.surface(g.x, g.z), g.z, 1, 0.4);
   };
-  CC.live = (p, lit) => { if (wired) return; for (const g of twisters) if (g.shred && !(g.live > 7) && lit.some(a => Math.hypot(a.x - g.x, a.z - g.z) < (g.R || 4) + 1.5)) { if (!(g.live > 0)) { react(p.id, 'live', 'ELECTRIC SHREDDER!', '#9fc4ff'); CC.fx.flashLight(g.x, CC.world.surface(g.x, g.z) + 3, g.z, 0x8fb4ff, 10, 0.4); } g.live = 8; g.liveBy = p; } };
+  CC.live = (p, lit) => { if (wired) return; for (const g of twisters) if (g.shred && !(g.live > 7) && lit.some(a => Math.hypot(a.x - g.x, a.z - g.z) < (g.R || 4) + 1.5)) { if (!(g.live > 0)) { react(p.id, 'live', 'ELECTRIC SHREDDER!', '#9fc4ff'); CC.fx.flashLight(g.x, CC.world.surface(g.x, g.z) + 3, g.z, 0x8fb4ff, 10, 0.4); } g.live = 8; g.liveBy = p; g.livePw = CC.mint(p.id); } };
 
   // ---------------------------------------------------------------- floating chunks on fire
   const BURN = 2.4, SPREAD = 6.5; let torched = [];
@@ -50,7 +50,7 @@
   DO.plunge = (p, m) => { // the chunk comes down as a meteor
     if (!Array.isArray(m.a) || m.a.length !== 3 || !m.a.every(n => Number.isFinite(n) && Math.abs(n) < 400) || !CC.inside(m.a[0], m.a[2], -1)) return; const e = torched.find(q => q.i && Math.hypot(q.i.x - m.a[0], q.i.y - m.a[1], q.i.z - m.a[2]) < 3);
     if (e) { for (const b of e.i.blocks) if (b.alive) { const s = CC.bodies.loosen(b); if (s) CC.bodies.remove(s); } torched.splice(torched.indexOf(e), 1); } // it is all in the meteor now
-    CC.tricks.state.falls.push({ p, x: m.o[0], z: m.o[2], t: 0, s: 1.15, hit: 0.34, fall: 1.15, from: m.a, atk: 'ember' }); snd('wave', m.a[0], m.a[1], m.a[2], 1, 0.4);
+    CC.tricks.state.falls.push({ p, pw: CC.mint(p.id), x: m.o[0], z: m.o[2], t: 0, s: 1.15, hit: 0.34, fall: 1.15, from: m.a, atk: 'ember' }); snd('wave', m.a[0], m.a[1], m.a[2], 1, 0.4);
   };
   function stepTorched(dt) {
     for (const e of torched.slice()) {

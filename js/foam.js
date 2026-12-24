@@ -11,9 +11,9 @@ window.CC = window.CC || {};
     if (CC.map === 'hell' && CC.world.waterDepth(x, z) > 0.05) return; // it burns off on lava
     const p = { x, z }; CC.keepIn(p, 0.4); x = p.x; z = p.z;
     const same = list.find(f => !(f.fuse > 0) && Math.hypot(f.x - x, f.z - z) < f.r * 0.5);
-    if (same) { same.r = Math.min(2.8, Math.hypot(same.r, r * 0.6)); same.t = 0; same.owner = owner; return; }
+    if (same) { same.r = Math.min(2.8, Math.hypot(same.r, r * 0.6)); same.t = 0; same.pw = CC.mint(owner); same.owner = owner; return; }
     if (list.length >= MAX) list.shift();
-    list.push({ x, z, r, owner, t: 0, vx: 0, vz: 0, fuse: 0, by: null, seed: (x * 12.9 + z * 78.2) % 6.28 });
+    list.push({ x, z, r, owner, pw: CC.mint(owner), t: 0, vx: 0, vz: 0, fuse: 0, by: null, seed: (x * 12.9 + z * 78.2) % 6.28 });
   }
   function light(x, y, z, r, by) {
     let any = false;
@@ -39,7 +39,7 @@ window.CC = window.CC || {};
         if ((f.fuse -= dt) <= 0) {
           list.splice(i, 1); react(f.by, 'boom', 'Foam explosion!', '#39c25a');
           const by = CC.players[f.by] && CC.players[f.by].boss ? f.owner : f.by; // a boss that lights your foam still gets hurt by it
-          CC.explode({ x: f.x, y: W.surface(f.x, f.z) + 0.4, z: f.z, radius: 2.2 + f.r * 1.1, dmg: 7 + f.r * 4, impulse: 7 + f.r * 2, kind: 'foam', owner: by });
+          CC.withPower({ id: by, k: f.pw ? f.pw.k : 1, b: f.pw && f.pw.b }, () => CC.explode({ x: f.x, y: W.surface(f.x, f.z) + 0.4, z: f.z, radius: 2.2 + f.r * 1.1, dmg: 7 + f.r * 4, impulse: 7 + f.r * 2, kind: 'foam', owner: by }));
         }
         continue;
       }
@@ -54,7 +54,7 @@ window.CC = window.CC || {};
         if (!q.alive || q.hp <= 0 || Math.hypot(q.pos.x - f.x, q.pos.z - f.z) > f.r + q.radius * 0.5 || q.pos.y > W.surface(f.x, f.z) + 1) continue;
         if (q.burn > 0) { f.fuse = 0.2; f.by = q.burnOwner; break; }
         if (q.id === f.owner) continue;
-        CC.damage(q, 0.45, { owner: f.owner, kind: 'acid', atk: 'alka', x: f.x, y: q.pos.y, z: f.z }); if (!q.isRemote) q.slowT = Math.max(q.slowT || 0, 0.25);
+        CC.damage(q, 0.45, { pw: f.pw, owner: f.owner, kind: 'acid', atk: 'alka', x: f.x, y: q.pos.y, z: f.z }); if (!q.isRemote) q.slowT = Math.max(q.slowT || 0, 0.25);
       }
     }
   }

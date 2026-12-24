@@ -150,9 +150,10 @@ window.CC = window.CC || {};
       owner: o.owner === undefined ? null : o.owner, hurt: !!o.hurt, hitMask: 0,
       tag: o.tag || null, onHit: o.onHit || null, hitDone: false,
       hp: o.hp || m.hp, awake: true, sleepT: 0, contacts: 0, inWater: false, wasWet: false,
-      sup: [null, null, null], supPos: new Float64Array(9), sleepH: new Float64Array(5), sleepS: 0, sleepFrame: 0,
+      sup: [null, null, null], supPos: new Float64Array(9), sleepH: new Float64Array(5), sleepS: 0, sleepFrame: 0, pw: null,
       stamp: 0, pvx: 0, pvy: 0, pvz: 0, pwx: 0, pwy: 0, pwz: 0, swept: false, inList: 0, color: o.color || 0
     };
+    if (b.owner !== null && CC.mint) b.pw = CC.mint(b.owner); // the strength it was fired with
     if (o.quat) b.quat.copy(o.quat);
     if (shape === 'sphere') { b.ilx = b.ily = b.ilz = 1 / (0.4 * mass * radius * radius); }
     else {
@@ -493,7 +494,7 @@ window.CC = window.CC || {};
     for (var i = 0; i < nHits; i++) {
       var h = hits[i], b = h.body;
       if (!b.alive) continue;
-      b.onHit(b, { speed: h.speed, x: h.x, y: h.y, z: h.z, nx: h.nx, ny: h.ny, nz: h.nz, other: h.other, water: h.water });
+      CC.withPower(b.pw, function () { b.onHit(b, { speed: h.speed, x: h.x, y: h.y, z: h.z, nx: h.nx, ny: h.ny, nz: h.nz, other: h.other, water: h.water }); });
     }
     nHits = 0;
   }
@@ -588,7 +589,7 @@ window.CC = window.CC || {};
       var k = Math.min(10, b.mass * speed / 160);
       p.vel.x -= nx * k; p.vel.z -= nz * k; p.vel.y += Math.max(0, -ny) * k + Math.min(3, k * 0.3);
     }
-    if (CC.damage) CC.damage(p, dmg, { owner: b.owner, kind: 'impact', debris: true, flung: flung, atk: b.mat === 'steel' ? 'magna' : 'fault', x: b.pos.x, y: b.pos.y, z: b.pos.z });
+    if (CC.damage) CC.damage(p, dmg, { owner: b.owner, kind: 'impact', debris: true, pw: b.pw, flung: flung, atk: b.mat === 'steel' ? 'magna' : 'fault', x: b.pos.x, y: b.pos.y, z: b.pos.z });
     if (!p.isRemote && !(p.safe > 0)) { // metal carries heat and current with it
       if (b.hot > 0.35 && !(p.wet > 0.6)) { p.burn = Math.max(p.burn || 0, 2); p.burnOwner = b.owner; }
       if (b.charge > 0.05) p.shock = Math.max(p.shock || 0, 0.7);
@@ -774,7 +775,7 @@ window.CC = window.CC || {};
 
     if (b.onHit && !b.hitDone) {
       b.hitDone = true;
-      b.onHit(b, { speed: speed, x: cpx, y: cpy, z: cpz, nx: nx, ny: ny, nz: nz, other: other, water: water });
+      CC.withPower(b.pw, function () { b.onHit(b, { speed: speed, x: cpx, y: cpy, z: cpz, nx: nx, ny: ny, nz: nz, other: other, water: water }); });
       if (!b.alive) return true;
     }
     if (water) return true; // carries on into the water next step
