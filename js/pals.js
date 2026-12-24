@@ -57,7 +57,7 @@
     const foe = m.p && CC.foeOf(m.p); // jets, flames and gusts drive them back for a while
     if (foe && (foe.gusting || foe.jetting || foe.flaming)) { const x = m.x - foe.pos.x, z = m.z - foe.pos.z, l = Math.hypot(x, z) || 1; if (l < 9 && (-Math.sin(foe.yaw) * x - Math.cos(foe.yaw) * z) / l > 0.85) { m.vx = x / l * 9; m.vz = z / l * 9; m.vy = 4; m.air = true; m.spin = 8; m.stun = 4; if (foe.flaming) m.toast = 0.3; } }
     if (m.toast > 0) { m.toast -= dt; hurt(m, 6 * dt, foe && foe.id); if (Math.random() < 0.3) CC.fx.flame(v.set(m.x, m.y + 0.4, m.z), w.set(0, 2, 0), 0.35); }
-    for (const t of K.twisters) { const x = m.x - t.x, z = m.z - t.z, l = Math.hypot(x, z) || 1; if (l > (t.fire > 0.1 ? 4.5 : 3) || m.y > 6) continue; if (t.fire > 0.1) hurt(m, 6 * dt, t.p.id); m.air = true; m.spin = 9; m.vy += 30 * dt; m.vx += (-z / l * 30 - x / l * 16) * dt; m.vz += (x / l * 30 - z / l * 16) * dt; }
+    for (const t of K.twisters) { const x = m.x - t.x, z = m.z - t.z, l = Math.hypot(x, z) || 1; if (l > (t.fire > 0.1 ? 4.5 : 3) * Math.max(1, (t.R || 0) / 4.4) || m.y > 6 * Math.max(1, (t.R || 0) / 4.4)) continue; if (t.fire > 0.1) hurt(m, 6 * dt, t.p.id); m.air = true; m.spin = 9; m.vy += 30 * dt; m.vx += (-z / l * 30 - x / l * 16) * dt; m.vz += (x / l * 30 - z / l * 16) * dt; }
     if (m.air) { m.vy -= CC.G * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.roll = (m.roll || 0) + m.spin * dt; }
     else {
       if (m.stun > 0) m.vx = m.vz = 0; // dazed

@@ -53,7 +53,7 @@ window.CC = window.CC || {};
     if (!CC.scene) return; if (!carpet) flames(); time.value += dt;
     list.forEach((w, i) => {
       const g = pool[i] || (pool[i] = funnel()), k = Math.min(1, w.t < 3.6 ? 0.4 + w.t * 0.17 : 1); w.big = Math.min(1, (w.big || 0) + dt * 0.7);
-      g.visible = true; g.position.set(w.x, CC.world.surface(w.x, w.z) - 0.15, w.z); const s = 0.45 + 0.55 * w.big; g.scale.set(s, s * (0.95 + Math.sin(time.value * 1.7 + i) * 0.06), s);
+      g.visible = true; g.position.set(w.x, CC.world.surface(w.x, w.z) - 0.15, w.z); const s = (0.45 + 0.55 * w.big) * Math.max(1, (w.R || 4.4) / 4.4); g.scale.set(s, s * (0.95 + Math.sin(time.value * 1.7 + i) * 0.06), s);
       g.children.forEach(c => { c.material.uniforms.uK.value = k; c.material.uniforms.uS.value = (w.k || i) % 50; });
     });
     for (let i = list.length; i < pool.length; i++) pool[i].visible = false;
