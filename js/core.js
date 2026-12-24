@@ -86,7 +86,7 @@ window.CC = window.CC || {};
     { id: 'lumen', name: 'Lumen', element: 'Light', color: '#fbe9a0', color2: '#ffffff',
       blurb: 'Light bounces off steel and ice, straight into your rival.',
       primary: { name: 'Sunbeam', text: 'Hold for a long beam. It bounces off steel and ice and hits harder.', cost: 13, cooldown: 0, hold: true },
-      alt: { name: 'Supernova', text: 'Roots you and locks your aim while a small sun grows. Then a colossal cone wipes out that whole side of the map. Only a knockout stops it.', cost: 85, cooldown: 18 } },
+      alt: { name: 'Supernova', text: 'Roots you and locks your aim while a small sun grows. Six seconds later a blinding cone wipes out that whole side of the map. Only a knockout stops it.', cost: 85, cooldown: 18 } },
     { id: 'warp', name: 'Warp', element: 'Portal', color: '#4fb8ad', color2: '#f7b267',
       blurb: 'Opens portals. Crabs, trainers, shots, fire and tornadoes all go through.',
       primary: { name: 'Rift bolt', text: 'Knocks its target towards the nearest portal.', cost: 12, cooldown: 0.6 },
@@ -119,7 +119,7 @@ window.CC = window.CC || {};
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
   const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7, warp: 1.3, slick: 1.35, jelly: 1.1, shade: 1.2, comet: 1.2 };
   // From tournaments between computer players: evens out both attacks of each crab
-  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.82, lumen: 1.1, rime: 1.28, magna: 1.3, orbit: 1.35, fault: 1.5, bloom: 1.4, sonnet: 0.88, warp: 1.5, slick: 1.32, jelly: 0.83, shade: 1.25, comet: 1.35 };
+  const POWER = { alka: 0.54, ember: 0.8, tide: 0.71, volt: 0.96, gale: 0.73, lumen: 1.4, rime: 1.29, magna: 1.55, orbit: 1.33, fault: 1.43, bloom: 1.6, sonnet: 0.83, haiku: 1.1, warp: 1.37, slick: 1.4, jelly: 0.79, shade: 1.42, comet: 1.1 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1) * (POWER[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);

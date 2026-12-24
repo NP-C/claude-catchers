@@ -372,7 +372,7 @@ window.CC = window.CC || {};
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
   const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['nitro', 'sodium'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
-  const AT = ['strike', 'well', 'bramble', 'portal', 'gusher', 'pad', 'call', 'meteor']; // attacks aimed at a spot
+  const AT = ['strike', 'well', 'bramble', 'portal', 'gusher', 'pad', 'call', 'meteor', 'storm', 'grow', 'weather']; // attacks aimed at a spot
   const TORNADOES = 20;
   const flat = v => { const l = Math.hypot(v[0], v[2]); return l < 0.05 ? [0, 0, 1] : [+(v[0] / l).toFixed(3), 0, +(v[2] / l).toFixed(3)]; };
   const spot = w => [+w.x.toFixed(2), 0, +w.z.toFixed(2)];
@@ -724,7 +724,7 @@ window.CC = window.CC || {};
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
-    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt);
+    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt); CC.storm.step(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;
@@ -821,6 +821,6 @@ window.CC = window.CC || {};
     }
   }
   // how close the nearest fire tornado is: 1 inside it, 0 when it is far away
-  const tornadoAt = (x, z) => { let k = 0; for (const w of twisters) if (w.forever) k = Math.max(k, Math.min(1, (8.5 - Math.hypot(w.x - x, w.z - z)) / 4)); return k; };
+  const tornadoAt = (x, z) => { let k = 0; for (const w of twisters) if (w.forever) k = Math.max(k, Math.min(1, (8.5 - Math.hypot(w.x - x, w.z - z)) / 4)); return Math.max(k, CC.storm.at(x, z)); };
   CC.weapons = { tornadoAt, kit: { DO, TYPES, act, trace, D, shove, delayed, snd, twisters, wells }, tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
 })();

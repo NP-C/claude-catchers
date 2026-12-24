@@ -54,7 +54,7 @@ window.CC = window.CC || {};
     build((Math.random() * 1e6) | 0);
   }
   function build(seed) {
-    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.isles.reset(); CC.volcano.reset(); CC.tricks.reset();
+    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.isles.reset(); CC.volcano.reset(); CC.storm.reset(); CC.tricks.reset();
     for (const p of CC.players) { p.fell = false; CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
     if (CC.boss) CC.boss.reset();
     deadT = 0; over = null;
@@ -260,7 +260,7 @@ window.CC = window.CC || {};
 
   function draw(dt) {
     const C = CC.camera;
-    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.volcano.sync(); CC.tricks.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
+    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.volcano.sync(); CC.tricks.sync(); CC.storm.sync(dt); CC.inferno.sync(dt, CC.weapons.tornadoes());
     for (const p of CC.players) if (p.rig) {
       const id = CC.crabOf(p), out = p.hp <= 0 || !p.alive, sp = Math.hypot(p.vel.x, p.vel.z);
       if (id !== p.shown) { // sent out
@@ -313,7 +313,8 @@ window.CC = window.CC || {};
       eyeY = null;
     }
     CC.fx.sync(dt); if (CC.me) CC.ui.sync(dt);
-    const o = CC.world.mood(), doom = CC.doom(dt); if (doom > 0.01) { o.heat = Math.max(o.heat, doom); o.rays *= 1 - doom; o.glow += doom * 0.5; } o.hot = CC.weapons.tornadoes().map(w => ({ x: w.x, y: CC.world.surface(w.x, w.z) + 3, z: w.z })); o.hurt = CC.me ? Math.max(0, Math.min(1, CC.me.hurtGlow || 0)) : 0;
+    const o = CC.world.mood(), doom = CC.doom(dt); if (doom > 0.01) { o.heat = Math.max(o.heat, doom); o.rays *= 1 - doom; o.glow += doom * 0.5 + CC.glare() * 1.6; o.thr = Math.max(0.5, (o.thr || 0.8) - CC.glare() * 0.25); } o.hot = CC.weapons.tornadoes().map(w => ({ x: w.x, y: CC.world.surface(w.x, w.z) + 3, z: w.z })); o.hurt = CC.me ? Math.max(0, Math.min(1, CC.me.hurtGlow || 0)) : 0;
+    { const k = CC.storm.dark(); if (k > 0.01) { o.rays *= 1 - k; o.sat = (o.sat || 1) * (1 - k * 0.35); } }
     CC.tricks.view(CC.renderer, CC.scene, C); CC.post.render(CC.scene, C, dt, o);
   }
   let camR = 4.3, eyeY = null, lastQ = 'high';

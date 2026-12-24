@@ -1,0 +1,124 @@
+// Fire meets water: rising steam, steam tornadoes, hurricanes, and in the end weather that never stops.
+window.CC = window.CC || {};
+(() => {
+  const CC = window.CC, { DO, act, trace, delayed, snd, twisters } = CC.weapons.kit;
+  const NEED = 5, SOAK = 1.2, GROW = 0.03, MOST = 3; // seconds of steady fire for a steam tornado, seconds of water to drown a fire tornado, share of the full size a second, storms at once
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), o3 = new THREE.Object3D();
+  let clouds = [], storms = [], sky = null, pulse = 0;
+  const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); }; // the same on both screens
+  const react = (o, k, t, c) => CC.foam.react(o, k, t, c), full = () => CC.ARENA * 0.5;
+  // How far a player's aim passes from a spot, or 99 when it is behind them or too far
+  function miss(p, x, y, z, range) { CC.eye(p, eye); CC.aim(p, dir); w.set(x, y, z).sub(eye); const t = w.dot(dir); return t < 0 || t > range ? 99 : w.addScaledVector(dir, -t).length(); }
+
+  function make(p, k, x, z, R, name) {
+    clouds = clouds.filter(c => Math.hypot(c.x - x, c.z - z) > 9); const near = storms.find(s => s.k === k || s.t < 1.5 && Math.hypot(s.x - x, s.z - z) < 7); if (near) { near.want = Math.max(near.want, R); return; }
+    if (storms.length >= MOST) storms.shift(); storms.push({ p, k, x, z, R: 1, want: R, t: 0, beat: 0, hit: 0, sent: R });
+    react(p.id, 'storm', name, '#9fdcff'); const y = CC.world.surface(x, z); snd('bigboom', x, y, z, 1, 0.4); snd('thunder', x, y, z, 1, 0.6); CC.fx.shake(0.6); CC.post.shock(x, y + 2, z, 12); for (let i = 0; i < 12; i++) CC.fx.steam(x + Math.cos(i) * 3, y + i % 4, z + Math.sin(i) * 3, 2);
+  }
+  // The attacker's screen decides, then tells the other one
+  DO.storm = (p, m) => { // m.k is the fire tornado it grew out of, if there was one
+    const i = twisters.findIndex(t => t.k === m.k); if (i >= 0) { CC.scene.remove(twisters[i].mesh); twisters.splice(i, 1); }
+    const hot = m.at[1] > 0; make(p, m.k, m.at[0], m.at[2], hot ? 6 : 3.6, hot ? 'HURRICANE!' : 'Steam tornado!');
+  };
+  DO.grow = (p, m) => { let s = storms.find(q => q.k === m.k); if (!s) { if (sky) return; storms.push(s = { p, k: m.k, x: m.at[0], z: m.at[2], R: 1, want: 1, t: 2, beat: 0, hit: 0, sent: 1 }); } s.want = Math.max(s.want, m.at[1]); if (p.isRemote) { s.tx = m.at[0]; s.tz = m.at[2]; } };
+  DO.weather = (p, m) => {
+    storms = storms.filter(s => s.k !== m.k); if (sky) return; sky = { p, k: m.k % 9973, t: 0, n: 0, look: 0 }; react(p.id, 'weather', 'THE STORM IS HERE TO STAY', '#9fdcff');
+    if (CC.state === 'play') CC.ui.toast('The hurricane has swallowed the sky', '#9fdcff'); snd('thunder', m.at[0], 10, m.at[2], 1, 0.4); snd('bigboom', m.at[0], 5, m.at[2], 1, 0.3); CC.fx.shake(1); CC.post.shock(m.at[0], 4, m.at[2], 14);
+  };
+  const spot = (x, y, z) => [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)];
+  const begin = (p, k, x, z, hot) => act(p, 'storm', { at: spot(x, hot ? 1 : 0, z), k });
+  function soak(p, t, n) { t.soak = (t.soak || 0) + n; CC.fx.steam(t.x + Math.random() * 4 - 2, CC.world.surface(t.x, t.z) + Math.random() * 6, t.z + Math.random() * 4 - 2, 1.4); if (t.soak >= SOAK && !p.isRemote && !p.boss && !t.gone) { t.gone = true; begin(p, t.k, t.x, t.z, true); } }
+  const wave = DO.wave; DO.wave = (p, m) => { wave(p, m); for (const t of twisters.slice()) if (t.forever) { const x = t.x - m.o[0], z = t.z - m.o[2], s = x * m.d[0] + z * m.d[2]; if (s > 0 && s < 15 && Math.abs(x * m.d[2] - z * m.d[0]) < 5) delayed.push({ t: s / 14, fn: () => { if (twisters.includes(t)) soak(p, t, SOAK); } }); } };
+
+  // Flames on water, water on flames, or two jets crossing
+  function meet(p) {
+    CC.eye(p, eye); CC.aim(p, dir); const W = CC.world, h = trace(eye.clone(), dir.clone(), p.jetting ? 17 : 10, p, 0.1, true), hell = CC.map === 'hell';
+    if (p.flaming && !hell && W.waterDepth(h.x, h.z) > 0.03) return h; if (p.jetting && hell && W.waterDepth(h.x, h.z) > 0.03) return h;
+    if (p.jetting && [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].some(e => W.fireAt(h.x + e[0], h.z + e[1]) > 0.1)) return h;
+    if (p.jetting) for (const q of CC.players) if (q !== p && q.flaming && q.alive) { const a = eye.clone(), d = dir.clone(); CC.eye(q, eye); CC.aim(q, dir); for (let t = 2; t < 16; t += 1.5) for (let s = 1.5; s < 10; s += 1.5) if (v.copy(a).addScaledVector(d, t).distanceTo(w.copy(eye).addScaledVector(dir, s)) < 1.4) return { x: v.x, z: v.z }; }
+    return null;
+  }
+  function steam(p, dt) {
+    if (!p.flaming && !p.jetting) return; const W = CC.world;
+    if (p.jetting) for (const t of twisters.slice()) if (t.forever && !t.gone && miss(p, t.x, W.surface(t.x, t.z) + 2, t.z, 15) < 4.5) { soak(p, t, dt); return; }
+    let c = clouds.find(c => miss(p, c.x, W.surface(c.x, c.z) + 1, c.z, 18) < 3.2); // once it is rising, keep firing into it
+    if (!c) { p.meetT = (p.meetT || 0) - dt; if (p.meetT > 0) return; p.meetT = 0.08; const h = meet(p); if (!h) return; c = clouds.find(c => Math.hypot(c.x - h.x, c.z - h.z) < 4.5); if (!c) clouds.push(c = { x: h.x, z: h.z, n: 0, k: 0 }); }
+    c.n += dt; c.fed = 0.4; if (c.n >= NEED && !p.isRemote && !p.boss) { clouds.splice(clouds.indexOf(c), 1); begin(p, 1 + Math.floor(Math.random() * 1e9), c.x, c.z, false); }
+  }
+  function feed(p, dt) { // any attack aimed at a storm makes it bigger
+    if (p.isRemote || p.boss || !p.input || !(p.input.fire || p.input.alt) || p.hold || p.energy < 3) return;
+    for (const s of storms) if (s.t > 1 && miss(p, s.x, CC.world.surface(s.x, s.z) + 3, s.z, 30 + s.R) < s.R + 1) {
+      s.want += GROW * full() * dt * (p.flaming || p.jetting ? 1.35 : 1); if (Math.random() < 0.3) CC.fx.steam(s.x + (Math.random() - 0.5) * s.R, CC.world.surface(s.x, s.z) + Math.random() * 5, s.z + (Math.random() - 0.5) * s.R, 1.5);
+      if (s.want - s.sent > 0.35) { s.sent = s.want; act(p, 'grow', { at: spot(s.x, Math.min(50, s.want), s.z), k: s.k }); }
+      if (s.want >= full() && !s.done) { s.done = true; act(p, 'weather', { at: spot(s.x, 0, s.z), k: s.k }); }
+    }
+  }
+  function stepStorm(s, dt) {
+    const W = CC.world, id = s.p.id; s.t += dt; s.R += (s.want - s.R) * Math.min(1, dt * 1.6); const R = s.R, a = s.k % 628 / 100, t = s.t * 0.4;
+    s.x += (Math.cos(a + t) * 3 + Math.sin(t * 2.3 + a) * 1.5 - s.x * 0.09) * dt; s.z += (Math.sin(a * 2 + t * 1.2) * 3 + Math.cos(t * 1.7 + a) * 1.5 - s.z * 0.09) * dt;
+    if (s.tx !== undefined) { const k = Math.min(1, dt * 2), x = (s.tx - s.x) * k, z = (s.tz - s.z) * k; s.x += x; s.z += z; if (Math.hypot(s.tx - s.x, s.tz - s.z) < 0.3) s.tx = undefined; } CC.keepIn(s, 1);
+    if (!s.p.isRemote && CC.mode === 'online' && (s.beat += dt) > 2.5) { s.beat = 0; act(s.p, 'grow', { at: spot(s.x, Math.min(50, s.want), s.z), k: s.k }); } // keeps both screens together
+    const y = W.surface(s.x, s.z), top = y + 6 + R;
+    // it lifts everything, whoever made it. The eye in the middle is calm
+    for (const q of CC.targets()) { if (!q.alive || q.hp <= 0) continue; const x = q.pos.x - s.x, z = q.pos.z - s.z, l = Math.hypot(x, z) || 1; if (l > R || q.pos.y > top || q.stormT === CC.time) continue; q.stormT = CC.time; const calm = R > 5 && l < R * 0.24; if (!q.isRemote) q.wet = 1; if (calm) continue; const k = 1 - l / R * 0.6;
+      CC.damage(q, (3.2 + Math.min(5, R * 0.35)) * k * dt, { owner: id, kind: 'water', x: s.x, y, z: s.z }); if (q.isRemote || q.boss) continue; const m = q.isHuman ? 0.3 : 0.9; q.vel.x += (-z / l * 34 - x / l * 15) * k * m * dt; q.vel.z += (x / l * 34 - z / l * 15) * k * m * dt; if (!q.isHuman) { q.vel.y += 26 * k * dt; q.onGround = false; q.jumped = 0.2; } }
+    for (const b of CC.bodies.list) if (b.alive && b.mass < 200 && !(b.onHit && !b.hitDone)) { const x = b.pos.x - s.x, z = b.pos.z - s.z, l = Math.hypot(x, z) || 1; if (l > R || b.pos.y > top) continue; CC.bodies.wake(b); const k = 1 - l / R * 0.5; b.vel.x += (-z / l * 36 - x / l * 20) * k * dt; b.vel.z += (x / l * 36 - z / l * 20) * k * dt; b.vel.y += 30 * k * dt; b.hurt = true; b.owner = id; }
+    CC.foam.pull(s.x, s.z, R + 1, 14 * dt);
+    if ((s.hit += dt) > 0.3) { s.hit = 0; let n = 3; for (const b of CC.bodies.blocks.slice()) if (n && b.alive && Math.hypot(b.x - s.x, b.z - s.z) < R * 0.7) { n--; CC.bodies.hitBlock(b, 14, v.set(-(b.z - s.z), 0, b.x - s.x).normalize(), id); }
+      const i = Math.floor(s.t / 0.3), u = rnd(s.k % 997, i) * 6.28, l = R * rnd(i, s.k % 997); const x = s.x + Math.cos(u) * l, z = s.z + Math.sin(u) * l; W.douse(x, z, 2.2); if (CC.map !== 'hell' && CC.inside(x, z, 1) && W.waterDepth(x, z) < 0.35) W.addWater(x, z, 1.4, 0.16);
+      if (i % 11 === 0 && R > 5) bolt(s.p, x, z); }
+    for (let i = 0; i < 2 + R * 0.25; i++) { const u = Math.random() * 6.28, l = R * (0.3 + Math.random() * 0.7); if (Math.random() < 0.5) CC.fx.dust(s.x + Math.cos(u) * l, y + 0.3, s.z + Math.sin(u) * l, 1, 0xd6e6ee); else CC.fx.spray(v.set(s.x + Math.cos(u) * l, y + Math.random() * 5, s.z + Math.sin(u) * l), w.set(-Math.sin(u) * 14, 3, Math.cos(u) * 14), 0.25); }
+  }
+  function bolt(p, x, z) { if (CC.inside(x, z, 0.5)) DO.strike(p, { o: [x, 0, z], d: [0, 0, 1], at: [x, 0, z] }); }
+
+  // The permanent storm: rain, wind, floods and lightning until the match ends
+  function stepSky(dt) {
+    const W = CC.world, s = sky; s.t += dt; const hell = CC.map === 'hell', a = s.k + s.t * 0.12, gust = 0.55 + 0.45 * Math.sin(s.t * 0.7 + s.k), x = Math.cos(a) * gust, z = Math.sin(a) * gust; s.wx = x; s.wz = z;
+    for (const q of CC.targets()) if (!q.isRemote && q.alive && !q.boss) { q.wet = Math.max(q.wet, 0.55); if (!q.isHuman) { q.vel.x += x * (q.onGround ? 9 : 5) * dt; q.vel.z += z * (q.onGround ? 9 : 5) * dt; } }
+    for (const b of CC.bodies.list) if (b.alive && b.mass < 120 && b.vel.lengthSq() > 0.4) { b.vel.x += x * 5 * dt; b.vel.z += z * 5 * dt; }
+    const n = Math.floor(s.t / 0.5); if (n !== s.n) { s.n = n; let best = null, low = 1e9; // water runs to the lowest places
+      for (let i = 0; i < 5; i++) { const e = { x: (rnd(s.k + n, i) - 0.5) * 2 * CC.ARENA, z: (rnd(i, s.k + n) - 0.5) * 2 * CC.ARENA }; if (!CC.inside(e.x, e.z, 1)) continue; W.douse(e.x, e.z, 2.6); const h = W.surface(e.x, e.z); if (h < low && W.waterDepth(e.x, e.z) < 0.7) { low = h; best = e; } }
+      if (best && !hell) W.addWater(best.x, best.z, 1.6, 0.4); if (n % 9 === 0) { const r = CC.ARENA * 0.85 * Math.sqrt(rnd(n, s.k)), u = rnd(s.k, n) * 6.28; bolt(s.p, Math.cos(u) * r, Math.sin(u) * r); }
+      if (n % 8 === 3) snd('wave', 0, 6, 0, 0.7, 0.35); }
+  }
+  function step(dt) {
+    if (CC.state !== 'play') return;
+    for (const p of CC.players) if (p.alive && p.hp > 0) { steam(p, dt); feed(p, dt); }
+    clouds = clouds.filter(c => { c.fed -= dt; if (c.fed < 0) c.n -= dt * 0.35; const y = CC.world.surface(c.x, c.z); if (Math.random() < 0.25 + c.n * 0.15) CC.fx.steam(c.x + (Math.random() - 0.5) * (1 + c.n * 0.5), y + 0.3 + Math.random() * c.n, c.z + (Math.random() - 0.5) * (1 + c.n * 0.5), 0.6 + c.n * 0.35); if (Math.floor(c.n) > c.k) { c.k = Math.floor(c.n); snd('steam', c.x, y, c.z, 0.5 + c.k * 0.1, 1.2 - c.k * 0.12); } return c.n > 0; });
+    for (let i = 0; i < storms.length; i++) for (let j = storms.length - 1; j > i; j--) { const a = storms[i], b = storms[j]; if (Math.hypot(a.x - b.x, a.z - b.z) < Math.max(a.R, b.R) * 0.8 && a.t > 2 && b.t > 2) { const big = a.R >= b.R ? a : b, sm = big === a ? b : a; big.want = Math.min(full() - 0.1, Math.hypot(big.want, sm.want)); storms.splice(storms.indexOf(sm), 1); react(big.p.id, 'merge', 'The storms merge!', '#9fdcff'); break; } }
+    for (const s of storms.slice()) stepStorm(s, dt); if (sky) stepSky(dt);
+  }
+  // 1 inside a storm, 0 far away: trainers and computer players keep clear
+  const at = (x, z) => { let k = 0; for (const s of storms) k = Math.max(k, Math.min(1, (s.R + 3.5 - Math.hypot(s.x - x, s.z - z)) / 4)); return k; };
+
+  // ---------------------------------------------------------------- drawing
+  const time = { value: 0 }, pool = []; let cubes = null, rain = null, veil = null, shade = 0;
+  const lin = c => new THREE.Color(c).convertSRGBToLinear(), GREY = ['#eef4f6', '#c4d3da', '#9fb4c0', '#7f96a6'].map(lin), DARK = ['#59656f', '#46515b', '#6c7882'].map(lin);
+  function funnel() {
+    const pts = []; for (let i = 0; i <= 18; i++) { const y = i / 18; pts.push(new THREE.Vector2(0.32 + 0.68 * Math.pow(y, 1.5), y)); } const geo = new THREE.LatheGeometry(pts, 40), g = new THREE.Group();
+    for (const k of [1, 0.6]) { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uT: time, uK: { value: 0 }, uS: { value: k * 9 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'uniform float uT, uS; varying vec3 vP; varying float vD; void main(){ vec3 p = position; vP = p; p.x += sin(uT * 1.7 + p.y * 5.0 + uS) * 0.1 * p.y; p.z += cos(uT * 1.4 + p.y * 5.5 + uS) * 0.1 * p.y; vec4 mv = modelViewMatrix * vec4(p, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `uniform float uT, uK, uS; varying vec3 vP; varying float vD; float h(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); } float n(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+        void main(){ float a = atan(vP.z, vP.x) + uT * 4.5 - vP.y * 5.0; vec3 q = vec3(cos(a) * 2.2, vP.y * 7.0 - uT * 1.6, sin(a) * 2.2 + uS); float c = n(q) * 0.6 + n(q * 2.4) * 0.4 + 0.22 * sin(a * 3.0 + vP.y * 14.0); float al = smoothstep(0.24, 0.6, c) * (1.0 - smoothstep(0.86, 1.0, vP.y)) * uK * (0.15 + 0.85 * smoothstep(2.0, 9.0, vD)); gl_FragColor = vec4(mix(vec3(0.16, 0.24, 0.31), vec3(0.8, 0.9, 0.95), smoothstep(0.25, 0.85, c)), al * 0.86); }` })); m.scale.set(k, 1, k); m.renderOrder = 5; m.frustumCulled = false; g.add(m); }
+    g.name = 'storm'; CC.scene.add(g); return g;
+  }
+  const inst = (m, n) => { const q = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), m, n); q.frustumCulled = false; q.setColorAt(0, GREY[0]); CC.scene.add(q); return q; };
+  function sync(dt) {
+    if (!CC.scene) return; time.value += dt; const T = time.value, W = CC.world; let n = 0;
+    if (!cubes) { if (!storms.length && !sky && !clouds.length) return; cubes = inst(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.94 }), 460); rain = inst(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false }), 520); rain.count = 0; }
+    const put = (x, y, z, sx, sy, sz, r, c) => { if (n >= 460) return; o3.position.set(x, y, z); o3.rotation.set(0, r, 0); o3.scale.set(sx, sy, sz); o3.updateMatrix(); cubes.setMatrixAt(n, o3.matrix); cubes.setColorAt(n++, c); };
+    storms.forEach((s, i) => { const g = pool[i] || (pool[i] = funnel()), y = W.surface(s.x, s.z) - 0.2, H = 9 + s.R * 1.1; g.visible = true; g.position.set(s.x, y, s.z); g.scale.set(s.R, H, s.R); g.children.forEach(c => { c.material.uniforms.uK.value = Math.min(1, s.t); });
+      for (let j = 0; j < 90; j++) { const arm = j % 3, u = j / 90, l = s.R * (0.7 + u * 1.25), a = arm * 2.094 + u * 5 - T * (1.5 / (1 + s.R * 0.07)), b = 0.7 + s.R * 0.13 * (1.2 - u * 0.5); put(s.x + Math.cos(a) * l, y + H * 0.96 + Math.sin(j * 5.1) * 0.8, s.z + Math.sin(a) * l, b * 1.5, b * 0.6, b, -a, GREY[(j + arm) % 4]); } // cloud arms
+      for (let j = 0; j < 26; j++) { const k = (j / 26 + T * 0.13) % 1, a = j * 2.4 - T * 5, l = s.R * (0.4 + k * 0.6); put(s.x + Math.cos(a) * l, y + k * H * 0.8, s.z + Math.sin(a) * l, 0.35, 0.35, 0.35, a, DARK[j % 3]); } });
+    for (let i = storms.length; i < pool.length; i++) pool[i].visible = false;
+    if (sky) for (let j = 0; j < 150; j++) { const arm = j % 4, u = j / 150, l = 6 + u * 44, a = arm * 1.571 + u * 4.2 - T * 0.09, k = Math.min(1, sky.t * 0.5), b = (4 + u * 6) * k; put(Math.cos(a) * l, 27 + Math.sin(j * 3.7) * 1.8 - u * 3, Math.sin(a) * l, b * 1.5, b * 0.38, b, -a, DARK[j % 3]); } // the whole sky turns
+    cubes.count = n; cubes.visible = n > 0; cubes.instanceMatrix.needsUpdate = true; if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
+    const cam = CC.camera && CC.camera.position, big = storms.reduce((m, s) => Math.max(m, s.R / full()), 0), hard = sky ? Math.min(1, sky.t * 0.4) : big * 0.6, num = cam ? Math.floor(520 * hard * (CC.settings.quality === 'low' ? 0.4 : 1)) : 0, snow = CC.map === 'snow', wx = sky ? sky.wx : 0.4, wz = sky ? sky.wz : 0.2;
+    for (let i = 0; i < num; i++) { const f = snow ? 5 : 26, y = 16 - (T * f + rnd(i, 3) * 20) % 20, d = y / f * 9; const x = cam.x + (rnd(i, 1) - 0.5) * 34 - wx * d, z = cam.z + (rnd(i, 2) - 0.5) * 34 - wz * d; o3.position.set(x, cam.y + y - 6, z); o3.rotation.set(-wz * 0.3, 0, wx * 0.3); if (snow) o3.scale.set(0.09, 0.09, 0.09); else o3.scale.set(0.025, 0.75, 0.025); o3.updateMatrix(); rain.setMatrixAt(i, o3.matrix); rain.setColorAt(i, CC.map === 'hell' ? DARK[2] : GREY[i % 2]); }
+    rain.count = num; rain.visible = num > 0; rain.instanceMatrix.needsUpdate = true; if (rain.instanceColor) rain.instanceColor.needsUpdate = true;
+    if (!veil) { veil = document.createElement('div'); veil.id = 'storm'; veil.setAttribute('aria-hidden', 'true'); document.body.insertBefore(veil, document.getElementById('hud')); }
+    shade += ((CC.state === 'menu' ? 0 : hard) - shade) * Math.min(1, dt * 1.5); veil.style.opacity = shade < 0.01 ? 0 : shade.toFixed(3);
+  }
+  function reset() { clouds = []; storms = []; sky = null; shade = 0; for (const g of pool) g.visible = false; if (cubes) cubes.count = rain.count = 0; if (veil) veil.style.opacity = 0; for (const p of CC.players) p.meetT = 0; }
+  CC.storm = { step, sync, reset, at, dark: () => shade, get state() { return { clouds, storms, sky }; } };
+})();
