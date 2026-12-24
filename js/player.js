@@ -52,7 +52,7 @@ window.CC = window.CC || {};
     if (p.human) CC.human.spawn(p.human);
   };
 
-  const BY_KIND = { fire: 'ember', water: 'tide', earth: 'fault', electric: 'volt', ice: 'rime', wind: 'gale', gravity: 'orbit', swarm: 'haiku', sound: 'sonnet', plant: 'bloom', light: 'lumen' };
+  const BY_KIND = { fire: 'ember', water: 'tide', earth: 'fault', electric: 'volt', ice: 'rime', wind: 'gale', gravity: 'orbit', swarm: 'haiku', sound: 'sonnet', plant: 'bloom', light: 'lumen', rift: 'warp', tar: 'slick', bounce: 'jelly', shadow: 'shade', star: 'comet' };
 
   // A knockout leaves that side's trainer open, and pumps up the crab that is still standing
   function faint(p) {
@@ -236,7 +236,7 @@ window.CC = window.CC || {};
       if (Math.abs(dx) > H + 0.1 || Math.abs(dz) > H + 0.1 || p.pos.y > k.y + H - 0.1 || p.pos.y + p.height < k.y - H + 0.05) continue;
       if (Math.abs(dx) > Math.abs(dz)) p.pos.x += (dx < 0 ? -1 : 1) * 5 * dt; else p.pos.z += (dz < 0 ? -1 : 1) * 5 * dt;
     }
-    if (p.onGround && !wasGround && vy < -15 && p.alive && !(CC.softFall > CC.time)) {
+    if (p.onGround && !wasGround && vy < -15 && p.alive && !(CC.softFall > CC.time) && !(p.soft > CC.time)) {
       CC.damage(p, (-vy - 15) * 1.2, { kind: 'fall' });
     }
 

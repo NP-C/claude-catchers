@@ -325,6 +325,11 @@ window.CC = window.CC || {};
     sonnet: { n: [90, 270], ring: true, gap: 15, grow: 12 },
     bloom: { n: [0, 72, 144, 216, 288], dot: true, gap: 11, grow: 7 },
     lumen: { n: [0, 45, 90, 135, 180, 225, 270, 315], dot: true, gap: 10, grow: 5 },
+    warp: { n: [90, 270], ring: true, gap: 12, grow: 8 },
+    slick: { n: [180], ring: true, dot: true, gap: 12, grow: 8 },
+    jelly: { n: [0, 120, 240], ring: true, dot: true, gap: 12, grow: 10 },
+    shade: { n: [45, 225], dot: true, gap: 11, grow: 6 },
+    comet: { n: [0, 72, 144, 216, 288], gap: 9, grow: 6 },
     none: { n: [0, 90, 180, 270], dot: true, gap: 8, grow: 8 }
   };
   function buildCross(id) {

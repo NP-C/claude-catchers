@@ -2,11 +2,12 @@
 (function () {
 'use strict';
 var CC = window.CC;
-var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen'];
+var IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen', 'warp', 'slick', 'jelly', 'shade', 'comet'];
 var LOOKS = {
   ember: ['#e2683f', '#ffc46b'], tide: ['#5b93c9', '#bfe3f5'], fault: ['#a67c58', '#d9b36c'], volt: ['#eab84a', '#5a4fcf'], alka: ['#7fa65a', '#dcef8a'],
   magna: ['#8c95a3', '#c8503f'], rime: ['#93cde0', '#f3fbfd'], gale: ['#ece7da', '#3fa08f'], orbit: ['#7d67b8', '#edb3e6'], tempo: ['#d9809a', '#f6dfa6'],
   haiku: ['#f0a98f', '#fff1dc'], sonnet: ['#5a6fc0', '#ffd27a'], bloom: ['#86cf9c', '#f58fb0'], lumen: ['#fbe9a0', '#ffffff'],
+  warp: ['#4fb8ad', '#f7b267'], slick: ['#5f5470', '#e8b04a'], jelly: ['#f28bb8', '#ffe0ee'], shade: ['#574b85', '#c3adff'], comet: ['#46598f', '#ffe9a8'],
   opus: ['#d97757', '#faf9f5'], fable: ['#5a1f22', '#ff6a1f']
 };
 var INK = '#1f1e1d', U = 0.07;
@@ -148,6 +149,22 @@ function def(id) {
   } else if (id === 'lumen') {
     b.box(-7, 6, -4, 14, 1, 8, c2).box(-6, 6, -4, 12, 1, 1, c); ['#e58a72', '#f2c66b', '#8fcf8a', '#6fb6e0', '#a98be0'].forEach(function (q, i) { g.box(-5 + i * 2, 5, 4, 2, 5, 1, q); }); // a rainbow on its back
     g.box(-1, 12, -1, 3, 3, 3, '#fff3b8'); add('spin', [0, 13, 0], 'glow', function (v) { for (var i = 0; i < 8; i++) { var a = i * 0.785; v.set(Math.round(Math.cos(a) * 4), 0, Math.round(Math.sin(a) * 4), '#ffc84a').set(Math.round(Math.cos(a) * 5), 0, Math.round(Math.sin(a) * 5), '#ffe48a'); } }); claw = '#ffffff'; clawD = '#ffd75a';
+  } else if (id === 'warp') { // a ring to step through on its back, one half each colour
+    b.box(-7, 6, -4, 14, 1, 8, c2).box(-6, 6, -4, 12, 1, 1, c).box(-2, 11, 0, 4, 1, 2, dark);
+    for (var wi = -5; wi < 5; wi++) for (var wj = 0; wj < 10; wj++) { var wl = Math.hypot(wi + 0.5, wj - 4.5); if (wl > 3.6 && wl < 5.3) g.set(wi, wj + 11, 1, wi < 0 ? '#8ff5e6' : c2).set(wi, wj + 11, 0, wi < 0 ? '#5ee0d0' : c2); else if (wl <= 3.6) b.set(wi, wj + 11, 1, (wi * wi + wj * 3) % 5 < 2 ? '#1f6f78' : '#174f5c'); }
+    clawD = c2;
+  } else if (id === 'slick') { // a barrel, dripping
+    b.box(-3, 11, -2, 6, 7, 5, '#c8503f').box(-3, 12, -2, 6, 1, 5, '#8f3a30').box(-3, 16, -2, 6, 1, 5, '#8f3a30').box(-2, 18, -1, 4, 1, 3, '#1b1722').box(1, 12, 3, 2, 5, 1, '#1b1722').box(-7, 9, -5, 3, 2, 1, '#1b1722').box(5, 8, -5, 2, 3, 1, '#1b1722').box(-5, 5, 4, 3, 6, 1, '#1b1722').box(0, 7, 4, 4, 4, 1, '#1b1722');
+    g.box(-1, 13, -3, 2, 3, 1, c2); add('bubble', [2, 20, 0], 'paint', function (v) { v.box(-1, -1, -1, 2, 2, 2, '#1b1722'); }); clawD = '#1b1722'; claw = c2;
+  } else if (id === 'jelly') { // see-through jelly on top, with a cherry
+    b.box(-7, 5, -4, 14, 1, 8, c2).box(-6, 5, -4, 12, 1, 1, c).box(-1, 17, -1, 3, 3, 3, '#d8434f').box(0, 20, 0, 1, 2, 1, '#5fae74');
+    add('glass', [0, 11, 0], 'glass', function (v) { v.box(-5, 0, -3, 10, 3, 7, '#ff9fc8').box(-4, 3, -2, 8, 3, 5, '#ffc1dc'); }); g.box(-3, 12, 0, 1, 1, 1, '#ffffff').box(2, 13, 1, 1, 1, 1, '#ffffff'); claw = c2; clawD = c;
+  } else if (id === 'shade') { // a hood and a crescent moon
+    b.box(-6, 11, -4, 12, 2, 8, deep).box(-5, 13, -2, 10, 2, 6, deep).box(-3, 15, 0, 6, 2, 4, deep).box(-1, 17, 2, 2, 2, 2, deep).both(6, 4, 3, 2, 7, 2, deep).box(-7, 3, 4, 14, 8, 1, deep);
+    [[-1, 9], [0, 9], [-2, 8], [-1, 8], [-2, 7], [-2, 6], [-1, 5], [-1, 6], [0, 5], [1, 5]].forEach(function (p) { g.set(p[0], p[1], 5, c2); }); add('bubble', [5, 19, 0], 'glow', function (v) { v.box(-1, -1, -1, 2, 2, 2, c2); }); add('bubble', [-5, 18, 1], 'glow', function (v) { v.box(0, 0, 0, 1, 1, 1, '#eee4ff'); }); clawD = c2;
+  } else if (id === 'comet') { // a star with a long tail
+    [[-5, 9, 4], [3, 5, 4], [5, 8, 4], [-3, 5, 4], [1, 9, 4], [-6, 11, 1], [6, 11, -2]].forEach(function (p) { g.set(p[0], p[1], p[2], '#ffffff'); });
+    g.box(-2, 13, -3, 4, 4, 4, c2).box(-1, 12, -2, 2, 6, 2, c2).box(-3, 14, -2, 6, 2, 2, c2).box(-1, 14, 1, 3, 3, 3, '#ffc46b').box(0, 15, 4, 2, 2, 3, '#ff9a5c').box(0, 16, 7, 1, 1, 3, '#e2683f'); claw = c2; clawD = '#ffc46b';
   } else if (id === 'opus') {
     b.box(-7, 11, -4, 14, 1, 8, c2).box(-5, 12, -2, 6, 1, 5, c2).box(2, 12, -3, 4, 1, 4, c2).box(-6, 10, -5, 4, 1, 1, c2).box(3, 10, -5, 3, 1, 1, c2).box(-5, 10, 4, 6, 1, 1, c2).box(-4, 9, 4, 2, 1, 1, c2).box(3, 10, 4, 3, 1, 1, c2); // snow settled on it
   } else if (id === 'fable') {

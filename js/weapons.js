@@ -42,7 +42,7 @@ window.CC = window.CC || {};
     }
   }
 
-  CC.explode = ({ x, y, z, radius, dmg, impulse, kind, owner }) => {
+  CC.explode = ({ x, y, z, radius, dmg, impulse, kind, owner, atk }) => {
     const W = CC.world, gh = W.height(x, z), wd = W.waterDepth(x, z);
     const chem = kind === 'nitro' || kind === 'sodium' || kind === 'foam';
     CC.fx.explosion(x, y, z, radius, kind === 'foam' ? 'sodium' : kind);
@@ -58,7 +58,7 @@ window.CC = window.CC || {};
       const dx = p.pos.x - x, dy = CC.clamp(y, p.pos.y + 0.4, p.pos.y + p.height - 0.4) - y, dz = p.pos.z - z, r = Math.hypot(dx, dy, dz);
       if (r > radius * 1.25) continue;
       const f = CC.clamp(1.15 - r / (radius * 1.25), 0, 1), k = impulse * f / (r || 1);
-      CC.damage(p, dmg * Math.min(1, f * 1.2), { owner, kind: 'blast', atk: chem ? 'alka' : 'ember', chem, foam: kind === 'foam', x, y, z });
+      CC.damage(p, dmg * Math.min(1, f * 1.2), { owner, kind: 'blast', atk: atk || (chem ? 'alka' : 'ember'), chem, foam: kind === 'foam', x, y, z });
       if (!p.isRemote) { p.vel.x += dx * k; p.vel.y += Math.max(1.5, dy * k * 0.7 + impulse * f * 0.45); p.vel.z += dz * k; p.onGround = false; p.jumped = 0.25; }
       if (kind === 'fire' && f > 0.3 && p.wet < 0.6) { p.burn = Math.max(p.burn, 2.5); p.burnOwner = owner; }
     }
@@ -372,7 +372,7 @@ window.CC = window.CC || {};
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
   const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['nitro', 'sodium'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
-  const AT = ['strike', 'well', 'bramble']; // attacks aimed at a spot
+  const AT = ['strike', 'well', 'bramble', 'portal', 'gusher', 'pad', 'call', 'meteor']; // attacks aimed at a spot
   const TORNADOES = 20;
   const flat = v => { const l = Math.hypot(v[0], v[2]); return l < 0.05 ? [0, 0, 1] : [+(v[0] / l).toFixed(3), 0, +(v[2] / l).toFixed(3)]; };
   const spot = w => [+w.x.toFixed(2), 0, +w.z.toFixed(2)];
@@ -460,7 +460,7 @@ window.CC = window.CC || {};
       const h = trace(eye, dir, type === 'strike' ? 45 : 26, p, 0.3, true);
       CC.keepIn(h); m.at = [h.x, h.y, h.z].map(n => +n.toFixed(2)); delete m.o; delete m.d;
     } else if (type !== 'arc') { // lobbed: aim slightly up so the crosshair is honest up close
-      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'chord' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
+      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'chord' || type === 'swap' || type === 'dark' || type === 'star' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
     }
     act(p, type, m);
   }
@@ -723,7 +723,7 @@ window.CC = window.CC || {};
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
-    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt); CC.volcano.step(dt);
+    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;
@@ -821,5 +821,5 @@ window.CC = window.CC || {};
   }
   // how close the nearest fire tornado is: 1 inside it, 0 when it is far away
   const tornadoAt = (x, z) => { let k = 0; for (const w of twisters) if (w.forever) k = Math.max(k, Math.min(1, (8.5 - Math.hypot(w.x - x, w.z - z)) / 4)); return k; };
-  CC.weapons = { tornadoAt, kit: { DO, TYPES, act, trace, D, shove, delayed, snd, twisters }, tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
+  CC.weapons = { tornadoAt, kit: { DO, TYPES, act, trace, D, shove, delayed, snd, twisters, wells }, tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
 })();

@@ -87,6 +87,26 @@ window.CC = window.CC || {};
       blurb: 'Light bounces off steel and ice, straight into your rival.',
       primary: { name: 'Sunbeam', text: 'Hold for a long beam. It bounces off steel and ice and hits harder.', cost: 13, cooldown: 0, hold: true },
       alt: { name: 'Supernova', text: 'Charges up, then fires a giant beam that melts the earth. A hard hit while it charges stops it.', cost: 70, cooldown: 10 } },
+    { id: 'warp', name: 'Warp', element: 'Portal', color: '#4fb8ad', color2: '#f7b267',
+      blurb: 'Opens portals. Crabs, trainers, shots, fire and tornadoes all go through.',
+      primary: { name: 'Rift bolt', text: 'Knocks its target towards the nearest portal.', cost: 12, cooldown: 0.6 },
+      alt: { name: 'Portal', text: 'Place two and they link up. Shots that go in come out aimed at your rival.', cost: 28, cooldown: 2 } },
+    { id: 'slick', name: 'Slick', element: 'Oil', color: '#5f5470', color2: '#e8b04a',
+      blurb: 'Covers the map in oil. One spark and it all burns.',
+      primary: { name: 'Tar glob', text: 'Slows its target and leaves a puddle that floats on water.', cost: 12, cooldown: 0.65 },
+      alt: { name: 'Gusher', text: 'Oil bursts out of the ground. Light it and it becomes a fire fountain.', cost: 36, cooldown: 5 } },
+    { id: 'jelly', name: 'Jelly', element: 'Bounce', color: '#f28bb8', color2: '#ffe0ee',
+      blurb: 'Everything bounces, even your rival\'s attacks.',
+      primary: { name: 'Bouncer', text: 'A ball that ricochets towards your rival and hits harder with every bounce.', cost: 12, cooldown: 0.7 },
+      alt: { name: 'Trampoline', text: 'Stays for good. Launches crabs over walls and sends shots back. Fire melts it.', cost: 30, cooldown: 3 } },
+    { id: 'shade', name: 'Shade', element: 'Shadow', color: '#574b85', color2: '#c3adff',
+      blurb: 'Steals energy and trades places with you.',
+      primary: { name: 'Dark bolt', text: 'Every hit steals some of your rival\'s energy.', cost: 12, cooldown: 0.55 },
+      alt: { name: 'Trade places', text: 'Swap spots with the crab or trainer you aim at, so stand somewhere awful first. Miss and you step forward.', cost: 32, cooldown: 5 } },
+    { id: 'comet', name: 'Comet', element: 'Space', color: '#46598f', color2: '#ffe9a8',
+      blurb: 'Pulls rocks out of the sky.',
+      primary: { name: 'Stardust', text: 'Marks its target, and marked targets draw meteors.', cost: 12, cooldown: 0.5 },
+      alt: { name: 'Meteor', text: 'Leaves a crater and lumps of steel. Drop it on a gravity well for a meteor shower.', cost: 44, cooldown: 6 } },
   ];
   CC.BOOST = 30; // seconds of Overclock
   CC.crabById = {};
@@ -97,9 +117,9 @@ window.CC = window.CC || {};
   // Second attack: damage in proportion to the energy it costs.
   CC.DPS = 16; CC.DRAIN = 20; CC.REGEN = 12; CC.MAXHP = 45; CC.HEAL = { wait: 3.5, rate: 8, bench: 4 }; /* seconds without a hit, then health a second */ CC.TEAM = 3;
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
-  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7 };
+  const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7, warp: 1.3, slick: 1.35, jelly: 1.1, shade: 1.2, comet: 1.2 };
   // From tournaments between computer players: evens out both attacks of each crab
-  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.82, lumen: 1.1, rime: 1.28, magna: 1.3, orbit: 1.35, fault: 1.5, bloom: 1.4, sonnet: 0.88 };
+  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.82, lumen: 1.1, rime: 1.28, magna: 1.3, orbit: 1.35, fault: 1.5, bloom: 1.4, sonnet: 0.88, warp: 1.5, slick: 1.32, jelly: 0.83, shade: 1.25, comet: 1.35 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1) * (POWER[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);
@@ -111,10 +131,11 @@ window.CC = window.CC || {};
 
   // The first nine beat three each and lose to three; the four newer ones do the same, and each matchup is balanced on both sides
   const BEATS = {
-    volt: ['tide', 'ember', 'gale'], tide: ['ember', 'alka', 'orbit', 'haiku'], ember: ['alka', 'magna', 'rime', 'bloom'],
-    alka: ['magna', 'fault', 'orbit', 'haiku'], magna: ['fault', 'volt', 'rime', 'lumen'], fault: ['volt', 'tide', 'gale', 'sonnet'],
-    rime: ['tide', 'fault', 'gale', 'bloom'], gale: ['ember', 'alka', 'orbit', 'sonnet'], orbit: ['magna', 'volt', 'rime', 'lumen'],
-    bloom: ['tide', 'fault', 'lumen'], lumen: ['rime', 'alka', 'sonnet'], sonnet: ['magna', 'ember', 'haiku'], haiku: ['gale', 'orbit', 'bloom'],
+    volt: ['tide', 'ember', 'gale', 'slick'], tide: ['ember', 'alka', 'orbit', 'haiku'], ember: ['alka', 'magna', 'rime', 'bloom', 'jelly'],
+    alka: ['magna', 'fault', 'orbit', 'haiku', 'jelly'], magna: ['fault', 'volt', 'rime', 'lumen', 'comet'], fault: ['volt', 'tide', 'gale', 'sonnet'],
+    rime: ['tide', 'fault', 'gale', 'bloom', 'slick'], gale: ['ember', 'alka', 'orbit', 'sonnet', 'slick', 'comet'], orbit: ['magna', 'volt', 'rime', 'lumen'],
+    bloom: ['tide', 'fault', 'lumen', 'jelly'], lumen: ['rime', 'alka', 'sonnet', 'shade'], sonnet: ['magna', 'ember', 'haiku', 'warp'], haiku: ['gale', 'orbit', 'bloom', 'warp'],
+    warp: ['orbit', 'lumen', 'comet'], slick: ['tide', 'bloom', 'haiku'], jelly: ['fault', 'volt', 'magna'], shade: ['warp', 'orbit', 'sonnet'], comet: ['rime', 'fault', 'shade'],
   };
   CC.STRONG = 1.5; CC.WEAK = 0.65;
   CC.beats = id => BEATS[id] || [];
