@@ -139,37 +139,58 @@
       let near = 9; for (const q of CC.foes(p)) if (q.alive && q.hp > 0) near = Math.min(near, Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z)); if (near > 2) { p.vel.x += m.d[0] * 6; p.vel.z += m.d[2] * 6; }
     },
     bramble(p, m) { const wet = CC.map !== 'hell' && CC.world.waterDepth(m.at[0], m.at[2]) > 0.04; brambles.push({ p, x: m.at[0], z: m.at[2], t: 0, R: wet ? 5.4 : 3.9, fire: 0, k: Math.floor(m.at[0] * 7 + m.at[2] * 13) }); snd('rock', m.at[0], m.at[1], m.at[2], 0.6, 1.6); CC.env.plant(p.id, m.at[0], m.at[2]); if (wet) CC.foam.react(p.id, 'grow', 'Watered brambles!', '#8fd0a0'); },
-    nova(p, m) { p.nova = NOVA.charge + NOVA.fire; p.novaN = 0; snd('wave', m.o[0], m.o[1], m.o[2], 0.9, 1.6); }, // gathers light first, see charge()
-    ray(p, m) { // one pulse of the giant beam. The shooter's screen sends its line, so both screens melt the same trench
-      const W = CC.world, at = new THREE.Vector3().fromArray(m.o), f = new THREE.Vector3().fromArray(m.d); let far = NOVA.range;
-      for (let s = 1.5; s < NOVA.range; s += 0.8) { // it eats its way along: ground in the way sinks a bit with every pulse
-        const x = at.x + f.x * s, y = at.y + f.y * s, z = at.z + f.z * s; if (!CC.inside(x, z, 0)) { far = s; break; }
-        const g = W.height(x, z), under = y - NOVA.r - 0.2; if (W.waterDepth(x, z) > 0.03) W.boil(x, z, 1.5, 0.5);
-        if (g > under) W.melt(x, z, 1.7, Math.min(NOVA.melt, g - under + 0.3), under - 0.6);
-        if (g > under - 0.4) W.addFire(x, z, 1.2, 5, p.id);
-        if (W.height(x, z) > y + 0.6) { far = s; break; }
+    nova(p, m) { // the aim locks here, and both screens draw the ground it will burn
+      const l = Math.hypot(m.d[0], m.d[2]) || 1, y = CC.clamp(m.d[1], -0.12, 0.08), k = Math.sqrt(1 - y * y); p.novaD = [m.d[0] / l * k, y, m.d[2] / l * k]; p.nova = NOVA.charge + NOVA.fire; p.novaN = 0; p.novaT = 0;
+      snd('wave', m.o[0], m.o[1], m.o[2], 1, 0.4); snd('thunder', m.o[0], m.o[1], m.o[2], 1, 0.4); if (p !== CC.me && CC.state === 'play') CC.ui.toast(CC.coop && !p.boss ? 'Your friend is charging a Supernova!' : 'SUPERNOVA INCOMING', '#ff5a2c');
+    },
+    ray(p, m) { // one pulse of the giant cone. The shooter's screen sends its line, so both screens melt the same canyon
+      const W = CC.world, at = new THREE.Vector3().fromArray(m.o), f = new THREE.Vector3().fromArray(m.d), third = (m.k | 0) !== 1 && Math.random() < 0.4; let far = NOVA.range;
+      for (let s = 2.5; s < NOVA.range; s += wide(s) * 0.7) { // nothing stops it
+        const x = at.x + f.x * s, y = at.y + f.y * s, z = at.z + f.z * s, R = wide(s); if (!CC.inside(x, z, -R * 0.5)) { far = s; break; }
+        if (W.waterDepth(x, z) > 0.03) W.boil(x, z, R, 0.6); W.melt(x, z, R, NOVA.melt, y - R * 0.8); if (third || m.k === 1) W.addFire(x, z, R * 0.9, 8, p.id);
+        if (Math.random() < 0.6) { const a = rnd(-R, R); CC.fx.flame(v.set(x - f.z * a, W.surface(x, z) + 0.5, z + f.x * a), w.set(rnd(-3, 3), rnd(5, 13), rnd(-3, 3)), 1.6); } if (Math.random() < 0.3) CC.fx.smoke(v.set(x, y, z), w.set(rnd(-2, 2), 8, rnd(-2, 2)), 3, true);
+        if (Math.random() < 0.3) CC.bodies.blast(x, y - 0.5, z, Math.min(6, R), 170); CC.combos.shatter(x, z, R); CC.foam.light(x, y, z, R, p.id);
       }
-      const end = at.clone().addScaledVector(f, far); novas.push({ a: at, b: end, t: 0.28, p });
+      const end = at.clone().addScaledVector(f, far), hits = (q, x, y, z, r) => { v.set(x, y, z).sub(at); const s = v.dot(f); return s > 0 && s < far + 1 && v.addScaledVector(f, -s).length() < wide(s) + r; }; novas = novas.filter(n => n.p !== p); novas.push({ a: at, f, far, t: 0.34, p });
       for (const q of CC.marks(p)) {
-        if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(at); const s = v.dot(f); if (s < 0 || s > far + 0.5) continue;
-        if (v.addScaledVector(f, -s).length() > NOVA.r + q.radius) continue; CC.damage(q, D('lumen', 1) / NOVA.pulses, { owner: p.id, kind: 'light', x: at.x, y: at.y, z: at.z }); shove(q, m.d, q.isHuman ? 1 : 4, 0.6);
+        if (!q.alive || q.hp <= 0 || !hits(q, q.pos.x, q.pos.y + q.height * 0.5, q.pos.z, q.radius)) continue; CC.damage(q, D('lumen', 1) / NOVA.pulses, { owner: p.id, kind: 'light', x: at.x, y: at.y, z: at.z }); shove(q, m.d, q.isHuman ? 1 : 3, 0.6); if (!q.isRemote && !q.boss && q.wet < 0.6) { q.burn = Math.max(q.burn, 4); q.burnOwner = p.id; }
       }
-      for (const n of minis) if (n.p && n.p !== p) { v.set(n.x, n.y + 0.3, n.z).sub(at); const s = v.dot(f); if (s > 0 && s < far && v.addScaledVector(f, -s).length() < NOVA.r + 0.4) hurt(n, 9, p.id); }
-      CC.env.by(p.id); for (const b of CC.bodies.blocks.slice()) { if (!b.alive) continue; v.set(b.x, b.y, b.z).sub(at); const s = v.dot(f); if (s > 0 && s < far && v.addScaledVector(f, -s).length() < NOVA.r + b.half) { if (b.mat === 'wood') CC.bodies.ignite(b); CC.bodies.hitBlock(b, 260, w.copy(f), p.id); } } CC.env.by(null);
-      CC.bodies.blast(end.x, end.y, end.z, 3, 160); CC.combos.shatter(end.x, end.z, 3); CC.foam.light(end.x, end.y, end.z, 2.5, p.id); CC.fx.flashLight(end.x, end.y + 1, end.z, 0xffd070, 9, 0.25); CC.fx.sparks(end.x, end.y, end.z, 14, 0xfff0b0); CC.fx.shake(0.22); snd('zap', at.x, at.y, at.z, 0.8, 0.5);
+      for (const n of minis) if (n.p && n.p !== p && hits(n, n.x, n.y + 0.3, n.z, 0.4)) hurt(n, 9, p.id);
+      CC.env.by(p.id); let left = 26; for (const b of CC.bodies.blocks.slice()) if (b.alive && hits(b, b.x, b.y, b.z, b.half)) { if (b.mat === 'wood') CC.bodies.ignite(b); if (left-- > 0) CC.bodies.hitBlock(b, 900, w.copy(f), p.id); } CC.env.by(null);
+      CC.fx.flashLight(end.x, end.y + 1, end.z, 0xff8a40, 14, 0.3); CC.fx.shake(0.75); snd('zap', at.x, at.y, at.z, 1, 0.3); snd('boom', end.x, end.y, end.z, 1, 0.45);
+      if (m.k === 1) finale(p, at, f, far, end);
     },
   });
   Object.assign(K.TYPES, { haiku: ['bop', 'swarm'], sonnet: ['chord', 'drop'], bloom: ['whip', 'bramble'], lumen: [null, 'nova'] });
-  const WHIP = 4.2, NOVA = { charge: 1.3, fire: 1.2, pulses: 6, r: 0.9, range: 44, melt: 1.1 };
-  // The giant beam: stand still and gather light, then let go. A stagger, a swap or a knockout spoils it
+  // The last pulse: a blast where the beam ended, then the whole canyon erupts from end to end
+  function finale(p, at, f, far, end) {
+    const id = p.id, W = CC.world, e = { x: end.x, z: end.z }; CC.keepIn(e, 2);
+    delayed.push({ t: 0.12, fn: () => { CC.explode({ x: e.x, y: Math.max(end.y, W.surface(e.x, e.z) + 0.3), z: e.z, radius: 10, dmg: 24, impulse: 15, kind: 'fire', atk: 'lumen', owner: id }); W.melt(e.x, e.z, 8, 1.5); W.addFire(e.x, e.z, 8, 12, id); CC.post.shock(e.x, end.y + 1, e.z, 14); CC.fx.shake(1); snd('bigboom', e.x, end.y, e.z, 1, 0.35); CC.volcano.light(p, e.x, e.z); } });
+    for (let s = 5, i = 0; s < far - 3; s += wide(s) * 0.9, i++) { const x = at.x + f.x * s, z = at.z + f.z * s, R = Math.min(8, wide(s)); delayed.push({ t: 0.35 + i * 0.16, fn: () => {
+      const y = W.surface(x, z); CC.explode({ x, y: y + 0.4, z, radius: R, dmg: 8, impulse: 11, kind: 'fire', atk: 'lumen', owner: id }); CC.post.shock(x, y + 1, z, R); CC.fx.shake(0.5);
+      for (let k = 0; k < 12; k++) CC.fx.flame(v.set(x + rnd(-R, R) * 0.6, y + 0.3, z + rnd(-R, R) * 0.6), w.set(rnd(-2, 2), 9 + k * 1.6, rnd(-2, 2)), 1.7); CC.fx.smoke(v.set(x, y + 1, z), w.set(0, 7, 0), 3.4, true); } }); }
+    CC.foam.react(id, 'hell', 'HELL ON EARTH!', '#ff5a2c');
+  }
+  const WHIP = 4.2, NOVA = { charge: 3.6, fire: 2.8, pulses: 14, range: 56, melt: 1.1 }, wide = s => 1.6 + s * 0.24; let doom = 0;
+  // Is this spot in the cone somebody is about to burn?
+  function inCone(p, x, z, r) { if (!(p.nova > 0) || !p.novaD) return false; const l = Math.hypot(p.novaD[0], p.novaD[2]) || 1, fx = p.novaD[0] / l, fz = p.novaD[2] / l, X = x - p.pos.x, Z = z - p.pos.z, s = X * fx + Z * fz; return s > 0 && s < NOVA.range && Math.abs(X * fz - Z * fx) < wide(s) + r; }
+  // The quickest way out of a cone, for trainers and computer players. They need a moment to understand what is coming
+  CC.dodge = q => {
+    const id = q.isHuman ? q.side : q.id; for (const p of CC.players) { if (p === q || !(p.nova > 0) || p.novaT < (q.isHuman ? 1.5 : 1.7) || !inCone(p, q.pos.x, q.pos.z, 1.2)) continue; if (CC.ally(p.id, CC.players[id])) continue;
+      const fx = p.novaD[0], fz = p.novaD[2], side = (q.pos.x - p.pos.x) * -fz + (q.pos.z - p.pos.z) * fx, k = side >= 0 ? 1 : -1; let x = -fz * k, z = fx * k; if (!CC.inside(q.pos.x + x * 3, q.pos.z + z * 3, 0.8)) { x = -fx; z = -fz; } return { x, z }; } return null;
+  };
+  // The giant cone: rooted to the spot, aim locked, gathering light. Only a knockout stops it
   function charge(p, dt) {
-    if (!(p.nova > 0)) return; const was = p.nova; p.nova -= dt;
-    if (!p.alive || p.hp <= 0 || p.crabs[p.cur] !== 'lumen' || was > NOVA.fire && p.stag > 0) { p.nova = 0; return; }
-    if (p.nova > NOVA.fire) { const m = p.muzzle; if (Math.random() < 0.7) CC.fx.sparks(m.x + rnd(-1.4, 1.4), m.y + rnd(-0.6, 1.4), m.z + rnd(-1.4, 1.4), 1, 0xfff0b0); return; }
-    if (was > NOVA.fire) { snd('bigboom', p.pos.x, p.pos.y, p.pos.z, 1, 1.3); CC.post.shock(p.pos.x, p.pos.y + 0.7, p.pos.z, 6); }
+    if (!(p.nova > 0)) return; const was = p.nova; p.nova -= dt; p.novaT = (p.novaT || 0) + dt;
+    if (!p.alive || p.hp <= 0 || p.crabs[p.cur] !== 'lumen') { p.nova = 0; return; }
+    for (const q of CC.targets()) if (!q.isRemote && !q.boss && q !== p && q.alive && !CC.ally(p.id, q) && (q.isHuman ? q.side : q.id) !== p.id && inCone(p, q.pos.x, q.pos.z, 0)) q.slowT = Math.max(q.slowT || 0, 0.15); // the light is heavy
+    if (p.nova > NOVA.fire) {
+      const m = p.muzzle, g = 1 - (p.nova - NOVA.fire) / NOVA.charge; CC.fx.shake(0.04 + g * g * 0.3); if (Math.floor(p.novaT * (1 + g * 3)) !== Math.floor((p.novaT - dt) * (1 + g * 3))) { snd('wave', p.pos.x, p.pos.y, p.pos.z, 0.5 + g * 0.5, 0.5 + g * 1.5); CC.post.shock(p.pos.x, p.pos.y + 1.5, p.pos.z, 3 + g * 5); }
+      if (Math.random() < 0.25 + g * 0.5) { const a = rnd(0, 6.28), R = 3 + g * 3; CC.fx.flame(v.set(m.x + Math.cos(a) * R, m.y + rnd(-0.5, 3), m.z + Math.sin(a) * R), w.set(-Math.cos(a) * R * 2.2, 1.5, -Math.sin(a) * R * 2.2), 0.7); } if (Math.random() < 0.8) CC.fx.sparks(m.x + rnd(-3, 3), m.y + rnd(0, 4), m.z + rnd(-3, 3), 3, g > 0.5 ? 0xff7a2a : 0xfff0b0); return;
+    }
+    if (was > NOVA.fire) { snd('bigboom', p.pos.x, p.pos.y, p.pos.z, 1, 0.5); snd('thunder', p.pos.x, p.pos.y, p.pos.z, 1, 0.5); CC.post.shock(p.pos.x, p.pos.y + 0.7, p.pos.z, 14); CC.fx.shake(1); CC.world.melt(p.pos.x, p.pos.z, 2, 0.1); }
     p.altGlow = 1; if (p.isRemote || p.novaN >= NOVA.pulses || NOVA.fire - p.nova < p.novaN * NOVA.fire / NOVA.pulses) return;
-    p.novaN++; CC.eye(p, eye); CC.aim(p, dir); const r = n => +n.toFixed(3); K.act(p, 'ray', { o: [r(eye.x + dir.x * 0.9), r(eye.y + dir.y * 0.9), r(eye.z + dir.z * 0.9)], d: [r(dir.x), r(dir.y), r(dir.z)] });
-    if (!p.onGround) { p.vel.x -= dir.x * 1.5; p.vel.z -= dir.z * 1.5; }
+    p.novaN++; CC.eye(p, eye); const r = n => +n.toFixed(3), d = p.novaD; K.act(p, 'ray', { o: [r(eye.x + d[0] * 0.9), r(eye.y + d[1] * 0.9), r(eye.z + d[2] * 0.9)], d: d.map(r), k: p.novaN === NOVA.pulses ? 1 : 0 });
   }
 
   // Light bounces off steel and ice, and each bounce leans towards a rival it can see
@@ -222,7 +243,7 @@
   function inst(g, mat, max) { const m = new THREE.InstancedMesh(g, mat, max); m.max = max; m.frustumCulled = false; m.setColorAt(0, col); CC.scene.add(m); return m; }
   function put(n, x, y, z, s, yaw, roll, hop, c) { o.position.set(x, y, z); o.rotation.set(roll, yaw, hop, 'YXZ'); o.scale.setScalar(s); o.updateMatrix(); mini.setMatrixAt(n, o.matrix); mini.setColorAt(n, lin(c)); }
   function sync() {
-    if (!mini) { const cube = new THREE.BoxGeometry(1, 1, 1); mini = inst(tiny(), tinyMat(), MAX + 20); glow = inst(cube, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), 500); solid = inst(cube, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 1100); mini.castShadow = solid.castShadow = mini.receiveShadow = solid.receiveShadow = true; }
+    if (!mini) { const cube = new THREE.BoxGeometry(1, 1, 1); mini = inst(tiny(), tinyMat(), MAX + 20); glow = inst(cube, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), 1200); solid = inst(cube, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 1100); mini.castShadow = solid.castShadow = mini.receiveShadow = solid.receiveShadow = true; }
     let n = 0; nG = nS = 0; const T = CC.time;
     for (const m of minis) { const st = Math.sin(T * 22 + m.ph) * m.walk; put(n++, m.x, m.y + Math.abs(st) * 0.07, m.z, m.s * Math.min(1, m.life * 2), m.yaw, m.roll || 0, st * 0.14 + (m.stun > 0 && !m.air ? Math.sin(T * 9 + m.ph) * 0.35 : 0), m.burn > 0 ? '#8a4a34' : m.c); }
     for (const f of flying) { const s = f.s.pos; if (f.tag === 'bop' && n < mini.max) put(n++, s.x, s.y - 0.2, s.z, 1.15, T * 9, T * 14, 0, f.c);  }
@@ -234,11 +255,30 @@
     for (const q of whips) { // a sweeping vine with a flower on the end
       const k = q.t / 0.2, yaw = Math.atan2(q.d[0], q.d[2]), m = q.p.muzzle; for (let i = 1; i <= 9; i++) { const r = i * 0.46, a = yaw + q.s * ((k - 0.5) * 2.2 - i * 0.06), x = m.x + Math.sin(a) * r, z = m.z + Math.cos(a) * r, y = m.y + q.d[1] * r + Math.sin(i * 0.7) * 0.15; if (i < 9) box(solid, x, y, z, 0.17, 0.17, 0.5, i & 1 ? '#4f8f5c' : '#6fb27c', a); else { box(solid, x, y, z, 0.62, 0.2, 0.62, '#f58fb0', a); box(glow, x, y, z, 0.26, 0.3, 0.26, '#ffe48a', a); } }
     }
-    for (const p of CC.players) if (p.nova > 0 && p.alive) { const c = CC.clamp((NOVA.charge + NOVA.fire - p.nova) / NOVA.charge, 0, 1), m = p.muzzle, k = 0.2 + c * 1.1 + Math.sin(T * 40) * 0.05; for (let i = 0; i < 3; i++) box(glow, m.x, m.y + 0.15, m.z, k * (1 - i * 0.2), k * (1 - i * 0.2), k * (1 - i * 0.2), i ? '#fff8dc' : '#ffc94f', T * (3 + i * 2), T * 2 + i); }
-    for (const q of novas) { v.copy(q.b).sub(q.a); const l = v.length(); if (l < 0.1) continue; const k = Math.min(1, q.t * 7), W2 = [[2.1, '#ffb52e'], [1.4, '#ffe07a'], [0.7, '#ffffff']]; for (const [wd, c] of W2) { if (nG >= glow.max) break; o.position.copy(q.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(q.b); o.rotateZ(T * 9 + wd); const s = wd * k * (1 + Math.sin(T * 70 + wd) * 0.12); o.scale.set(s, s, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin(c)); } }
+    for (const p of CC.players) if (p.nova > 0 && p.alive && p.novaD) {
+      const c = CC.clamp((NOVA.charge + NOVA.fire - p.nova) / NOVA.charge, 0, 1), m = p.muzzle, k = 0.3 + c * c * 2.9 + Math.sin(T * 40) * 0.08 * (1 + c), up = 0.4 + c * 4.2; for (let i = 0; i < 4; i++) box(glow, m.x, m.y + up, m.z, k * (1 - i * 0.2), k * (1 - i * 0.2), k * (1 - i * 0.2), ['#d9261a', '#ff7a1e', '#ffc94f', '#fff8dc'][i], T * (2 + i * 2) * (1 + c), T * 2 + i); // a small sun
+      if (p.nova < NOVA.fire * 0.4) continue; const W = CC.world, l = Math.hypot(p.novaD[0], p.novaD[2]) || 1, fx = p.novaD[0] / l, fz = p.novaD[2] / l, yaw = Math.atan2(fx, fz), hot = 0.5 + 0.5 * Math.sin(T * (5 + c * 16)); // the ground it is about to burn, on both screens
+      const spot = (s, a, w1, l1, h, col) => { const x = p.pos.x + fx * s + fz * a, z = p.pos.z + fz * s - fx * a; if (CC.inside(x, z, 0)) box(glow, x, W.surface(x, z) + h * 0.5 + 0.08, z, w1, h, l1, col, yaw); };
+      for (let s = 1.5; s < NOVA.range; s += 1.7) for (const e of [-1, 1]) spot(s, e * wide(s), 0.3, 1.3, 0.18 + c * 0.9 * (0.6 + 0.4 * Math.sin(T * 9 - s * 0.6)), hot > 0.5 ? '#ff3a1e' : '#ff8a3a');
+      for (let i = 0; i < 4; i++) { const s = ((T * (7 + c * 14) + i * NOVA.range / 4) % NOVA.range) + 1, R = wide(s); for (let a = -R + 0.6; a < R; a += 1.5) spot(s, a, 1.1, 0.35, 0.1, '#ff5a2c'); }
+    }
+    for (const q of novas) { const k = Math.min(1, q.t * 6); // a widening cone of boxes
+      for (let s = 0.6; s < q.far; ) { const step = Math.max(1.6, wide(s) * 0.8), mid = s + step / 2, R = wide(mid) * (1 + Math.sin(T * 50 - mid) * 0.07) * k; if (nG + 6 >= glow.max) break;
+        for (const [e, c, u] of [[1, '#d9261a', 0], [1, '#c41f16', 0.785], [0.8, '#ff6a1e', 0.4], [0.55, '#ffc23a', 0], [0.28, '#ffffff', 0.4]]) { o.position.copy(q.a).addScaledVector(q.f, mid); o.up.set(0, 1, 0); o.lookAt(v.copy(q.a).addScaledVector(q.f, q.far + 9)); o.rotateZ(T * (6 - e * 3) + mid * 0.25 + u); const S = R * 1.55 * e; o.scale.set(S, S, step * 1.06); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin(c)); } s += step; } }
     for (const b of beams) { if (nG >= glow.max) break; v.copy(b.b).sub(b.a); const l = v.length(); if (l < 0.05) continue; o.position.copy(b.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(b.b); const q = b.w * (1 + Math.sin(T * 60) * 0.25); o.scale.set(q, q, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin('#fff6cf')); }
     mini.count = n; glow.count = nG; solid.count = nS; for (const m of [mini, glow, solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  function reset() { minis = []; offT = null; flying = []; chords = []; drops = []; brambles = []; whips = []; novas = []; beams = []; settled = false; cheer = 0; }
+  function reset() { minis = []; offT = null; flying = []; chords = []; drops = []; brambles = []; whips = []; novas = []; beams = []; doom = 0; settled = false; cheer = 0; }
+  // While one is charging or firing, the whole sky goes dark and red
+  let sky = null, night = null, warn = null, said = '';
+  CC.doom = dt => {
+    let want = 0; for (const p of CC.players) if (p.nova > 0 && p.alive) want = Math.max(want, p.nova > NOVA.fire ? 0.75 * (1 - (p.nova - NOVA.fire) / NOVA.charge) : 1);
+    doom += (want - doom) * Math.min(1, dt * (want > doom ? 6 : 1.3)); if (!sky) { sky = document.createElement('div'); sky.id = 'doom'; sky.setAttribute('aria-hidden', 'true'); document.body.insertBefore(sky, document.getElementById('hud')); }
+    sky.style.opacity = doom < 0.01 ? 0 : doom.toFixed(3);
+    if (!night) { night = document.createElement('div'); night.id = 'blackout'; night.setAttribute('aria-hidden', 'true'); document.body.insertBefore(night, document.getElementById('hud')); }
+    night.style.opacity = CC.me && CC.me.dizzy > 0 && CC.state === 'play' ? Math.min(1, CC.me.dizzy * 2).toFixed(2) : 0; if (!warn) { warn = document.createElement('div'); warn.id = 'zone'; warn.setAttribute('role', 'alert'); document.body.appendChild(warn); }
+    const me = CC.me, by = me && CC.state === 'play' ? CC.players.find(p => p !== me && p.nova > 0 && !CC.ally(p.id, me)) : null, you = by && !me.out && me.hp > 0 && inCone(by, me.pos.x, me.pos.z, me.radius), them = by && me.human && me.human.alive && inCone(by, me.human.pos.x, me.human.pos.z, 0.7);
+    const say = you ? 'BLAST ZONE. RUN!' : them ? 'YOUR TRAINER IS IN THE BLAST ZONE!' : ''; if (say !== said) { said = say; warn.textContent = say; warn.className = say ? 'on' : ''; } return doom;
+  };
   CC.pals = { step, sync, reset, beam, cook, fry, match, tiny, tinyMat, TINTS, lin, count: () => minis.length, army };
 })();

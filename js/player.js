@@ -181,14 +181,15 @@ window.CC = window.CC || {};
       }
     }
 
+    if (p.nova > 0 && p.novaD) { I.mx = I.mz = 0; I.jump = false; p.yaw = Math.atan2(-p.novaD[0], -p.novaD[2]); p.pitch = Math.asin(p.novaD[1]); }
     if (p.alive) {
       const slow = (p.shock > 0 ? 0.55 : 1) * (p.chill > 0 ? 0.6 : 1) * (1 - 0.45 * CC.clamp(sub / 1.2, 0, 1)) * (p.magnet ? 0.8 : 1) * (p.swapWait > 0 ? 0.35 : 1) * (p.stag > 0 ? 0.25 : p.slowT > 0 ? 0.75 : 1) * (p.hold ? 0.85 : 1) * (p.nova > 0 ? 0.2 : 1) * p.slowK;
       const ice = p.onGround && !p.boss ? CC.combos.iceAt(p.pos.x, p.pos.z) : 0; // ice is quick, a frozen ravine much quicker
-      const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow * (ice === 2 ? 1.9 : ice ? 1.4 : 1);
+      const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow * (ice === 2 ? 1.9 : ice ? 1.4 : 1) * (p.grease > 0 ? 1.55 : 1);
       if (ice === 2 && Math.random() < 0.25 && p.vel.lengthSq() > 60) CC.fx.dust(p.pos.x, p.pos.y + 0.3, p.pos.z, 1, 0xe9fbff);
       let mx = I.mx, mz = I.mz;
       const m = Math.hypot(mx, mz);
-      if (m > 1) { mx /= m; mz /= m; }
+      if (m > 1) { mx /= m; mz /= m; } if (p.dizzy > 0 && !p.boss) { mx = -mx; mz = -mz; }
       const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
       let tx = (cy * mx - sy * mz) * top, tz = (-sy * mx - cy * mz) * top;
       if (p.onGround) { // steep walls of a crack are slow to climb

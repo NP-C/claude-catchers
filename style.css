@@ -351,6 +351,12 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
 @media (pointer:coarse) and (orientation:portrait){#hud.boss #rival-who{font-size:20px}#hud.boss #vitals,#hud.boss #attacks{top:146px}#hud.boss #slots{top:306px}}
 
 /* the air glows when a lot is on fire */
+#doom{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:linear-gradient(rgba(120,6,0,.82),rgba(170,24,0,.5) 40%,rgba(90,8,0,.42)),radial-gradient(ellipse at center,transparent 35%,rgba(40,0,0,.6))}
+#zone{position:fixed;left:50%;top:27%;transform:translateX(-50%);z-index:6;pointer-events:none;opacity:0;font:400 clamp(24px,4.6vw,48px)/1.1 var(--display);color:#fff;text-align:center;text-shadow:0 0 18px #ff2a10,0 2px 0 #7a0a00;max-width:92vw}
+#zone.on{opacity:1;animation:zone .45s ease-in-out infinite alternate}
+@keyframes zone{from{opacity:.65}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#zone.on{animation:none}}
+#blackout{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 52%,rgba(20,12,40,.25) 0,rgba(14,8,30,.9) 26%,#0b0618 60%)}
 #heat{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:linear-gradient(rgba(255,96,20,.26),rgba(255,70,10,.07) 55%,rgba(120,20,0,.2)),radial-gradient(ellipse at center,transparent 45%,rgba(190,40,0,.42))}
 
 /* ---- the title sits beside a live 3D scene ---- */

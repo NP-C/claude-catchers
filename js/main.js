@@ -169,7 +169,7 @@ window.CC = window.CC || {};
   });
   addEventListener('wheel', e => { if (playing()) wheel = e.deltaY > 0 ? 1 : -1; }, { passive: true });
   function look(dx, dy, k) {
-    dx = CC.clamp(dx, -300, 300); dy = CC.clamp(dy, -300, 300);
+    dx = CC.clamp(dx, -300, 300); dy = CC.clamp(dy, -300, 300); if (CC.me && CC.me.nova > 0) return; // a Supernova locks your aim
     cam.yaw -= dx * k * CC.settings.sens; cam.pitch = CC.clamp(cam.pitch - dy * k * CC.settings.sens, -1.5, 1.5);
   }
   const K = (...a) => a.some(k => keys[k]) ? 1 : 0;
@@ -294,7 +294,7 @@ window.CC = window.CC || {};
       const cp = Math.cos(cam.pitch); v2.set(-Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp);
       if (fp && !p.out) CC.eye(p, C.position);
       else { // pull back until something is in the way
-        pivot(p, C.position); v4.copy(v2).negate(); let r = p.out ? 6.5 : 4.3;
+        pivot(p, C.position); v4.copy(v2).negate(); let r = p.out ? 6.5 : p.nova > 0 ? 8.5 : 4.3;
         const h = CC.bodies.raycast(C.position, v4, r + 0.3), g = CC.world.raycast(C.position, v4, r + 0.3);
         if (h && !(h.body && h.body.r < 0.5)) r = Math.min(r, h.t - 0.3); if (g) r = Math.min(r, g.t - 0.3);
         r = Math.max(0.3, r); camR = r < camR ? r : CC.lerp(camR, r, 1 - Math.exp(-6 * dt)); C.position.addScaledVector(v4, camR);
@@ -313,8 +313,8 @@ window.CC = window.CC || {};
       eyeY = null;
     }
     CC.fx.sync(dt); if (CC.me) CC.ui.sync(dt);
-    const o = CC.world.mood(); o.hot = CC.weapons.tornadoes().map(w => ({ x: w.x, y: CC.world.surface(w.x, w.z) + 3, z: w.z })); o.hurt = CC.me ? Math.max(0, Math.min(1, CC.me.hurtGlow || 0)) : 0;
-    CC.post.render(CC.scene, C, dt, o);
+    const o = CC.world.mood(), doom = CC.doom(dt); if (doom > 0.01) { o.heat = Math.max(o.heat, doom); o.rays *= 1 - doom; o.glow += doom * 0.5; } o.hot = CC.weapons.tornadoes().map(w => ({ x: w.x, y: CC.world.surface(w.x, w.z) + 3, z: w.z })); o.hurt = CC.me ? Math.max(0, Math.min(1, CC.me.hurtGlow || 0)) : 0;
+    CC.tricks.view(CC.renderer, CC.scene, C); CC.post.render(CC.scene, C, dt, o);
   }
   let camR = 4.3, eyeY = null, lastQ = 'high';
 

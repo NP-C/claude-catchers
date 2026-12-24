@@ -60,12 +60,12 @@ window.CC = window.CC || {};
     bloom: [W('bloom', false, { kind: 'direct', min: 0, range: 3.9, need: 10 }),
             W('bloom', true, { kind: 'strike', delay: 0.3, min: 0, range: 24, need: 34 })],
     lumen: [W('lumen', false, { kind: 'direct', min: 0, range: 26, hold: true, need: 12 }),
-            W('lumen', true, { kind: 'direct', min: 4, range: 26, need: 70 })],
+            W('lumen', true, { kind: 'direct', min: 7, range: 34, need: 85 })],
     warp: [W('warp', false, { kind: 'arc', ball: 'bolt', min: 0, range: 26, need: 12 }), W('warp', true, { kind: 'strike', delay: 0.1, min: 3, range: 22, need: 28 })],
     slick: [W('slick', false, { kind: 'arc', ball: 'glob', min: 0, range: 22, need: 12 }), W('slick', true, { kind: 'strike', delay: 0.5, min: 3, range: 24, need: 36 })],
     jelly: [W('jelly', false, { kind: 'arc', ball: 'bouncer', min: 0, range: 24, need: 12 }), W('jelly', true, { kind: 'strike', delay: 0.1, min: 0, range: 20, need: 30 })],
-    shade: [W('shade', false, { kind: 'arc', ball: 'dark', min: 0, range: 26, need: 12 }), W('shade', true, { kind: 'direct', min: 3, range: 24, need: 32 })],
-    comet: [W('comet', false, { kind: 'arc', ball: 'star', min: 0, range: 30, need: 12 }), W('comet', true, { kind: 'strike', delay: 1.2, min: 6, range: 25, need: 44 })]
+    shade: [W('shade', false, { kind: 'arc', ball: 'dark', min: 0, range: 26, need: 12 }), W('shade', true, { kind: 'direct', min: 1, range: 8, need: 22 })],
+    comet: [W('comet', false, { kind: 'arc', ball: 'star', min: 0, range: 30, need: 12 }), W('comet', true, { kind: 'strike', delay: 1.7, min: 10, range: 30, need: 60 })]
   };
   var PREF = { ember: 6, tide: 10, fault: 14, volt: 14, alka: 14, magna: 20, rime: 14, gale: 9, orbit: 15, tempo: 16, haiku: 14, sonnet: 8, bloom: 2.6, lumen: 16, warp: 13, slick: 12, jelly: 11, shade: 12, comet: 16 };
 
@@ -431,7 +431,7 @@ window.CC = window.CC || {};
     var hu = p.human;
     if (hu && hu.alive && k !== SKILL.easy) {
       var hx = hu.pos.x - p.pos.x, hz = hu.pos.z - p.pos.z, hl = Math.hypot(hx, hz) || 1, al = (-Math.sin(p.yaw) * hx - Math.cos(p.yaw) * hz);
-      var near = w.ball === 'nitro' || w.ball === 'sodium' || w.ball === 'frost' || w.crab === 'sonnet' && w.alt ? 5.5 : w.crab === 'orbit' && w.alt || w.crab === 'bloom' && w.alt ? 5 : w.crab === 'comet' && w.alt ? 6 : 0;
+      var near = w.ball === 'nitro' || w.ball === 'sodium' || w.ball === 'frost' || w.crab === 'sonnet' && w.alt ? 5.5 : w.crab === 'orbit' && w.alt || w.crab === 'bloom' && w.alt ? 5 : w.crab === 'comet' && w.alt ? 10 : 0;
       if (hl < d + 1 && al > 0 && Math.sqrt(Math.max(0, hl * hl - al * al)) < 1.1 || near && Math.hypot(hu.pos.x - e.pos.x, hu.pos.z - e.pos.z) < near || near && w.crab === 'sonnet' && hl < 8) { S.weapon = null; S.pause = 0.25; S.strafeT = Math.min(S.strafeT, 0.2); return; }
     }
 
@@ -692,6 +692,7 @@ window.CC = window.CC || {};
     if (S.steerJump && p.onGround) S.jumpHold = Math.max(S.jumpHold, 0.12);
     if (S.jumpHold > 0) { S.jumpHold -= dt; i.jump = true; }
     if (S.steerJump) sprint = true;
+    var away = CC.dodge(p); if (away) { S.moveX = away.x; S.moveZ = away.z; sprint = true; }
 
     var sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
     i.mz = clamp(S.moveX * -sy + S.moveZ * -cy, -1, 1);

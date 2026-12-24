@@ -396,6 +396,7 @@ window.CC = window.CC || {};
     const I = p.input, id = p.crabs[p.cur] || p.crabs[0], def = CC.crabById[id];
     if (!def) return;
     const cd = p.cds[id] || (p.cds[id] = [0, 0]);
+    if (p.nova > 0) { I.fire = I.alt = I.grab = I.net = false; I.swap = -1; }
     const fast = p.boost > 0 ? 2 : 1; // Overclock: everything reloads twice as fast, except Overclock itself
     for (const k in p.cds) { p.cds[k][0] = Math.max(0, p.cds[k][0] - dt * fast); p.cds[k][1] = Math.max(0, p.cds[k][1] - dt * (k === 'tempo' ? 1 : fast)); }
     p.cool.primary = def.primary.cooldown ? cd[0] / def.primary.cooldown : 0;
@@ -460,7 +461,7 @@ window.CC = window.CC || {};
       const h = trace(eye, dir, type === 'strike' ? 45 : 26, p, 0.3, true);
       CC.keepIn(h); m.at = [h.x, h.y, h.z].map(n => +n.toFixed(2)); delete m.o; delete m.d;
     } else if (type !== 'arc') { // lobbed: aim slightly up so the crosshair is honest up close
-      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'chord' || type === 'swap' || type === 'dark' || type === 'star' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
+      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'chord' || type === 'dash' || type === 'dark' || type === 'star' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
     }
     act(p, type, m);
   }
@@ -719,7 +720,7 @@ window.CC = window.CC || {};
       if (p.alive && p.hp > 0 && Math.random() < 0.35) CC.fx.sparks(p.pos.x + (Math.random() - 0.5), p.pos.y + 0.3 + Math.random() * 0.7, p.pos.z + (Math.random() - 0.5), 1, Math.random() < 0.5 ? 0xffe9a8 : 0xff6fa8);
       if (p === CC.me && p.boost <= 0) CC.ui.toast('Overclock is over');
     }
-    for (const s of CC.bodies.list) if (s.tag === 'slug' && s.alive && !CC.inside(s.pos.x, s.pos.z, 0.6)) { // balls stay in the arena
+    for (const s of CC.bodies.list) if ((s.tag === 'slug' || s.tag === 'ball') && s.alive && !CC.inside(s.pos.x, s.pos.z, 0.6)) { // balls stay in the arena
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }

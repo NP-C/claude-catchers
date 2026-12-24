@@ -106,6 +106,7 @@ window.CC = window.CC || {};
     }
     if (h.owner.out) { let bd = 1e9; for (const w of CC.wild) if (w.alive) { const k = Math.hypot(w.x - h.pos.x, w.z - h.pos.z) + (w.tired ? 0 : 3); if (k < bd) { bd = k; h.gx = w.x + w.dx * 1.2; h.gz = w.z + w.dz * 1.2; } } } // chase down another crab, a tired one if possible
     if (foe.boss) survive(h, foe, dt);
+    { const e = CC.dodge(h); if (e) { if (!(h.flee > 0)) say(h, 'dodge'); h.flee = 0.2; h.ex = e.x; h.ez = e.z; } }
     // sidestep what is flying at them, though not every time
     if (h.side1 <= 0) for (const b of CC.bodies.list) {
       if (!b.alive || b.owner !== foe.id || b.dodged === h.id) continue;
