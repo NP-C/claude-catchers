@@ -1,4 +1,4 @@
-// Tiny Clawds that live in every arena, and the attacks of Haiku, Sonnet, Bloom and Lumen.
+// Tiny Clawds that live in every arena, and the attacks of Haiku, Bloom and Lumen.
 (function () {
   'use strict';
   const CC = window.CC, K = CC.weapons.kit, { DO, trace, D, shove, delayed, snd } = K;
@@ -6,7 +6,7 @@
   const v = new THREE.Vector3(), w = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), o = new THREE.Object3D(), col = new THREE.Color();
   const rnd = (a, b) => a + Math.random() * (b - a), H = n => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
   const lins = {}, lin = c => lins[c] || (lins[c] = new THREE.Color(c).convertSRGBToLinear());
-  let minis = [], flying = [], chords = [], drops = [], brambles = [], whips = [], novas = [], beams = [], geo, mini, glow, solid, nG = 0, nS = 0, cheer = 0;
+  let minis = [], flying = [], brambles = [], whips = [], novas = [], beams = [], geo, mini, glow, solid, nG = 0, nS = 0, cheer = 0;
 
   /* ---------- the tiny Clawd ---------- */
   function tiny() { // white, so each one can be tinted; the eyes stay dark
@@ -115,17 +115,6 @@
       const n = 10; snd('catch', m.o[0], m.o[1], m.o[2], 1, 1.4); CC.fx.catchRing(m.o[0], m.o[1] + 0.4, m.o[2], 0xf0a58a);
       for (let i = 0; i < n; i++) { const a = i / n * 6.28; add({ x: m.o[0] + Math.cos(a) * 0.9, z: m.o[2] + Math.sin(a) * 0.9, y: m.o[1] + 0.3, vx: m.d[0] * 5 + Math.cos(a) * 2, vz: m.d[2] * 5 + Math.sin(a) * 2, vy: rnd(4, 7), air: true, spin: 6, p }); }
     },
-    chord(p, m) {
-      chords.push({ o: m.o, d: m.d, t: 0 }); snd('clang', m.o[0], m.o[1], m.o[2], 0.5, 0.7 + (K.beat = ((K.beat || 0) + 1) % 4) * 0.22);
-      const at = new THREE.Vector3().fromArray(m.o);
-      for (const q of CC.marks(p)) {
-        if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(at); const l = v.length() || 1; if (l > 13) continue; v.multiplyScalar(1 / l); if (v.x * m.d[0] + v.y * m.d[1] + v.z * m.d[2] < 0.9 - 0.25 / l) continue;
-        const h = trace(at, v.clone(), l + 0.5, p, 0.15); if (h.kind !== 'player' || h.player !== q) continue;
-        CC.damage(q, D('sonnet', 0) * CC.clamp(1.25 - l / 22, 0.6, 1.1), { owner: p.id, kind: 'sound', x: m.o[0], y: m.o[1], z: m.o[2] }); shove(q, m.d, q.isHuman ? 2 : 5, 1);
-      }
-      const x = m.o[0] + m.d[0] * 5, y = m.o[1] + m.d[1] * 5, z = m.o[2] + m.d[2] * 5; launch(m.o[0] + m.d[0] * 3.5, m.o[1] + m.d[1] * 3.5, m.o[2] + m.d[2] * 3.5, 4, 5, p.id, 4, p.id); CC.combos.shatter(x, z, 2.4); CC.world.douse(x, z, 1.4); CC.env.by(p.id); CC.bodies.blast(x, y, z, 3.2, 70); CC.env.by(null);
-    },
-    drop(p, m) { const x = m.o[0] - m.d[0] * 1.6, z = m.o[2] - m.d[2] * 1.6, y = CC.world.surface(x, z); drops.push({ p, x, z, y, t: 0, hit: {} }); snd('bigboom', x, y, z, 0.8, 0.55); CC.post.shock(x, y + 0.5, z, 6); CC.env.by(p.id); CC.bodies.blast(x, y - 0.5, z, 8, 170); CC.env.by(null); CC.fx.shake(0.3); },
     whip(p, m) { // Bloom fights up close: it lunges and lashes everything in front of it
       snd('throw', m.o[0], m.o[1], m.o[2], 0.8, 1.5); whips.push({ p, d: m.d, t: 0, s: (K.lash = -(K.lash || 1)) }); const at = new THREE.Vector3().fromArray(m.o); let got = 0;
       for (const q of CC.marks(p)) {
@@ -222,13 +211,7 @@
       if (!b.alive || b.vel.lengthSq() < 80) continue; for (const m of minis) if (m.p && m.p.id !== b.owner && Math.abs(m.x - b.pos.x) < 0.65 && Math.abs(m.z - b.pos.z) < 0.65 && Math.abs(m.y + 0.3 - b.pos.y) < 0.8) hurt(m, 2, b.owner);
     }
     minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
-    chords = chords.filter(c => (c.t += dt) < 0.42); beams = beams.filter(b => (b.t -= dt) > 0);
-    drops = drops.filter(q => {
-      q.t += dt; const r = q.t * 15; for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; CC.world.douse(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 1.2); }
-      for (const f of CC.marks(q.p)) { if (!f.alive || f.hp <= 0 || q.hit[f.id]) continue; const dx = f.pos.x - q.x, dz = f.pos.z - q.z, l = Math.hypot(dx, dz) || 1; if (Math.abs(l - r) > 1 || f.pos.y > CC.world.surface(f.pos.x, f.pos.z) + 1) continue; // jump over it
-        q.hit[f.id] = 1; CC.damage(f, D('sonnet', 1) * CC.clamp(1.2 - l / 24, 0.6, 1.1), { owner: q.p.id, kind: 'sound', x: q.x, y: q.y, z: q.z }); shove(f, [dx / l, 0, dz / l], f.isHuman ? 2 : 6, f.isHuman ? 1 : 7.5); }
-      if (!q.mid && r > 6) { q.mid = 1; launch(q.x, q.y, q.z, 11, 6, q.p.id, 2.3, q.p.id); CC.combos.shatter(q.x, q.z, 9); } return r < 12;
-    });
+    beams = beams.filter(b => (b.t -= dt) > 0);
     brambles = brambles.filter(b => {
       b.t += dt; const g = Math.min(1, b.t * 2.2), R = b.R * g, id = b.p.id;
       for (const f of CC.marks(b.p)) if (f.alive && f.hp > 0 && Math.hypot(f.pos.x - b.x, f.pos.z - b.z) < R && f.pos.y < CC.world.surface(f.pos.x, f.pos.z) + 1.1) { CC.damage(f, D('bloom', 1) / 3 * dt, { owner: id, kind: 'plant', x: b.x, y: 0, z: b.z }); if (!f.isRemote) { f.slowT = Math.max(f.slowT || 0, 0.3); f.vel.x *= 1 - 2.5 * dt; f.vel.z *= 1 - 2.5 * dt; } }
@@ -247,8 +230,6 @@
     let n = 0; nG = nS = 0; const T = CC.time;
     for (const m of minis) { const st = Math.sin(T * 22 + m.ph) * m.walk; put(n++, m.x, m.y + Math.abs(st) * 0.07, m.z, m.s * Math.min(1, m.life * 2), m.yaw, m.roll || 0, st * 0.14 + (m.stun > 0 && !m.air ? Math.sin(T * 9 + m.ph) * 0.35 : 0), m.burn > 0 ? '#8a4a34' : m.c); }
     for (const f of flying) { const s = f.s.pos; if (f.tag === 'bop' && n < mini.max) put(n++, s.x, s.y - 0.2, s.z, 1.15, T * 9, T * 14, 0, f.c);  }
-    for (const c of chords) { const k = c.t / 0.42, r = 0.4 + k * 2.6, at = v.fromArray(c.o).addScaledVector(w.fromArray(c.d), 1 + k * 11), l = Math.hypot(c.d[0], c.d[2]) || 1, sx = c.d[2] / l, sz = -c.d[0] / l, s = 0.2 * (1 - k * 0.5); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; box(glow, at.x + sx * Math.cos(a) * r, at.y + Math.sin(a) * r, at.z + sz * Math.cos(a) * r, s, s, s, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
-    for (const q of drops) { const r = q.t * 15, N = 44; for (let i = 0; i < N; i++) { const a = i / N * 6.28, x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (!CC.inside(x, z)) continue; const h = 0.5 + 0.7 * Math.abs(Math.sin(i * 2.4 + T * 20)); box(glow, x, CC.world.surface(x, z) + h / 2, z, 0.34, h, 0.34, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
     for (const b of brambles) { const g = Math.min(1, b.t * 2.2) * Math.min(1, (8.5 - b.t) * 1.5), N = b.R > 5 ? 44 : 28; for (let i = 0; i < N; i++) { const a = i * 2.4 + b.k, r = b.R * Math.sqrt((i + 0.5) / N), tall = (0.6 + H(i + b.k) * 0.9) * g, ln = H(i * 3 + b.k) * 6.28; let x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, y = CC.world.surface(x, z);
       for (let j = 0; j < 4; j++) { box(solid, x, y + tall * 0.125, z, 0.2 - j * 0.03, tall * 0.3, 0.2 - j * 0.03, b.fire ? (j & 1 ? '#3a2a22' : '#5a3a28') : j & 1 ? '#4f8f5c' : '#6fb27c', ln); y += tall * 0.25; x += Math.cos(ln + Math.sin(T * 2 + i) * 0.4) * 0.13 * j; z += Math.sin(ln + Math.sin(T * 2 + i) * 0.4) * 0.13 * j; }
       if (i % 3 === 0 && !b.fire) { box(solid, x, y, z, 0.34 * g, 0.12, 0.34 * g, '#f58fb0', ln); box(solid, x, y + 0.07, z, 0.14 * g, 0.12, 0.14 * g, '#ffe48a', ln); } } }
@@ -268,7 +249,7 @@
     for (const b of beams) { if (nG >= glow.max) break; v.copy(b.b).sub(b.a); const l = v.length(); if (l < 0.05) continue; o.position.copy(b.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(b.b); const q = b.w * (1 + Math.sin(T * 60) * 0.25); o.scale.set(q, q, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin('#fff6cf')); }
     mini.count = n; glow.count = nG; solid.count = nS; for (const m of [mini, glow, solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  function reset() { minis = []; offT = null; flying = []; chords = []; drops = []; brambles = []; whips = []; novas = []; beams = []; doom = 0; settled = false; cheer = 0; }
+  function reset() { minis = []; offT = null; flying = []; brambles = []; whips = []; novas = []; beams = []; doom = 0; settled = false; cheer = 0; }
   // While one is charging or firing, the whole sky goes dark and red
   let white = 0, flare = null, sky = null, night = null, warn = null, said = '';
   CC.glare = () => white;
@@ -283,5 +264,5 @@
     const me = CC.me, by = me && CC.state === 'play' ? CC.players.find(p => p !== me && p.nova > 0 && !CC.ally(p.id, me)) : null, you = by && !me.out && me.hp > 0 && inCone(by, me.pos.x, me.pos.z, me.radius), them = by && me.human && me.human.alive && inCone(by, me.human.pos.x, me.human.pos.z, 0.7);
     const say = you ? 'BLAST ZONE. RUN!' : them ? 'YOUR TRAINER IS IN THE BLAST ZONE!' : ''; if (say !== said) { said = say; warn.textContent = say; warn.className = say ? 'on' : ''; } return doom;
   };
-  CC.pals = { step, sync, reset, beam, cook, fry, match, tiny, tinyMat, TINTS, lin, count: () => minis.length, army };
+  CC.pals = { step, sync, reset, beam, cook, fry, match, tiny, tinyMat, TINTS, lin, launch, count: () => minis.length, army };
 })();

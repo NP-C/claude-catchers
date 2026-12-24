@@ -6,7 +6,7 @@ window.CC = window.CC || {};
 
   CC.spawns = [{ x: 0, z: 25, yaw: 0 }, { x: 0, z: -25, yaw: Math.PI }];
 
-  var MAX_BODIES = 260, MAX_BLOCKS = 520, VMAX = 80, WMAX = 30;
+  var MAX_BODIES = 460, MAX_BLOCKS = 520, VMAX = 80, WMAX = 30;
   var ITER = 10, POS_ITER = 4, SLOP = 0.01, MARGIN = 0.004, BLOCK_SIZE = 1.5;
   var STEP_DT = 1 / 60;
 
@@ -562,6 +562,7 @@ window.CC = window.CC || {};
     var best = max, obj = null, nx = 0, ny = 0, nz = 0, i, n = list.length + blocks.length;
     for (i = 0; i < n; i++) {
       var c = i < list.length ? list[i] : blocks[i - list.length];
+      if (c.held != null) continue; // a carried ball does not block anyone's aim
       var t = c.shape === 'sphere'
         ? raySphere(o.x, o.y, o.z, dx, dy, dz, c.pos.x, c.pos.y, c.pos.z, c.radius, best)
         : rayBox(o.x, o.y, o.z, dx, dy, dz, c, 0, best);
@@ -655,7 +656,7 @@ window.CC = window.CC || {};
     for (var pass = 0; pass < 2; pass++) {
       for (var i = 0; i < n; i++) {
         var c = i < blocks.length ? blocks[i] : list[i - blocks.length];
-        if (!c || (c.onHit && !c.hitDone)) continue; // a shot in flight lands through its own hit check
+        if (!c || c.held != null || (c.onHit && !c.hitDone)) continue; // a shot in flight lands through its own hit check
         var dx = c.pos.x - pos.x, dz = c.pos.z - pos.z, lim = c.r + r;
         if (dx * dx + dz * dz > lim * lim) continue;
         if (c.pos.y - c.ey > pos.y + h || c.pos.y + c.ey < pos.y - 0.06) continue;
@@ -722,10 +723,10 @@ window.CC = window.CC || {};
       if (t >= 0 && t < best) { best = t; other = p; pi = i; nx = rn.x; ny = rn.y; nz = rn.z; }
     }
     var mx = ox + dx * dist * 0.5, my = oy + dy * dist * 0.5, mz = oz + dz * dist * 0.5;
-    var n = list.length + blocks.length;
+    var n = b.held != null ? 0 : list.length + blocks.length, fresh = CC.time - 1;
     for (i = 0; i < n; i++) {
       var c = i < list.length ? list[i] : blocks[i - list.length];
-      if (c === b) continue;
+      if (c === b || c.held != null || b.flung > fresh && c.flung > fresh) continue;
       var lim = dist * 0.5 + c.r + rs, cx = c.pos.x - mx, cy = c.pos.y - my, cz = c.pos.z - mz;
       if (cx * cx + cy * cy + cz * cz > lim * lim) continue;
       // projectiles from the same volley leaving the muzzle together ignore each other
@@ -1004,7 +1005,7 @@ window.CC = window.CC || {};
     }
   }
 
-  var awake = [];
+  var awake = [], simT0 = 0;
   function addSupport(a, o) {
     if (a.sup[0] === o || a.sup[1] === o || a.sup[2] === o) return;
     for (var i = 0; i < 3; i++) if (!a.sup[i]) { a.sup[i] = o; return; }
@@ -1012,7 +1013,7 @@ window.CC = window.CC || {};
 
   function collide() {
     var i, b;
-    head.fill(0); nNodes = 0; nC = 0;
+    head.fill(0); nNodes = 0; nC = 0; simT0 = CC.time - 1;
     for (i = 0; i < blocks.length; i++) gridInsert(blocks[i]);
     for (i = 0; i < list.length; i++) gridInsert(list[i]);
     for (i = 0; i < awake.length; i++) {
@@ -1034,6 +1035,7 @@ window.CC = window.CC || {};
         for (var n = head[z * GW + x]; n; n = nodeNext[n - 1]) {
           var o = nodeObj[n - 1];
           if (o === b || o.stamp === stamp || !o.alive) continue;
+          if (b.held != null || o.held != null || b.flung > simT0 && o.flung > simT0) continue; // carried by a magnet or a wave: it passes through things
           o.stamp = stamp;
           if (!o.isBlock && o.awake && o.inList === frame && o.uid < b.uid) continue; // handled from the other side
           if (Math.abs(o.pos.x - b.pos.x) > o.ex + b.ex + MARGIN || Math.abs(o.pos.y - b.pos.y) > o.ey + b.ey + MARGIN ||

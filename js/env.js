@@ -165,6 +165,15 @@ window.CC = window.CC || {};
       if (CC.state === 'play') CC.ui.toast('The dam burst!');
     }
   }
+  // A bass drop washes the scenery away: it slides off the map without hurting anyone. Planted trees are not stray, so they stay
+  function wash(here, take) {
+    for (const p of props) {
+      if (p.root || !here(p)) continue; if (!p.up) { p.calm = true; continue; }
+      const B = CC.bodies; for (const b of p.blocks) B.dropStatic(b); p.blocks.length = 0; p.up = false; p.t = 0; p.fuse = 0; p.calm = p.landed = true; leaves(p, 6);
+      if (p.kind === 'tree' || p.kind === 'rock') { p.body = B.spawn(p.kind === 'tree' ? { shape: 'box', size: [0.52, TREE_H, 0.52], mat: 'wood', tag: 'log', mass: 95, pos: { x: p.x, y: p.y + TREE_H / 2 + 0.05, z: p.z }, spin: { x: 1.2, y: 0.5, z: 1 } } : { shape: 'sphere', size: 0.95, mat: 'stone', tag: 'roller', mass: 320, pos: { x: p.x, y: p.y + 1.1, z: p.z } }); p.body.hidden = true; take(p.body); }
+      else CC.fx.dust(p.x, p.y + 0.6, p.z, 14, 0xd8c8a0);
+    }
+  }
   function nearest(p, owner) {
     let best = null, bd = 1e9;
     for (const t of CC.targets()) if (t.alive && t.hp > 0 && t.id !== owner && t.side !== owner) { const r = Math.hypot(t.pos.x - p.x, t.pos.z - p.z); if (r < bd) { bd = r; best = t; } }
@@ -248,7 +257,7 @@ window.CC = window.CC || {};
       if (p.root && p.t > REGROW) { if (b && b.alive) CC.bodies.remove(b); p.dx = p.dz = 0; p.by = null; stand(p); p.grow = 0.05; leaves(p, 10); continue; }
       if (b && b.alive) {
         if (p.kind === 'tree' && !p.landed && p.t < 4) hinge(p, dt);
-        smash(p); crush(p);
+        if (!p.calm) { smash(p); crush(p); }
         if (p.kind === 'tree') {
           if (!p.landed && p.t > 0.4) { w.set(0, 1, 0).applyQuaternion(b.quat); if (w.y < 0.25) { p.landed = true; snd('thud', b.pos.x, b.pos.y, b.pos.z, 1); v.copy(w).multiplyScalar(1.9).add(b.pos); for (let i = 0; i < 3; i++) CC.fx.dust(v.x + (Math.random() - 0.5) * 2, v.y + 0.4, v.z + (Math.random() - 0.5) * 2, 12, p.k < 0.4 ? 0xf3a9bd : 0x7fbf5a); if (CC.me) CC.fx.shake(CC.clamp(0.35 - CC.me.pos.distanceTo(b.pos) / 60, 0, 0.3)); } }
           if (p.landed) p.leaf = Math.max(0, p.leaf - dt * 0.5);
@@ -373,5 +382,5 @@ window.CC = window.CC || {};
   CC.bus.on('fissure', e => { // a crack under the roots tips the tree
     for (const p of props) if (p.up && Math.hypot(p.x - e.x, p.z - e.z) < 1.9) { p.by = e.owner; p.hp = 0; want(p, e.dx, e.dz, e.owner); }
   });
-  CC.env = { plant, init, reset, step, sync, hit, lost, act, tall, strike, trick, carry, bang, tankMesh, palmMesh, by(o) { lastBy = o; }, get props() { return props; } };
+  CC.env = { plant, wash, init, reset, step, sync, hit, lost, act, tall, strike, trick, carry, bang, tankMesh, palmMesh, by(o) { lastBy = o; }, get props() { return props; } };
 })();

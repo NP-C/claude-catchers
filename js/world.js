@@ -29,6 +29,7 @@ var fireList = [], chargeList = [], moltenList = [], sinkT = 0;
 var queue = new Int32Array(NN), seen = new Uint8Array(NN);
 var tips = [], opening = [], gas = [];
 
+var flat = 0.8; // the height a bass drop levels the ground to
 var simAcc = 0, calm = 0, asleep = false;
 var scanT = 0, flameAcc = 0, smokeAcc = 0, sparkAcc = 0, gasAcc = 0, steamAcc = 0, visT = 0;
 var steamX = 0, steamZ = 0;
@@ -322,6 +323,7 @@ W.reset = function (seed) {
   if (seed === undefined) seed = 1;
   grove = CC.map === 'grove'; hell = CC.map === 'hell'; open = CC.map === 'canyon' || CC.map === 'reef' ? CC.map : ''; fuel.fill(0);
   if (open) generateOpen(seed); else if (hell) generateHell(seed); else if (grove) generateGrove(seed); else generate(seed);
+  var sum = 0, cnt = 0; if (CC.inside) for (var c = 0; c < NN; c++) if (d[c] < 0.01 && CC.inside(-HALF + (c % N) * CELL, -HALF + ((c / N) | 0) * CELL, 2)) { sum += h[c]; cnt++; } flat = cnt ? sum / cnt : 0.8;
   theme();
   qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); ash.fill(0); snow.fill(0); molten.fill(0); sunk.fill(0); moltenList.length = 0; sinkT = 0; fire.fill(0); charge.fill(0); colKey.fill(0);
   fireList.length = 0; chargeList.length = 0; tips.length = 0; opening.length = 0; gas.length = 0;
@@ -367,6 +369,14 @@ W.frostUp = function (x, z, r, amt) { W.raise(x, z, r, amt); forDisc(x, z, r, fu
 // The deepest dug spot within r, measured from the ground as it was at the start
 W.deepest = function (x, z, r) { var out = { x: x, z: z, depth: 0 }; forDisc(x, z, r, function (k, dist, wx, wz) { var q = orig[k] - h[k]; if (q > out.depth) { out.depth = q; out.x = wx; out.z = wz; } }); return out; };
 // Swell towards a cone with a crater in the top. k: how much of its full height it has reached
+W.flatten = function (x, z, r0, r1, k) { // level the ground in this ring. Water that gets filled in goes; lava pools stay
+  forDisc(x, z, r1, function (c, dist, wx, wz) {
+    if (dist < r0 || !CC.inside(wx, wz, -0.4) || hell && d[c] > 0.004) return;
+    var dy = (flat - h[c]) * k; h[c] += dy; if (dy > 0 && d[c] > 0) d[c] = Math.max(0, d[c] - dy); scorch[c] *= 1 - k; snow[c] *= 1 - k; ash[c] *= 1 - k; sunk[c] = 0;
+  });
+  markDisc(x, z, r1);
+};
+W.level = function () { return flat; };
 W.cone = function (x, z, r, top, k) {
   forDisc(x, z, r, function (c, dist) {
     var lip = 2, u = Math.max(dist, lip), y = orig[c] + top * k * Math.pow(1 - (u - lip) / (r - lip), 1.25) * (1 + noiseJ[c] * 0.12); if (dist < lip) y -= 1.5 * k * (1 - dist * dist / lip / lip);

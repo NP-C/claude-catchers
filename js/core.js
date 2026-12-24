@@ -54,7 +54,7 @@ window.CC = window.CC || {};
     { id: 'magna', name: 'Magna', element: 'Metal', color: '#8c95a3', color2: '#c8503f',
       blurb: 'Fires steel and throws the scrap back.',
       primary: { name: 'Junk shot', text: 'A steel ball and a handful of scrap. All of it stays all match.', cost: 9, cooldown: 0.42 },
-      alt: { name: 'Magnet', text: 'Hold to pull in steel. Let go to fling it, and it bends towards your target.', cost: 9, cooldown: 0, hold: true } },
+      alt: { name: 'Magnet', text: 'Hold to pull in every bit of loose steel on the map. Let go to fling it all, and it bends towards your target.', cost: 9, cooldown: 0, hold: true } },
     { id: 'rime', name: 'Rime', element: 'Ice', color: '#93cde0', color2: '#f3fbfd',
       blurb: 'Raises mountains, slows rivals and freezes wet ones solid.',
       primary: { name: 'Ice shard', text: 'A fast spike that slows whoever it hits.', cost: 10, cooldown: 0.5 },
@@ -76,9 +76,9 @@ window.CC = window.CC || {};
       primary: { name: 'Clawd toss', text: 'Barely hurts, but the tiny Clawd gets up and nibbles your rival until something kills it.', cost: 10, cooldown: 0.5 },
       alt: { name: 'Swarm', text: 'Ten more tiny Clawds. Every one of them bites, so build an army. Lightning, fire tornadoes and blasts kill them. Fire makes them flaming.', cost: 38, cooldown: 7 } },
     { id: 'sonnet', name: 'Sonnet', element: 'Sound', color: '#5a6fc0', color2: '#ffd27a',
-      blurb: 'Loud enough to shatter ice and blow out flames.',
-      primary: { name: 'Power chord', text: 'A wall of sound that hits hard and shoves.', cost: 12, cooldown: 0.6 },
-      alt: { name: 'Bass drop', text: 'A ring of sound throws everything into the air. Jump over it.', cost: 36, cooldown: 5 } },
+      blurb: 'Its sound bounces around until it finds you, and its bass flattens the map.',
+      primary: { name: 'Power chord', text: 'A wave of sound along the ground. It bounces off the edge of the map until every bit has hit someone. Jump over it.', cost: 12, cooldown: 0.6 },
+      alt: { name: 'Bass drop', text: 'A ring that levels the whole map and washes loose props away. Its sound keeps bouncing until it hits.', cost: 36, cooldown: 5 } },
     { id: 'bloom', name: 'Bloom', element: 'Nature', color: '#86cf9c', color2: '#f58fb0',
       blurb: 'Fights up close, heals with every hit and plants forests.',
       primary: { name: 'Vine whip', text: 'Lunges and lashes whatever is in front of it. Every hit heals Bloom.', cost: 10, cooldown: 0.45 },
@@ -119,7 +119,7 @@ window.CC = window.CC || {};
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
   const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7, warp: 1.3, slick: 1.35, jelly: 1.1, shade: 1.2, comet: 1.2 };
   // From tournaments between computer players: evens out both attacks of each crab
-  const POWER = { alka: 0.49, ember: 0.73, tide: 0.71, volt: 0.87, gale: 0.69, lumen: 2.45, rime: 1.29, magna: 1.63, orbit: 1.33, fault: 1.43, bloom: 1.64, sonnet: 0.96, haiku: 1.1, warp: 1.02, slick: 1.4, jelly: 0.93, shade: 1.88, comet: 1.1 };
+  const POWER = { alka: 0.49, ember: 0.73, tide: 0.71, volt: 0.87, gale: 0.69, lumen: 2.45, rime: 1.29, magna: 1.5, orbit: 1.33, fault: 1.43, bloom: 1.64, sonnet: 1.6, haiku: 1.1, warp: 1.02, slick: 1.4, jelly: 0.93, shade: 1.88, comet: 1.1 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1) * (POWER[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);

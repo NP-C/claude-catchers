@@ -44,7 +44,7 @@ window.CC = window.CC || {};
     alka: [W('alka', false, { kind: 'arc', ball: 'nitro', min: 7.5, range: 30, need: 16 }),
            W('alka', false, { kind: 'arc', ball: 'nitro', min: 4.5, range: 26, need: 16 })],
     magna: [W('magna', false, { kind: 'arc', ball: 'slug', min: 0, range: 50, need: 20 }),
-            W('magna', true, { kind: 'magnet', min: 0, range: 22, need: 20 })],
+            W('magna', true, { kind: 'magnet', min: 0, range: 26, need: 20 })],
     rime: [W('rime', false, { kind: 'arc', ball: 'shard', min: 0, range: 32, need: 10 }),
            W('rime', true, { kind: 'arc', ball: 'frost', min: 5, range: 22, need: 32 })],
     gale: [W('gale', false, { kind: 'direct', min: 0, range: 12, hold: true, need: 12 }),
@@ -55,8 +55,8 @@ window.CC = window.CC || {};
             W('tempo', true, { kind: 'direct', min: 0, range: 60, need: 40 })],
     haiku: [W('haiku', false, { kind: 'arc', ball: 'bop', min: 0, range: 24, need: 10 }),
             W('haiku', true, { kind: 'direct', min: 0, range: 26, need: 38 })],
-    sonnet: [W('sonnet', false, { kind: 'direct', min: 0, range: 11.5, need: 12 }),
-             W('sonnet', true, { kind: 'direct', min: 0, range: 10, need: 36 })],
+    sonnet: [W('sonnet', false, { kind: 'direct', min: 0, range: 17, need: 12 }),
+             W('sonnet', true, { kind: 'direct', min: 0, range: 16, need: 36 })],
     bloom: [W('bloom', false, { kind: 'direct', min: 0, range: 3.9, need: 10 }),
             W('bloom', true, { kind: 'strike', delay: 0.3, min: 0, range: 24, need: 34 })],
     lumen: [W('lumen', false, { kind: 'direct', min: 0, range: 26, hold: true, need: 12 }),
@@ -431,8 +431,8 @@ window.CC = window.CC || {};
     var hu = p.human;
     if (hu && hu.alive && k !== SKILL.easy) {
       var hx = hu.pos.x - p.pos.x, hz = hu.pos.z - p.pos.z, hl = Math.hypot(hx, hz) || 1, al = (-Math.sin(p.yaw) * hx - Math.cos(p.yaw) * hz);
-      var near = w.ball === 'nitro' || w.ball === 'sodium' || w.ball === 'frost' || w.crab === 'sonnet' && w.alt ? 5.5 : w.crab === 'orbit' && w.alt || w.crab === 'bloom' && w.alt ? 5 : w.crab === 'comet' && w.alt ? 10 : 0;
-      if (hl < d + 1 && al > 0 && Math.sqrt(Math.max(0, hl * hl - al * al)) < 1.1 || near && Math.hypot(hu.pos.x - e.pos.x, hu.pos.z - e.pos.z) < near || near && w.crab === 'sonnet' && hl < 8) { S.weapon = null; S.pause = 0.25; S.strafeT = Math.min(S.strafeT, 0.2); return; }
+      var near = w.ball === 'nitro' || w.ball === 'sodium' || w.ball === 'frost' ? 5.5 : w.crab === 'orbit' && w.alt || w.crab === 'bloom' && w.alt ? 5 : w.crab === 'comet' && w.alt ? 10 : 0;
+      if (hl < d + 1 && al > 0 && w.crab !== 'sonnet' && Math.sqrt(Math.max(0, hl * hl - al * al)) < 1.1 || near && Math.hypot(hu.pos.x - e.pos.x, hu.pos.z - e.pos.z) < near) { S.weapon = null; S.pause = 0.25; S.strafeT = Math.min(S.strafeT, 0.2); return; }
     }
 
     // never fire a blast weapon into something right in front of itself
@@ -445,7 +445,7 @@ window.CC = window.CC || {};
       }
     }
 
-    if (w.kind === 'magnet') { S.magT = rnd(0.6, 1.1); i.alt = true; return; }
+    if (w.kind === 'magnet') { S.magT = rnd(1, 1.6); i.alt = true; return; }
     if (w.alt) i.alt = true; else i.fire = true;
     if (w.hold) {
       if (S.firing <= 0) { S.weapon = null; S.pause = rnd(k.pause[0], k.pause[1]) * 0.8; }

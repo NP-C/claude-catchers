@@ -339,8 +339,11 @@ window.CC = window.CC || {};
       if (!f.isRemote) f.shock = Math.max(f.shock, 0.5 + f.wet * 0.5);
     }
   }
-  const SLUGS = 200; // plenty of balls, but not so many that the game slows down
-  function thin() { let n = 0, old = null; for (const s of CC.bodies.list) if (s.alive && s.tag === 'slug') { n++; if (!old && s.held == null) old = s; } if (n > SLUGS && old) CC.bodies.remove(old); }
+  const SLUGS = 320; // so the game stays smooth. Past that the two oldest weld into one bigger ball, so no steel is ever lost
+  function thin() {
+    let n = 0, x = null, y = null; for (const s of CC.bodies.list) if (s.alive && s.tag === 'slug') { n++; if (s.held == null && s.age > 2) { if (!x) x = s; else if (!y) y = s; } }
+    if (n <= SLUGS || !y) return; const r = Math.min(0.8, Math.cbrt(x.minH ** 3 + y.minH ** 3)), pos = y.pos.clone(); pos.y += 0.2; CC.bodies.remove(x); CC.bodies.remove(y); CC.bodies.spawn({ shape: 'sphere', size: r, pos, mat: 'steel', owner: y.owner, tag: 'slug' });
+  }
 
   function skyStrike(s) {
     // the tallest steel nearby pulls the bolt off target
@@ -463,7 +466,7 @@ window.CC = window.CC || {};
     cd[i] = w.cooldown;
     if (i) p.altGlow = 1; else p.fireGlow = 1;
     const o = c.copy(eye).addScaledVector(dir, 0.75), m = { o: arr(o), d: arr(dir) };
-    if (type === 'wave' || type === 'fissure' || type === 'twister' || type === 'swarm' || type === 'drop') {
+    if (type === 'wave' || type === 'fissure' || type === 'twister' || type === 'swarm' || type === 'drop' || type === 'chord') {
       const l = Math.hypot(dir.x, dir.z) || 1;
       m.d = [+(dir.x / l).toFixed(3), 0, +(dir.z / l).toFixed(3)];
       m.o = [+(p.pos.x + m.d[0] * 1.6).toFixed(3), +p.pos.y.toFixed(3), +(p.pos.z + m.d[2] * 1.6).toFixed(3)];
@@ -472,7 +475,7 @@ window.CC = window.CC || {};
       const h = trace(eye, dir, type === 'strike' ? 45 : 26, p, 0.3, true);
       CC.keepIn(h); m.at = [h.x, h.y, h.z].map(n => +n.toFixed(2)); delete m.o; delete m.d;
     } else if (type !== 'arc') { // lobbed: aim slightly up so the crosshair is honest up close
-      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'chord' || type === 'dash' || type === 'dark' || type === 'star' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
+      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'dash' || type === 'dark' || type === 'star' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
     }
     if (type === 'vial') m.k = CC.chem.load(p);
     act(p, type, m);
@@ -619,25 +622,17 @@ window.CC = window.CC || {};
     const g = new THREE.Group(), i = new THREE.Mesh(orbGeo, orbMat), o = new THREE.Mesh(orbGeo, haloMat); i.scale.setScalar(0.24); o.scale.setScalar(0.42); g.add(i, o); CC.scene.add(g); return g;
   }
 
+  // The magnet reaches the whole map: every bit of loose steel flies over and swirls in one big ball
   function magnet(p, dt) {
-    a.copy(eye).addScaledVector(dir, 2.7); let n = 0;
+    const R = 0.5 + Math.cbrt(p.haul || 0) * 0.27; a.copy(eye).addScaledVector(dir, 2.4 + R); a.y = Math.max(a.y + R * 1.5, CC.world.surface(a.x, a.z) + R * 0.8); let n = 0;
     for (const s of CC.bodies.list) {
-      if (!s.alive || s.mat !== 'steel') continue;
-      if (s.held != null && s.held !== p.id) continue;
-      b.copy(a).sub(s.pos); const r = b.length();
-      if (s.held !== p.id) {
-        if (n > 32 || r > 17) continue;
-        c.copy(s.pos).sub(eye).normalize(); if (c.dot(dir) < 0.55 && r > 4) continue;
-      }
-      if (n++ > 34) { s.held = null; continue; }
-      s.held = p.id; s.owner = p.id;
-      const ang = CC.time * 3 + n * 2.1; b.x += Math.cos(ang) * 0.6; b.y += Math.sin(ang) * 0.6;
-      // damped spring, softer with distance like a real pole
-      const sp = r > 3 ? 14 : 9;
-      c.copy(b).multiplyScalar(sp / Math.max(1, r) ).sub(s.vel).multiplyScalar(Math.min(1, 7 * dt));
-      s.vel.add(c); s.vel.y += CC.G * dt * 0.95; CC.bodies.wake(s);
-      if (Math.random() < 0.05) CC.fx.sparks(s.pos.x, s.pos.y, s.pos.z, 1, 0xff7a8a);
+      if (!s.alive || s.mat !== 'steel' || s.held != null && s.held !== p.id || s.onHit && !s.hitDone && s.age < 0.4) continue;
+      n++; s.held = p.id; s.owner = p.id; const u = n * 2.4 + CC.time * 3, h = ((n * 0.7549) % 1) * 2 - 1, w = Math.sqrt(1 - h * h) * R; // its own place on the ball
+      b.copy(a).sub(s.pos); const far = b.length(); if (far > 6) { const y = CC.world.surface(s.pos.x, s.pos.z) + Math.min(5, far * 0.3); b.y = Math.max(b.y, (y - s.pos.y) * 2); } else { b.x += Math.cos(u) * w; b.y += h * R; b.z += Math.sin(u) * w; } // from far off it flies over the hills
+      const r = b.length(); c.copy(b).multiplyScalar(r > 2 ? Math.min(46, 14 + r * 1.3) / r : 8).sub(s.vel).multiplyScalar(Math.min(1, 8 * dt)); s.vel.add(c); s.vel.y += CC.G * dt * 0.95; CC.bodies.wake(s);
+      if (Math.random() < 1 / (p.haul + 8)) CC.fx.sparks(s.pos.x, s.pos.y, s.pos.z, 1, 0xff7a8a);
     }
+    p.haul = n;
     p.scrapT = (p.scrapT || 0) + dt;
     if (n >= 8 || p.isRemote) p.scrapT = 0;
     else if (p.scrapT > 0.14) { p.scrapT = 0; const x = p.pos.x + dir.x * 2.4 + (Math.random() - 0.5) * 2, z = p.pos.z + dir.z * 2.4 + (Math.random() - 0.5) * 2; act(p, 'scrap', { o: [+x.toFixed(2), +(CC.world.height(x, z) + 0.3).toFixed(2), +z.toFixed(2)], d: [0, 1, 0] }); }
@@ -750,7 +745,7 @@ window.CC = window.CC || {};
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
-    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt); CC.storm.step(dt); CC.towers.step(dt); CC.chem.step(dt); home(dt);
+    stepWild(dt); CC.pals.step(dt); CC.sound.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt); CC.storm.step(dt); CC.towers.step(dt); CC.chem.step(dt); home(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;
