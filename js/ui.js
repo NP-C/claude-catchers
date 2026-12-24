@@ -433,6 +433,7 @@ window.CC = window.CC || {};
     var id = (me.crabs && me.crabs[me.cur]) || 'none', def = crabInfo(id);
     attack('primary', me, def.primary);
     attack('alt', me, def.alt);
+    var mob = CC.pals.army(me); show('army', els.army, mob > 0); if (mob) text('armyn', els.army, 'Tiny Clawds: ' + mob);
 
     if (changed('cross', id)) buildCross(id);
     var inp = me.input || {}, firing = (inp.fire || inp.alt) && me.alive !== false;
@@ -570,7 +571,7 @@ window.CC = window.CC || {};
       hud: $('hud'), touch: $('touch'), toast: $('toast'), feed: $('feed'), vignette: $('vignette'), arcs: $('arcs'),
       cross: $('crosshair'), hit: $('hitmarker'), trNum: $('tr-num'), trBar: $('tr-bar'), aid: $('aid'), rivalWho: $('rival-who'), rivalTrainer: $('rival-trainer'), hpLabel: $('hp-label'), hpNum: $('hp-num'), hpBar: $('hp-bar'), enNum: $('en-num'), enBar: $('en-bar'),
       burn: $('chip-burn'), wet: $('chip-wet'), shock: $('chip-shock'), slots: $('slots'), nets: $('net-num'),
-      primary: $('atk-primary'), alt: $('atk-alt'), rival: $('rival'), rivalName: $('rival-name'), rivalHp: $('rival-hp'),
+      primary: $('atk-primary'), alt: $('atk-alt'), army: $('army'), rival: $('rival'), rivalName: $('rival-name'), rivalHp: $('rival-hp'),
       pipsMe: $('pips-me'), pipsFoe: $('pips-foe'), timer: $('timer'), prompt: $('prompt'), countdown: $('countdown')
     };
     var i, el, im;

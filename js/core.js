@@ -74,7 +74,7 @@ window.CC = window.CC || {};
     { id: 'haiku', name: 'Haiku', element: 'Swarm', color: '#f0a98f', color2: '#fff1dc',
       blurb: 'Never fights alone. Tiny Clawds do the work.',
       primary: { name: 'Clawd toss', text: 'Barely hurts, but the tiny Clawd stays all match and never stops nibbling.', cost: 10, cooldown: 0.5 },
-      alt: { name: 'Swarm', text: 'Ten more tiny Clawds, up to 25. They stay for good. Fire makes them flaming.', cost: 38, cooldown: 7 } },
+      alt: { name: 'Swarm', text: 'Ten more tiny Clawds. They stay for good and every one of them bites, so build an army. Fire makes them flaming.', cost: 38, cooldown: 7 } },
     { id: 'sonnet', name: 'Sonnet', element: 'Sound', color: '#5a6fc0', color2: '#ffd27a',
       blurb: 'Loud enough to shatter ice and blow out flames.',
       primary: { name: 'Power chord', text: 'A wall of sound that hits hard and shoves.', cost: 12, cooldown: 0.6 },
@@ -106,7 +106,7 @@ window.CC = window.CC || {};
     b.dmg = b.cost * CC.DPS / CC.DRAIN * (POWER[id] || 1);
   });
   CC.crabById.haiku.primary.dmg = 1; // the tiny Clawds do the work
-  CC.NIBBLE = { bite: 1, every: 1.8, max: 25, rate: 5.5 }; // one bite each every 1.8 seconds; a whole swarm never does more than `rate` a second
+  CC.NIBBLE = { bite: 1, every: 7, max: 200 }; // one bite each every 7 seconds, however big the army is
 
   // The first nine beat three each and lose to three; the four newer ones do the same, and each matchup is balanced on both sides
   const BEATS = {

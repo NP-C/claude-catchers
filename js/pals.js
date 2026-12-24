@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CC = window.CC, K = CC.weapons.kit, { DO, trace, D, shove, delayed, snd } = K;
-  const TINTS = ['#d97757', '#d97757', '#e59a7e', '#f0bca6', '#6a9bcc', '#8fae6a', '#faf3e6', '#e8b45a'], MAX = 90;
+  const TINTS = ['#d97757', '#d97757', '#e59a7e', '#f0bca6', '#6a9bcc', '#8fae6a', '#faf3e6', '#e8b45a'], MAX = 460;
   const v = new THREE.Vector3(), w = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), o = new THREE.Object3D(), col = new THREE.Color();
   const rnd = (a, b) => a + Math.random() * (b - a), H = n => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
   const lins = {}, lin = c => lins[c] || (lins[c] = new THREE.Color(c).convertSRGBToLinear());
@@ -16,8 +16,7 @@
     return (geo = b.geo(0.075));
   }
   const tinyMat = () => CC.rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 0.7);
-  let pots = [];
-  const army = p => minis.reduce((n, m) => n + (m.p === p ? 1 : 0), 0), pot = p => pots[p.id] || (pots[p.id] = { left: 1 });
+  const army = p => minis.reduce((n, m) => n + (m.p === p ? 1 : 0), 0); let size = [0, 0];
   function add(m) { if (m.p && army(m.p) >= CC.NIBBLE.max) minis.splice(minis.findIndex(q => q.p === m.p), 1); if (minis.length >= MAX) return null; m = Object.assign({ y: CC.world.surface(m.x, m.z), vx: 0, vy: 0, vz: 0, yaw: rnd(0, 6.28), s: rnd(0.8, 1.15), c: TINTS[Math.floor(Math.random() * TINTS.length)], life: 1e9, air: false, burn: 0, wait: rnd(0, 3), tx: m.x, tz: m.z, cd: rnd(0, 0.5), ph: rnd(0, 6), walk: 0 }, m); minis.push(m); return m; }
   const hot = (x, z) => CC.world.fireAt(x, z) > 0.2 || CC.map === 'hell' && CC.world.waterDepth(x, z) > 0.04;
   function launch(x, y, z, r, k, skip) {
@@ -41,13 +40,13 @@
     if (m.air) { m.vy -= CC.G * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.roll = (m.roll || 0) + m.spin * dt; }
     else {
       if (m.stun > 0) m.vx = m.vz = 0; // dazed
-      else if (m.p) { // on the attack, for the rest of the match
-        let t = null, bd = 60; for (const f of CC.foes(m.p)) if (f.alive && f.hp > 0) { const l = Math.hypot(f.pos.x - m.x, f.pos.z - m.z) + (f.isHuman ? 5 : 0); if (l < bd) { bd = l; t = f; } }
+      else if (m.p) { // on the attack for the rest of the match: half go for the crab, half for the trainer, and a big army packs in several rows deep
+        let t = null, bd = 1e9; for (const f of CC.foes(m.p)) if (f.alive && f.hp > 0) { const l = Math.hypot(f.pos.x - m.x, f.pos.z - m.z) + (!!f.isHuman === m.ph > 3 ? 0 : 9); if (l < bd) { bd = l; t = f; } }
         if (t) {
-          const a = m.ph * 2 + CC.time * 0.8, gap = t.radius + 0.15; dx = t.pos.x + Math.cos(a) * gap - m.x; dz = t.pos.z + Math.sin(a) * gap - m.z; sp = 6.8;
-          if (Math.hypot(t.pos.x - m.x, t.pos.z - m.z) < t.radius + 0.85 && Math.abs(t.pos.y - m.y) < 1.7 && m.cd <= 0) {
-            m.cd = CC.NIBBLE.every * rnd(0.9, 1.1); m.vy = 3.6; m.vx = m.vz = 0; m.air = true; m.spin = 0; const b = pot(m.p), hit = CC.NIBBLE.bite;
-            if (b.left >= hit) { b.left -= hit; CC.damage(t, hit, { owner: m.p.id, kind: 'swarm', nibble: true, x: m.x, y: m.y, z: m.z }); if (m.burn > 0 && !t.isRemote && t.wet < 0.5 && Math.random() < 0.25) { t.burn = Math.max(t.burn, 1.5); t.burnOwner = m.p.id; } if (Math.random() < 0.4) snd('thud', m.x, m.y, m.z, 0.25, 2.4); }
+          const a = m.ph * 2 + CC.time * 0.8, crowd = Math.min(1.9, Math.sqrt(size[m.p.id] || 0) * 0.16), gap = t.radius + 0.15 + H(m.ph) * crowd, up = t.pos.y - m.y; dx = t.pos.x + Math.cos(a) * gap - m.x; dz = t.pos.z + Math.sin(a) * gap - m.z; sp = 6.8;
+          if (Math.hypot(t.pos.x - m.x, t.pos.z - m.z) < t.radius + 0.85 + crowd && Math.abs(up) < 3.5 && m.cd <= 0) {
+            m.cd = CC.NIBBLE.every * rnd(0.9, 1.1); m.vy = up > 1 ? 7 : 3.6; m.vx = m.vz = 0; m.air = true; m.spin = 0;
+            { CC.damage(t, CC.NIBBLE.bite, { owner: m.p.id, kind: 'swarm', nibble: true, x: m.x, y: m.y, z: m.z }); if (m.burn > 0 && !t.isRemote && t.wet < 0.5 && Math.random() < 0.25) { t.burn = Math.max(t.burn, 1.5); t.burnOwner = m.p.id; } if (Math.random() < 0.4) snd('thud', m.x, m.y, m.z, 0.25, 2.4); }
           }
         }
       } else { // pottering about
@@ -136,7 +135,7 @@
 
   function step(dt) {
     if (!settled) { settled = true; people(); } cheer = Math.max(0, cheer - dt);
-    for (const b of pots) if (b) b.left = Math.min(2, b.left + CC.NIBBLE.rate * dt); minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
+    size = CC.players.map(army); minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
     for (const f of flying) if (f.tag === 'leaf') { // leaves ride the air: hardly any drop, and a slight curve towards a rival ahead
       const s = f.s; s.vel.y += CC.G * dt * 0.9; const sp = s.vel.length() || 1;
       for (const q of CC.foes(f.p)) { if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(s.pos); const l = v.length() || 1; if (l > 14 || v.dot(s.vel) / l / sp < 0.93) continue; s.vel.addScaledVector(v, 110 * dt / l).multiplyScalar(sp / (s.vel.length() || 1)); break; }
@@ -182,6 +181,6 @@
     for (const b of beams) { if (nG >= glow.max) break; v.copy(b.b).sub(b.a); const l = v.length(); if (l < 0.05) continue; o.position.copy(b.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(b.b); const q = b.w * (1 + Math.sin(T * 60) * 0.25); o.scale.set(q, q, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin('#fff6cf')); }
     mini.count = n; glow.count = nG; solid.count = nS; for (const m of [mini, glow, solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  function reset() { minis = []; pots = []; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
+  function reset() { minis = []; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
   CC.pals = { step, sync, reset, beam, tiny, tinyMat, TINTS, lin, count: () => minis.length, army };
 })();
