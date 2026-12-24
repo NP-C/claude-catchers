@@ -14,7 +14,7 @@ window.CC = window.CC || {};
   var DELAY_MS = 120;        // remote player is shown this far behind
   var EXTRAP_MS = 150;
   var SILENCE_MS = 5000;
-  var NO_HOST_MS = 20000;
+  var NO_HOST_MS = 45000;
   var AVAIL_MS = 15000;
   var MAX_PRESENCE = 3600;   // bytes; the platform limit is 4096
   var MAX_ACTION = 1200;     // bytes per action
@@ -152,7 +152,7 @@ window.CC = window.CC || {};
     available().then(function (ok) {
       if (S !== s) return;
       if (!ok) return fail(s, 'online play is not available here');
-      roomApi.join('cc-' + s.code.toLowerCase()).then(function (room) {
+      (roomApi.p2p ? roomApi.join('cc-' + s.code.toLowerCase(), s.role === 'h') : roomApi.join('cc-' + s.code.toLowerCase())).then(function (room) {
         if (S !== s) { if (!S || S.code !== s.code) room.leave().catch(function () {}); return; }
         s.room = room;
         s.t0 = now();
@@ -165,7 +165,7 @@ window.CC = window.CC || {};
         emit('waiting', { text: s.role === 'h' ? 'waiting for your friend: code ' + s.code : 'looking for match ' + s.code });
         pulse(s);
       }, function (e) {
-        fail(s, e && e.code === 'limit_reached' ? 'too many rooms, try again' : 'could not join the room');
+        fail(s, e && e.code === 'limit_reached' ? 'too many rooms, try again' : e && e.code === 'code_taken' ? 'code already in use, host again' : 'could not reach the match server. Check your internet and try again');
       });
     });
   }
@@ -188,6 +188,11 @@ window.CC = window.CC || {};
       d = p.presence;
       if (!d || d.p !== PROTO || d.bye) {
         if (d && d.bye && p.peer === s.opp) return opponentGone(s);
+        if (d && !d.bye && !s.started && typeof d.p === 'string' && /^cc\d+$/.test(d.p) && d.p !== PROTO && d.r !== s.role) { // two versions of the game cannot play together
+          var older = +d.p.slice(2) < +PROTO.slice(2);
+          if (s.role === 'g') return fail(s, older ? 'your friend has an old version. Ask them to reload the page and host again' : 'you have an old version. Reload the page and join again');
+          if (!s.warned) { s.warned = true; emit('waiting', { text: older ? 'Your friend has an old version. Ask them to reload the page and join again.' : 'You have an old version. Reload the page and host again.' }); }
+        }
         continue;
       }
       if (p.peer === s.opp) opp = p;
@@ -367,7 +372,7 @@ window.CC = window.CC || {};
     scan(s);
     if (S !== s) return;
     if (s.started && t - s.lastHeard > SILENCE_MS) return opponentGone(s);
-    if (!s.started && s.role === 'g' && t - s.t0 > NO_HOST_MS) return fail(s, 'no match found for code ' + s.code);
+    if (!s.started && s.role === 'g' && t - s.t0 > NO_HOST_MS) return fail(s, s.room.trouble === 'blocked' ? 'found your friend, but your two networks will not connect. Both join the same Wi-Fi or hotspot and try again' : 'nobody is hosting ' + s.code + '. The host has to keep the game open, and you both need the same link');
     var every = s.started ? IDLE_MS : HANDSHAKE_MS;
     if (s.dirty || t - s.lastSend >= every) send(s);
   }
