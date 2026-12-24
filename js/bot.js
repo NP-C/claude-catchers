@@ -27,7 +27,7 @@ window.CC = window.CC || {};
   // Launch speeds (m/s) and gravity factor used for aiming. speed 0 = aim straight.
   var BALL = {
     fireball: { v: 24, g: 1 }, boulder: { v: 30, g: 1 }, nitro: { v: 22, g: 1 },
-    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, tick: { v: 40, g: 1 }, bop: { v: 28, g: 1 }, leaf: { v: 50, g: 0.1 }, jet: { v: 0, g: 0 }
+    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, tick: { v: 40, g: 1 }, bop: { v: 28, g: 1 }, jet: { v: 0, g: 0 }
   };
 
   // range/min in metres; hold = held stream; need = energy wanted if crabs.js data is missing
@@ -57,12 +57,12 @@ window.CC = window.CC || {};
             W('haiku', true, { kind: 'direct', min: 0, range: 26, need: 38 })],
     sonnet: [W('sonnet', false, { kind: 'direct', min: 0, range: 11.5, need: 12 }),
              W('sonnet', true, { kind: 'direct', min: 0, range: 10, need: 36 })],
-    bloom: [W('bloom', false, { kind: 'arc', ball: 'leaf', min: 0, range: 30, need: 10 }),
+    bloom: [W('bloom', false, { kind: 'direct', min: 0, range: 3.9, need: 10 }),
             W('bloom', true, { kind: 'strike', delay: 0.3, min: 0, range: 24, need: 34 })],
     lumen: [W('lumen', false, { kind: 'direct', min: 0, range: 26, hold: true, need: 12 }),
-            W('lumen', true, { kind: 'strike', delay: 0.6, min: 0, range: 24, need: 36 })]
+            W('lumen', true, { kind: 'direct', min: 4, range: 26, need: 70 })]
   };
-  var PREF = { ember: 6, tide: 10, fault: 14, volt: 14, alka: 14, magna: 20, rime: 14, gale: 9, orbit: 15, tempo: 16, haiku: 14, sonnet: 8, bloom: 14, lumen: 16 };
+  var PREF = { ember: 6, tide: 10, fault: 14, volt: 14, alka: 14, magna: 20, rime: 14, gale: 9, orbit: 15, tempo: 16, haiku: 14, sonnet: 8, bloom: 2.6, lumen: 16 };
 
   var STEER = [0, 0.5, -0.5, 1.0, -1.0, 1.55, -1.55, 2.3, -2.3, PI];
 
@@ -302,7 +302,7 @@ window.CC = window.CC || {};
     else if (id === 'orbit') s = d < 22 ? 6 : 3;
     else if (id === 'haiku') s = CC.pals.army(p) > 39 ? 1 : d < 24 ? 8 : 5; // build the swarm, then let someone else fight
     else if (id === 'sonnet') s = d < 11 ? 8 : d < 15 ? 4 : 1;
-    else if (id === 'bloom') s = (d < 26 ? 6 : 3) + (p.hp < 25 ? 2 : 0);
+    else if (id === 'bloom') s = (d < 9 ? 8 : 4) + (p.hp < 25 ? 2 : 0);
     else if (id === 'lumen') s = d < 26 ? 6 : 2;
     else if (id === 'tempo') s = rushReady(p) ? 11 : -3; // wind up, then hand over to a real fighter
     if (wet && id === 'ember') s -= 3;
@@ -398,7 +398,7 @@ window.CC = window.CC || {};
       if (S.tapAlt) i.alt = true; else i.fire = true;
       return;
     }
-    if (S.swapT > 0.35) return;
+    if (S.swapT > 0.35 || p.nova > 0) return; // keeps its aim on you while the big beam charges and fires
     var w = S.weapon;
     if (w && (w.crab !== curId(p) || S.firing <= 0)) w = S.weapon = null;
 

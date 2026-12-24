@@ -32,17 +32,17 @@ window.CC = window.CC || {};
   // cost is energy per use, or per second for the held attacks (hold: true)
   CC.CRABS = [
     { id: 'ember', name: 'Ember', element: 'Fire', color: '#e2683f', color2: '#ffc46b',
-      blurb: 'Burns wood, boils pools dry and sets off hydrogen.',
-      primary: { name: 'Flame jet', text: 'Hold to spray fire up close.', cost: 15, cooldown: 0, hold: true },
-      alt: { name: 'Fireball', text: 'Lobs a fireball that leaves the ground burning.', cost: 28, cooldown: 1.2 } },
+      blurb: 'Melts holes in the map and sets everything on fire.',
+      primary: { name: 'Flame jet', text: 'Hold to spray fire up close. It melts into the ground.', cost: 15, cooldown: 0, hold: true },
+      alt: { name: 'Fireball', text: 'Melts a crater and leaves a long fire. Whatever burns sinks.', cost: 28, cooldown: 1.2 } },
     { id: 'tide', name: 'Tide', element: 'Water', color: '#5b93c9', color2: '#bfe3f5',
       blurb: 'Floods the ground. The recoil can lift you off your feet.',
       primary: { name: 'Pressure jet', text: 'Hold to soak, shove and fill pools.', cost: 13, cooldown: 0, hold: true },
       alt: { name: 'Breaker', text: 'Sends a wave rolling forward.', cost: 34, cooldown: 3 } },
     { id: 'fault', name: 'Fault', element: 'Earth', color: '#a67c58', color2: '#d9b36c',
       blurb: 'Rips the island open and hurls the pieces.',
-      primary: { name: 'Boulder', text: 'Throws a heavy rock in an arc.', cost: 14, cooldown: 0.7 },
-      alt: { name: 'Fissure', text: 'Cracks the earth open along your aim.', cost: 40, cooldown: 5 } },
+      primary: { name: 'Boulder', text: 'A heavy rock. It leaves a pile of dirt where it lands, so build hills.', cost: 14, cooldown: 0.7 },
+      alt: { name: 'Fissure', text: 'Cracks the earth open in a flash. Hit the same spot again and the ditch gets deeper and wider.', cost: 40, cooldown: 3.5 } },
     { id: 'volt', name: 'Volt', element: 'Electricity', color: '#eab84a', color2: '#5a4fcf',
       blurb: 'Jumps through steel and charges any connected water.',
       primary: { name: 'Chain arc', text: 'Zaps, then runs through every bit of metal nearby.', cost: 10, cooldown: 0.36 },
@@ -56,17 +56,17 @@ window.CC = window.CC || {};
       primary: { name: 'Steel slug', text: 'Fast and flat. The balls stay all match.', cost: 9, cooldown: 0.42 },
       alt: { name: 'Magnet', text: 'Hold to pull in steel, release to fling it.', cost: 9, cooldown: 0, hold: true } },
     { id: 'rime', name: 'Rime', element: 'Ice', color: '#93cde0', color2: '#f3fbfd',
-      blurb: 'Slows rivals, freezes wet ones solid and leaves ice on water.',
+      blurb: 'Raises mountains, slows rivals and freezes wet ones solid.',
       primary: { name: 'Ice shard', text: 'A fast spike that slows whoever it hits.', cost: 10, cooldown: 0.5 },
-      alt: { name: 'Deep freeze', text: 'A frost bomb. Anyone wet is frozen solid.', cost: 32, cooldown: 3 } },
+      alt: { name: 'Ice mountains', text: 'A frost bomb that throws up two icy ridges with a slide between them. Do it again and they grow. Anyone wet freezes solid.', cost: 32, cooldown: 3 } },
     { id: 'gale', name: 'Gale', element: 'Wind', color: '#ece7da', color2: '#3fa08f',
       blurb: 'Blows crabs, crates and flames around.',
       primary: { name: 'Gust', text: 'Hold to blow things away and fan fires.', cost: 14, cooldown: 0, hold: true },
       alt: { name: 'Twister', text: 'A tornado that lifts everything it meets. Fire sets it ablaze for good, and then it hurts your side too.', cost: 34, cooldown: 4 } },
     { id: 'orbit', name: 'Orbit', element: 'Gravity', color: '#7d67b8', color2: '#edb3e6',
-      blurb: 'Bends the pull of the ground itself.',
+      blurb: 'Bends gravity and hangs pieces of the map in the air.',
       primary: { name: 'Dark star', text: 'A drifting orb that yanks its target towards you.', cost: 14, cooldown: 0.75 },
-      alt: { name: 'Gravity well', text: 'Drags everything nearby to one spot, then slams it down.', cost: 36, cooldown: 4.5 } },
+      alt: { name: 'Gravity well', text: 'Drags everything to one spot, slams it, then tears that ground loose. It floats there for good, so build stairs.', cost: 36, cooldown: 4.5 } },
     { id: 'tempo', name: 'Tempo', element: 'Time', color: '#d9809a', color2: '#f6dfa6',
       blurb: 'Weak on its own. Winds your whole team up.',
       primary: { name: 'Tick', text: 'A tiny pebble that barely hurts.', cost: 10, cooldown: 0.5 },
@@ -80,13 +80,13 @@ window.CC = window.CC || {};
       primary: { name: 'Power chord', text: 'A wall of sound that hits hard and shoves.', cost: 12, cooldown: 0.6 },
       alt: { name: 'Bass drop', text: 'A ring of sound throws everything into the air. Jump over it.', cost: 36, cooldown: 5 } },
     { id: 'bloom', name: 'Bloom', element: 'Nature', color: '#86cf9c', color2: '#f58fb0',
-      blurb: 'Grows thorns where you stand and heals as it hits.',
-      primary: { name: 'Leaf dart', text: 'A quick dart that curves a little. Every hit heals Bloom a little.', cost: 10, cooldown: 0.45 },
-      alt: { name: 'Brambles', text: 'Thorns that slow and sting. They grow bigger in water and burn in fire.', cost: 34, cooldown: 5 } },
+      blurb: 'Fights up close, heals with every hit and plants forests.',
+      primary: { name: 'Vine whip', text: 'Lunges and lashes whatever is in front of it. Every hit heals Bloom.', cost: 10, cooldown: 0.45 },
+      alt: { name: 'Wild growth', text: 'Thorns that slow and sting, and a tree that stays for good. Knock it down and it grows back.', cost: 34, cooldown: 5 } },
     { id: 'lumen', name: 'Lumen', element: 'Light', color: '#fbe9a0', color2: '#ffffff',
       blurb: 'Light bounces off steel and ice, straight into your rival.',
       primary: { name: 'Sunbeam', text: 'Hold for a long beam. It bounces off steel and ice and hits harder.', cost: 13, cooldown: 0, hold: true },
-      alt: { name: 'Little sun', text: 'Hangs a small sun in the air that zaps rivals it can see.', cost: 36, cooldown: 7 } },
+      alt: { name: 'Supernova', text: 'Charges up, then fires a giant beam that melts the earth. A hard hit while it charges stops it.', cost: 70, cooldown: 10 } },
   ];
   CC.BOOST = 30; // seconds of Overclock
   CC.crabById = {};
@@ -99,7 +99,7 @@ window.CC = window.CC || {};
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
   const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7 };
   // From tournaments between computer players: evens out both attacks of each crab
-  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.92, lumen: 1.1, rime: 1.2, magna: 1.3, orbit: 1.35, fault: 1.35, bloom: 1.4 };
+  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.82, lumen: 1.1, rime: 1.28, magna: 1.3, orbit: 1.35, fault: 1.35, bloom: 1.4, sonnet: 0.88 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1) * (POWER[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);

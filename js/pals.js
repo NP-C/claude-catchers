@@ -6,7 +6,7 @@
   const v = new THREE.Vector3(), w = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), o = new THREE.Object3D(), col = new THREE.Color();
   const rnd = (a, b) => a + Math.random() * (b - a), H = n => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
   const lins = {}, lin = c => lins[c] || (lins[c] = new THREE.Color(c).convertSRGBToLinear());
-  let minis = [], flying = [], chords = [], drops = [], brambles = [], suns = [], beams = [], geo, mini, glow, solid, nG = 0, nS = 0, cheer = 0;
+  let minis = [], flying = [], chords = [], drops = [], brambles = [], whips = [], novas = [], beams = [], geo, mini, glow, solid, nG = 0, nS = 0, cheer = 0;
 
   /* ---------- the tiny Clawd ---------- */
   function tiny() { // white, so each one can be tinted; the eyes stay dark
@@ -126,14 +126,51 @@
       const x = m.o[0] + m.d[0] * 5, y = m.o[1] + m.d[1] * 5, z = m.o[2] + m.d[2] * 5; launch(m.o[0] + m.d[0] * 3.5, m.o[1] + m.d[1] * 3.5, m.o[2] + m.d[2] * 3.5, 4, 5, p.id, 4, p.id); CC.combos.shatter(x, z, 2.4); CC.world.douse(x, z, 1.4); CC.env.by(p.id); CC.bodies.blast(x, y, z, 3.2, 70); CC.env.by(null);
     },
     drop(p, m) { const x = m.o[0] - m.d[0] * 1.6, z = m.o[2] - m.d[2] * 1.6, y = CC.world.surface(x, z); drops.push({ p, x, z, y, t: 0, hit: {} }); snd('bigboom', x, y, z, 0.8, 0.55); CC.post.shock(x, y + 0.5, z, 6); CC.env.by(p.id); CC.bodies.blast(x, y - 0.5, z, 8, 170); CC.env.by(null); CC.fx.shake(0.3); },
-    leaf(p, m) {
-      snd('throw', m.o[0], m.o[1], m.o[2], 0.6, 1.9);
-      toss(p, m, 50, 0.24, 'leaf', (h, q) => { CC.fx.dust(h.x, h.y, h.z, 4, 0x8fd0a0); if (!q) return; CC.damage(q, D('bloom', 0), { owner: p.id, kind: 'plant', x: m.o[0], y: h.y, z: m.o[2] }); if (!p.isRemote && p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + D('bloom', 0) * 0.3); });
+    whip(p, m) { // Bloom fights up close: it lunges and lashes everything in front of it
+      snd('throw', m.o[0], m.o[1], m.o[2], 0.8, 1.5); whips.push({ p, d: m.d, t: 0, s: (K.lash = -(K.lash || 1)) }); const at = new THREE.Vector3().fromArray(m.o); let got = 0;
+      for (const q of CC.marks(p)) {
+        if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, CC.clamp(at.y, q.pos.y + 0.2, q.pos.y + q.height), q.pos.z).sub(at); const l = v.length() || 1; if (l - q.radius > WHIP) continue; v.multiplyScalar(1 / l); if (l > 1.4 && v.x * m.d[0] + v.y * m.d[1] + v.z * m.d[2] < 0.72) continue;
+        const h = trace(at, v.clone(), l + 0.5, p, 0.2); if (h.kind !== 'player' || h.player !== q) continue;
+        CC.damage(q, D('bloom', 0), { owner: p.id, kind: 'plant', x: m.o[0], y: m.o[1], z: m.o[2] }); shove(q, m.d, q.isHuman ? 1 : 3, 0.5); CC.fx.dust(q.pos.x, q.pos.y + 0.7, q.pos.z, 6, 0xf58fb0); got = 1;
+      }
+      for (const n of minis) if (n.p && n.p !== p && Math.hypot(n.x - m.o[0] - m.d[0] * 2, n.z - m.o[2] - m.d[2] * 2) < 2.2) hurt(n, 2, p.id);
+      const x = m.o[0] + m.d[0] * 2.4, y = m.o[1] + m.d[1] * 2.4, z = m.o[2] + m.d[2] * 2.4; CC.env.by(p.id); CC.bodies.blast(x, y, z, 1.4, 60); CC.env.by(null); CC.combos.shatter(x, z, 1.3);
+      if (p.isRemote || p.hp <= 0) return; if (got) p.hp = Math.min(p.maxHp, p.hp + D('bloom', 0) * 0.3);
+      let near = 9; for (const q of CC.foes(p)) if (q.alive && q.hp > 0) near = Math.min(near, Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z)); if (near > 2) { p.vel.x += m.d[0] * 6; p.vel.z += m.d[2] * 6; }
     },
-    bramble(p, m) { const wet = CC.map !== 'hell' && CC.world.waterDepth(m.at[0], m.at[2]) > 0.04; brambles.push({ p, x: m.at[0], z: m.at[2], t: 0, R: wet ? 5.4 : 3.9, fire: 0, k: Math.floor(m.at[0] * 7 + m.at[2] * 13) }); snd('rock', m.at[0], m.at[1], m.at[2], 0.6, 1.6); if (wet) CC.foam.react(p.id, 'grow', 'Watered brambles!', '#8fd0a0'); },
-    sunlet(p, m) { suns.push({ p, x: m.at[0], y: m.at[1] + 3, z: m.at[2], t: 0, cd: 0.6 }); snd('catch', m.at[0], m.at[1], m.at[2], 0.8, 0.7); },
+    bramble(p, m) { const wet = CC.map !== 'hell' && CC.world.waterDepth(m.at[0], m.at[2]) > 0.04; brambles.push({ p, x: m.at[0], z: m.at[2], t: 0, R: wet ? 5.4 : 3.9, fire: 0, k: Math.floor(m.at[0] * 7 + m.at[2] * 13) }); snd('rock', m.at[0], m.at[1], m.at[2], 0.6, 1.6); CC.env.plant(p.id, m.at[0], m.at[2]); if (wet) CC.foam.react(p.id, 'grow', 'Watered brambles!', '#8fd0a0'); },
+    nova(p, m) { p.nova = NOVA.charge + NOVA.fire; p.novaN = 0; snd('wave', m.o[0], m.o[1], m.o[2], 0.9, 1.6); }, // gathers light first, see charge()
+    ray(p, m) { // one pulse of the giant beam. The shooter's screen sends its line, so both screens melt the same trench
+      const W = CC.world, at = new THREE.Vector3().fromArray(m.o), f = new THREE.Vector3().fromArray(m.d); let far = NOVA.range;
+      for (let s = 1.5; s < NOVA.range; s += 0.8) { // it eats its way along: ground in the way sinks a bit with every pulse
+        const x = at.x + f.x * s, y = at.y + f.y * s, z = at.z + f.z * s; if (!CC.inside(x, z, 0)) { far = s; break; }
+        const g = W.height(x, z), under = y - NOVA.r - 0.2; if (W.waterDepth(x, z) > 0.03) W.boil(x, z, 1.5, 0.5);
+        if (g > under) W.melt(x, z, 1.7, Math.min(NOVA.melt, g - under + 0.3), under - 0.6);
+        if (g > under - 0.4) W.addFire(x, z, 1.2, 5, p.id);
+        if (W.height(x, z) > y + 0.6) { far = s; break; }
+      }
+      const end = at.clone().addScaledVector(f, far); novas.push({ a: at, b: end, t: 0.28, p });
+      for (const q of CC.marks(p)) {
+        if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(at); const s = v.dot(f); if (s < 0 || s > far + 0.5) continue;
+        if (v.addScaledVector(f, -s).length() > NOVA.r + q.radius) continue; CC.damage(q, D('lumen', 1) / NOVA.pulses, { owner: p.id, kind: 'light', x: at.x, y: at.y, z: at.z }); shove(q, m.d, q.isHuman ? 1 : 4, 0.6);
+      }
+      for (const n of minis) if (n.p && n.p !== p) { v.set(n.x, n.y + 0.3, n.z).sub(at); const s = v.dot(f); if (s > 0 && s < far && v.addScaledVector(f, -s).length() < NOVA.r + 0.4) hurt(n, 9, p.id); }
+      CC.env.by(p.id); for (const b of CC.bodies.blocks.slice()) { if (!b.alive) continue; v.set(b.x, b.y, b.z).sub(at); const s = v.dot(f); if (s > 0 && s < far && v.addScaledVector(f, -s).length() < NOVA.r + b.half) { if (b.mat === 'wood') CC.bodies.ignite(b); CC.bodies.hitBlock(b, 260, w.copy(f), p.id); } } CC.env.by(null);
+      CC.bodies.blast(end.x, end.y, end.z, 3, 160); CC.combos.shatter(end.x, end.z, 3); CC.foam.light(end.x, end.y, end.z, 2.5, p.id); CC.fx.flashLight(end.x, end.y + 1, end.z, 0xffd070, 9, 0.25); CC.fx.sparks(end.x, end.y, end.z, 14, 0xfff0b0); CC.fx.shake(0.22); snd('zap', at.x, at.y, at.z, 0.8, 0.5);
+    },
   });
-  Object.assign(K.TYPES, { haiku: ['bop', 'swarm'], sonnet: ['chord', 'drop'], bloom: ['leaf', 'bramble'], lumen: [null, 'sunlet'] });
+  Object.assign(K.TYPES, { haiku: ['bop', 'swarm'], sonnet: ['chord', 'drop'], bloom: ['whip', 'bramble'], lumen: [null, 'nova'] });
+  const WHIP = 4.2, NOVA = { charge: 1.3, fire: 1.2, pulses: 6, r: 0.9, range: 44, melt: 1.1 };
+  // The giant beam: stand still and gather light, then let go. A stagger, a swap or a knockout spoils it
+  function charge(p, dt) {
+    if (!(p.nova > 0)) return; const was = p.nova; p.nova -= dt;
+    if (!p.alive || p.hp <= 0 || p.crabs[p.cur] !== 'lumen' || was > NOVA.fire && p.stag > 0) { p.nova = 0; return; }
+    if (p.nova > NOVA.fire) { const m = p.muzzle; if (Math.random() < 0.7) CC.fx.sparks(m.x + rnd(-1.4, 1.4), m.y + rnd(-0.6, 1.4), m.z + rnd(-1.4, 1.4), 1, 0xfff0b0); return; }
+    if (was > NOVA.fire) { snd('bigboom', p.pos.x, p.pos.y, p.pos.z, 1, 1.3); CC.post.shock(p.pos.x, p.pos.y + 0.7, p.pos.z, 6); }
+    p.altGlow = 1; if (p.isRemote || p.novaN >= NOVA.pulses || NOVA.fire - p.nova < p.novaN * NOVA.fire / NOVA.pulses) return;
+    p.novaN++; CC.eye(p, eye); CC.aim(p, dir); const r = n => +n.toFixed(3); K.act(p, 'ray', { o: [r(eye.x + dir.x * 0.9), r(eye.y + dir.y * 0.9), r(eye.z + dir.z * 0.9)], d: [r(dir.x), r(dir.y), r(dir.z)] });
+    if (!p.onGround) { p.vel.x -= dir.x * 1.5; p.vel.z -= dir.z * 1.5; }
+  }
 
   // Light bounces off steel and ice, and each bounce leans towards a rival it can see
   const mirror = h => { const k = h.body || h.block; return k && (k.mat === 'steel' || k.mat === 'ice') ? k : null; };
@@ -156,16 +193,14 @@
   }
 
   function step(dt) {
+    for (const p of CC.players) charge(p, dt);
+    novas = novas.filter(q => (q.t -= dt) > 0); whips = whips.filter(q => (q.t += dt) < 0.2);
     if (!settled) { settled = true; people(); } cheer = Math.max(0, cheer - dt);
     size = CC.players.map(army);
     if (size[0] + size[1]) for (const b of CC.bodies.list) { // anything thrown or rolling fast bowls them over
       if (!b.alive || b.vel.lengthSq() < 80) continue; for (const m of minis) if (m.p && m.p.id !== b.owner && Math.abs(m.x - b.pos.x) < 0.65 && Math.abs(m.z - b.pos.z) < 0.65 && Math.abs(m.y + 0.3 - b.pos.y) < 0.8) hurt(m, 2, b.owner);
     }
     minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
-    for (const f of flying) if (f.tag === 'leaf') { // leaves ride the air: hardly any drop, and a slight curve towards a rival ahead
-      const s = f.s; s.vel.y += CC.G * dt * 0.9; const sp = s.vel.length() || 1;
-      for (const q of CC.foes(f.p)) { if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(s.pos); const l = v.length() || 1; if (l > 14 || v.dot(s.vel) / l / sp < 0.93) continue; s.vel.addScaledVector(v, 110 * dt / l).multiplyScalar(sp / (s.vel.length() || 1)); break; }
-    }
     chords = chords.filter(c => (c.t += dt) < 0.42); beams = beams.filter(b => (b.t -= dt) > 0);
     drops = drops.filter(q => {
       q.t += dt; const r = q.t * 15; for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; CC.world.douse(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 1.2); }
@@ -180,13 +215,6 @@
       else if ((b.f = (b.f || 0) - dt) < 0) { b.f = 0.3; CC.world.addFire(b.x, b.z, b.R, 4, id); }
       return b.t < 8.5;
     });
-    suns = suns.filter(s => {
-      s.t += dt; if ((s.cd -= dt) < 0) { s.cd = 0.55; const at = new THREE.Vector3(s.x, s.y, s.z); let t = null, bd = 11;
-        for (const f of CC.foes(s.p)) { if (!f.alive || f.hp <= 0) continue; v.set(f.pos.x, f.pos.y + f.height * 0.5, f.pos.z).sub(at); const l = v.length(); if (l > bd) continue; v.multiplyScalar(1 / l); const h = trace(at, v.clone(), l + 0.4, s.p, 0.1); if (h.kind === 'player' && h.player === f) { bd = l; t = h; } }
-        if (t) { beams.push({ a: at, b: new THREE.Vector3(t.x, t.y, t.z), t: 0.16, w: 0.12 }); CC.damage(t.player, D('lumen', 1) / 6.5, { owner: s.p.id, kind: 'light', x: s.x, y: s.y, z: s.z }); CC.fx.sparks(t.x, t.y, t.z, 5, 0xfff0b0); snd('zap', s.x, s.y, s.z, 0.35, 1.9); }
-      }
-      return s.t < 5.2;
-    });
   }
 
   /* ---------- drawing: everything is made of little cubes ---------- */
@@ -197,16 +225,20 @@
     if (!mini) { const cube = new THREE.BoxGeometry(1, 1, 1); mini = inst(tiny(), tinyMat(), MAX + 20); glow = inst(cube, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), 500); solid = inst(cube, new THREE.MeshStandardMaterial({ roughness: 0.9 }), 1100); mini.castShadow = solid.castShadow = mini.receiveShadow = solid.receiveShadow = true; }
     let n = 0; nG = nS = 0; const T = CC.time;
     for (const m of minis) { const st = Math.sin(T * 22 + m.ph) * m.walk; put(n++, m.x, m.y + Math.abs(st) * 0.07, m.z, m.s * Math.min(1, m.life * 2), m.yaw, m.roll || 0, st * 0.14 + (m.stun > 0 && !m.air ? Math.sin(T * 9 + m.ph) * 0.35 : 0), m.burn > 0 ? '#8a4a34' : m.c); }
-    for (const f of flying) { const s = f.s.pos; if (f.tag === 'bop' && n < mini.max) put(n++, s.x, s.y - 0.2, s.z, 1.15, T * 9, T * 14, 0, f.c); else { box(solid, s.x, s.y, s.z, 0.12, 0.12, 0.5, '#5fae74', Math.atan2(f.s.vel.x, f.s.vel.z), T * 20); box(glow, s.x, s.y, s.z, 0.14, 0.14, 0.14, '#ff9fc0', T * 9); } }
+    for (const f of flying) { const s = f.s.pos; if (f.tag === 'bop' && n < mini.max) put(n++, s.x, s.y - 0.2, s.z, 1.15, T * 9, T * 14, 0, f.c);  }
     for (const c of chords) { const k = c.t / 0.42, r = 0.4 + k * 2.6, at = v.fromArray(c.o).addScaledVector(w.fromArray(c.d), 1 + k * 11), l = Math.hypot(c.d[0], c.d[2]) || 1, sx = c.d[2] / l, sz = -c.d[0] / l, s = 0.2 * (1 - k * 0.5); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28; box(glow, at.x + sx * Math.cos(a) * r, at.y + Math.sin(a) * r, at.z + sz * Math.cos(a) * r, s, s, s, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
     for (const q of drops) { const r = q.t * 15, N = 44; for (let i = 0; i < N; i++) { const a = i / N * 6.28, x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (!CC.inside(x, z)) continue; const h = 0.5 + 0.7 * Math.abs(Math.sin(i * 2.4 + T * 20)); box(glow, x, CC.world.surface(x, z) + h / 2, z, 0.34, h, 0.34, i % 3 ? '#8fa4f0' : '#ffd27a', a); } }
     for (const b of brambles) { const g = Math.min(1, b.t * 2.2) * Math.min(1, (8.5 - b.t) * 1.5), N = b.R > 5 ? 44 : 28; for (let i = 0; i < N; i++) { const a = i * 2.4 + b.k, r = b.R * Math.sqrt((i + 0.5) / N), tall = (0.6 + H(i + b.k) * 0.9) * g, ln = H(i * 3 + b.k) * 6.28; let x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r, y = CC.world.surface(x, z);
       for (let j = 0; j < 4; j++) { box(solid, x, y + tall * 0.125, z, 0.2 - j * 0.03, tall * 0.3, 0.2 - j * 0.03, b.fire ? (j & 1 ? '#3a2a22' : '#5a3a28') : j & 1 ? '#4f8f5c' : '#6fb27c', ln); y += tall * 0.25; x += Math.cos(ln + Math.sin(T * 2 + i) * 0.4) * 0.13 * j; z += Math.sin(ln + Math.sin(T * 2 + i) * 0.4) * 0.13 * j; }
       if (i % 3 === 0 && !b.fire) { box(solid, x, y, z, 0.34 * g, 0.12, 0.34 * g, '#f58fb0', ln); box(solid, x, y + 0.07, z, 0.14 * g, 0.12, 0.14 * g, '#ffe48a', ln); } } }
-    for (const s of suns) { const k = Math.min(1, s.t * 3, (5.2 - s.t) * 3) * (1 + Math.sin(T * 9) * 0.05); box(glow, s.x, s.y, s.z, k, k, k, '#fff3b8', T * 1.2); box(glow, s.x, s.y, s.z, k * 0.8, k * 0.8, k * 0.8, '#ffd75a', -T * 2, 0.78); for (let i = 0; i < 8; i++) { const a = i * 0.785 + T; box(glow, s.x + Math.cos(a) * 1.15 * k, s.y + Math.sin(a * 2) * 0.2, s.z + Math.sin(a) * 1.15 * k, 0.2 * k, 0.2 * k, 0.2 * k, '#ffc05a', a); } }
+    for (const q of whips) { // a sweeping vine with a flower on the end
+      const k = q.t / 0.2, yaw = Math.atan2(q.d[0], q.d[2]), m = q.p.muzzle; for (let i = 1; i <= 9; i++) { const r = i * 0.46, a = yaw + q.s * ((k - 0.5) * 2.2 - i * 0.06), x = m.x + Math.sin(a) * r, z = m.z + Math.cos(a) * r, y = m.y + q.d[1] * r + Math.sin(i * 0.7) * 0.15; if (i < 9) box(solid, x, y, z, 0.17, 0.17, 0.5, i & 1 ? '#4f8f5c' : '#6fb27c', a); else { box(solid, x, y, z, 0.62, 0.2, 0.62, '#f58fb0', a); box(glow, x, y, z, 0.26, 0.3, 0.26, '#ffe48a', a); } }
+    }
+    for (const p of CC.players) if (p.nova > 0 && p.alive) { const c = CC.clamp((NOVA.charge + NOVA.fire - p.nova) / NOVA.charge, 0, 1), m = p.muzzle, k = 0.2 + c * 1.1 + Math.sin(T * 40) * 0.05; for (let i = 0; i < 3; i++) box(glow, m.x, m.y + 0.15, m.z, k * (1 - i * 0.2), k * (1 - i * 0.2), k * (1 - i * 0.2), i ? '#fff8dc' : '#ffc94f', T * (3 + i * 2), T * 2 + i); }
+    for (const q of novas) { v.copy(q.b).sub(q.a); const l = v.length(); if (l < 0.1) continue; const k = Math.min(1, q.t * 7), W2 = [[2.1, '#ffb52e'], [1.4, '#ffe07a'], [0.7, '#ffffff']]; for (const [wd, c] of W2) { if (nG >= glow.max) break; o.position.copy(q.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(q.b); o.rotateZ(T * 9 + wd); const s = wd * k * (1 + Math.sin(T * 70 + wd) * 0.12); o.scale.set(s, s, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin(c)); } }
     for (const b of beams) { if (nG >= glow.max) break; v.copy(b.b).sub(b.a); const l = v.length(); if (l < 0.05) continue; o.position.copy(b.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(b.b); const q = b.w * (1 + Math.sin(T * 60) * 0.25); o.scale.set(q, q, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin('#fff6cf')); }
     mini.count = n; glow.count = nG; solid.count = nS; for (const m of [mini, glow, solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  function reset() { minis = []; offT = null; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
+  function reset() { minis = []; offT = null; flying = []; chords = []; drops = []; brambles = []; whips = []; novas = []; beams = []; settled = false; cheer = 0; }
   CC.pals = { step, sync, reset, beam, cook, fry, match, tiny, tinyMat, TINTS, lin, count: () => minis.length, army };
 })();

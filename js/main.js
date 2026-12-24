@@ -54,7 +54,7 @@ window.CC = window.CC || {};
     build((Math.random() * 1e6) | 0);
   }
   function build(seed) {
-    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset();
+    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.isles.reset();
     for (const p of CC.players) { CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
     if (CC.boss) CC.boss.reset();
     deadT = 0; over = null;

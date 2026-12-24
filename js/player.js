@@ -77,7 +77,7 @@ window.CC = window.CC || {};
   }
 
   // The victim's own screen decides its health; hits on a remote player only show a marker here.
-  CC.BOSSHIT = 0.4; // share of a boss's damage that reaches a trainer, now that nothing heals them
+  CC.BOSSHIT = 0.29; // share of a boss's damage that reaches a trainer, now that nothing heals them
   CC.damage = (p, amount, src) => {
     if (!p || !p.alive || CC.state !== 'play' && CC.state !== 'menu' || !(amount > 0)) return;
     const owner = src && src.owner != null ? src.owner : null;
@@ -137,6 +137,15 @@ window.CC = window.CC || {};
     p.chill = Math.max(p.chill || 0, secs); p.burn = 0;
   };
 
+  // Walking or jumping into a wall of earth used to carry you straight up it. Now you creep up at CLIMB metres a second and slide along the rest.
+  const STEEP = 0.7, CLIMB = 1.2;
+  function climb(p, dt, was) {
+    const W = CC.world, dx = p.vel.x * dt, dz = p.vel.z * dt, l = Math.hypot(dx, dz); if (l < 1e-4) return;
+    const up = W.height(p.pos.x, p.pos.z) - Math.max(was, p.pos.y); if (up <= CLIMB * dt || (W.height(p.pos.x, p.pos.z) - was) / l < 0.95 || CC.combos.iceAt(p.pos.x, p.pos.z)) return;
+    W.normal(p.pos.x, p.pos.z, nrm); const g = Math.hypot(nrm.x, nrm.z); if (g < 0.01) return;
+    const gx = nrm.x / g, gz = nrm.z / g, into = -(dx * gx + dz * gz); if (into <= 0) return;
+    const cut = into * (1 - CC.clamp(CLIMB * dt / up, 0, 1)); p.pos.x += gx * cut; p.pos.z += gz * cut;
+  }
   CC.stepPlayer = (p, dt) => {
     const I = p.input, W = CC.world;
     p.hurtGlow = Math.max(0, p.hurtGlow - dt * 3);
@@ -173,7 +182,7 @@ window.CC = window.CC || {};
     }
 
     if (p.alive) {
-      const slow = (p.shock > 0 ? 0.55 : 1) * (p.chill > 0 ? 0.6 : 1) * (1 - 0.45 * CC.clamp(sub / 1.2, 0, 1)) * (p.magnet ? 0.8 : 1) * (p.swapWait > 0 ? 0.35 : 1) * (p.stag > 0 ? 0.25 : p.slowT > 0 ? 0.75 : 1) * (p.hold ? 0.85 : 1) * p.slowK;
+      const slow = (p.shock > 0 ? 0.55 : 1) * (p.chill > 0 ? 0.6 : 1) * (1 - 0.45 * CC.clamp(sub / 1.2, 0, 1)) * (p.magnet ? 0.8 : 1) * (p.swapWait > 0 ? 0.35 : 1) * (p.stag > 0 ? 0.25 : p.slowT > 0 ? 0.75 : 1) * (p.hold ? 0.85 : 1) * (p.nova > 0 ? 0.2 : 1) * p.slowK;
       const ice = p.onGround && !p.boss ? CC.combos.iceAt(p.pos.x, p.pos.z) : 0; // ice is quick, a frozen ravine much quicker
       const top = (I.sprint && I.mz > 0.3 ? 8.6 : 6.2) * slow * (ice === 2 ? 1.9 : ice ? 1.4 : 1);
       if (ice === 2 && Math.random() < 0.25 && p.vel.lengthSq() > 60) CC.fx.dust(p.pos.x, p.pos.y + 0.3, p.pos.z, 1, 0xe9fbff);
@@ -185,12 +194,12 @@ window.CC = window.CC || {};
       if (p.onGround) { // steep walls of a crack are slow to climb
         W.normal(p.pos.x, p.pos.z, nrm);
         const up = -(tx * nrm.x + tz * nrm.z);
-        if (up > 0 && nrm.y < 0.8 && !ice && p.pos.y < ground + 0.1) { const f = CC.clamp(nrm.y * 1.1, 0.35, 1); tx *= f; tz *= f; }
+        if (up > 0 && nrm.y < 0.8 && !ice && p.pos.y < ground + 0.1) { const f = CC.clamp(nrm.y * 1.1, 0.6, 1); tx *= f; tz *= f; }
       }
       const k = 1 - Math.exp(-(ice ? 3.6 : p.onGround ? 13 : sub > 0.5 ? 5 : 1.6) * dt);
       if (p.onGround || m > 0.05 || sub > 0.5) { p.vel.x += (tx - p.vel.x) * k; p.vel.z += (tz - p.vel.z) * k; }
       if (I.jump && p.onGround) {
-        p.vel.y = 7; p.onGround = false; p.jumped = 0.25;
+        W.normal(p.pos.x, p.pos.z, nrm); p.vel.y = nrm.y < STEEP && !ice && !p.boss && p.pos.y < ground + 0.1 ? 3.5 : 7; p.onGround = false; p.jumped = 0.25; // hardly any foothold on a wall
         CC.audio.play('jump', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 });
       }
       if (sub > 1) p.vel.y += (I.jump ? 26 : 13) * dt; // float, swim up
@@ -209,6 +218,7 @@ window.CC = window.CC || {};
     if (sp > 40) p.vel.multiplyScalar(40 / sp);
     const wasGround = p.onGround, vy = p.vel.y;
     p.pos.x += p.vel.x * dt; p.pos.y += p.vel.y * dt; p.pos.z += p.vel.z * dt;
+    if (!p.boss) climb(p, dt, ground);
     const bx = p.pos.x, bz = p.pos.z;
     if (CC.keepIn(p.pos)) { if (p.pos.x !== bx) p.vel.x *= 0.5; if (p.pos.z !== bz) p.vel.z *= 0.5; }
 

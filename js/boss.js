@@ -7,7 +7,7 @@ window.CC = window.CC || {};
     opus: { name: 'Opus', hp: 620, stun: 85, speed: 0.72, scale: 2.7, gap: [1.5, 1.05, 0.7], map: 'grove', winter: true, tint: 0xd97757,
       hint: 'Make it charge into rock or steel to stun it', moves: [['swipe', 'charge', 'slam', 'volley'], ['swipe', 'charge', 'slam', 'volley', 'element', 'element'], ['swipe', 'charge', 'slam', 'volley', 'element', 'element', 'nova']],
       calls: ['Opus is getting serious!', 'Opus is furious!'] },
-    fable: { name: 'Fable', hp: 760, stun: 105, speed: 0.86, scale: 3, gap: [1.15, 0.8, 0.5], map: 'hell', tint: 0xff4a1c,
+    fable: { name: 'Fable', hp: 600, stun: 105, speed: 0.86, scale: 3, gap: [1.15, 0.8, 0.5], map: 'hell', tint: 0xff4a1c,
       hint: 'Weak to water and ice', moves: [['swipe', 'charge', 'slam', 'volley', 'breath'], ['swipe', 'charge', 'slam', 'breath', 'meteors', 'nova'], ['swipe', 'charge', 'slam', 'breath', 'meteors', 'meteors', 'nova', 'volley']],
       calls: ['The lava is rising!', 'All hell breaks loose!'] },
   };

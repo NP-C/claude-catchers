@@ -5,9 +5,10 @@ var CC = window.CC;
 
 // ---------------------------------------------------------------- constants
 var N = 129, CELL = 0.5, HALF = 32, NN = N * N, AREA = CELL * CELL;
-var SEA = -0.3, HMIN = -7, HMAX = 9;
+var SEA = -0.3, HMIN = -12, HMAX = 9;
 var SIM_DT = 1 / 30;
-var FISSURE_SPEED = 22;
+var FISSURE_SPEED = 48;
+var FIRE_LONG = 2.5, SINK = 0.05, SINK_MAX = 1.4; // fires last this much longer, and burn this many metres a second into the ground
 var MAXGAS = 24, BUBBLES = 8, GAS_LIFE = 14;
 
 // ---------------------------------------------------------------- state
@@ -23,7 +24,8 @@ var fire = new Float32Array(NN), fireOwn = new Array(NN);
 var charge = new Float32Array(NN), chargeOwn = new Array(NN);
 var colKey = new Int32Array(NN);
 var noiseJ = new Float32Array(NN);   // per-vertex colour jitter
-var fireList = [], chargeList = [];
+var snow = new Float32Array(NN), molten = new Float32Array(NN), sunk = new Float32Array(NN); // ice on raised mountains, glowing melted ground, how far fire has eaten in
+var fireList = [], chargeList = [], moltenList = [], sinkT = 0;
 var queue = new Int32Array(NN), seen = new Uint8Array(NN);
 var tips = [], opening = [], gas = [];
 
@@ -321,7 +323,7 @@ W.reset = function (seed) {
   grove = CC.map === 'grove'; hell = CC.map === 'hell'; open = CC.map === 'canyon' || CC.map === 'reef' ? CC.map : ''; fuel.fill(0);
   if (open) generateOpen(seed); else if (hell) generateHell(seed); else if (grove) generateGrove(seed); else generate(seed);
   theme();
-  qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); fire.fill(0); charge.fill(0); colKey.fill(0);
+  qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); snow.fill(0); molten.fill(0); sunk.fill(0); moltenList.length = 0; sinkT = 0; fire.fill(0); charge.fill(0); colKey.fill(0);
   fireList.length = 0; chargeList.length = 0; tips.length = 0; opening.length = 0; gas.length = 0;
   volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
   markT(0, 0, N - 1, N - 1);
@@ -358,6 +360,23 @@ W.raise = function (x, z, r, amt) {
   });
   markDisc(x, z, r);
 };
+// Earth dropped here piles up: the taller the heap already is, the wider the next load spreads
+W.pile = function (x, z, amt) { var r = 1.5 + 0.3 * clamp(height(x, z) - sample(orig, x, z), 0, 5); W.raise(x, z, r, amt); };
+// A mountain of ice: the ground goes up and turns white
+W.frostUp = function (x, z, r, amt) { W.raise(x, z, r, amt); forDisc(x, z, r, function (k, dist) { snow[k] = Math.min(1, snow[k] + 1.6 * (1 - dist / r)); scorch[k] = 0; }); };
+// Heat that eats the ground away and leaves it glowing, then black glass. floor: never melt below this height
+W.melt = function (x, z, r, depth, floor) {
+  if (!(r > 0) || !isFinite(x + z + depth)) return;
+  if (floor === undefined) floor = HMIN;
+  forDisc(x, z, r, function (k, dist) {
+    var u = dist / r, f = 1 - u * u;
+    if (h[k] > floor) h[k] = Math.max(HMIN, floor, h[k] - depth * f * (snow[k] > 0.2 ? 1.8 : 1));
+    snow[k] = 0; scorch[k] = 1;
+    if (d[k] < 0.05) { if (molten[k] <= 0) moltenList.push(k); molten[k] = Math.max(molten[k], f); }
+  });
+  markDisc(x, z, r);
+};
+W.moltenAt = function (x, z) { return molten[cellI(z) * N + cellI(x)]; };
 W.scorch = function (x, z, r, amt) {
   forDisc(x, z, r, function (k, dist) { scorch[k] = Math.min(1, scorch[k] + (amt || 0.7) * (1 - 0.6 * dist / r)); });
 };
@@ -382,15 +401,15 @@ function carve(s, open) {
   bounds(s.x, s.z, R);
   markT(bI0, bJ0, bI1, bJ1);
 }
-function makeTip(x, z, dx, dz, length, owner, rng, branch) {
+function makeTip(x, z, dx, dz, length, owner, rng, branch, was) { // was: the ground before this crack, so a second one on the same spot starts from the bottom of the first
   return { x: x, z: z, dx: dx, dz: dz, hx: dx, hz: dz, left: length, total: length, owner: owner, rng: rng,
-    branch: branch, since: 0.8, nextBranch: 2 + rng() * 2.5, carry: 0 };
+    branch: branch, since: 0.8, was: was, nextBranch: 2 + rng() * 2.5, carry: 0 };
 }
 W.fissure = function (x, z, dx, dz, length, owner) {
   var l = Math.hypot(dx, dz);
   if (!l || !isFinite(x + z + l + length) || tips.length > 24) return;
   var seed = (Math.round(x * 97) * 31 + Math.round(z * 89) * 17 + Math.round(dx / l * 1000) * 7 + Math.round(dz / l * 1000)) | 0;
-  tips.push(makeTip(x, z, dx / l, dz / l, Math.min(length || 12, 60), owner, mulberry(seed), false));
+  tips.push(makeTip(x, z, dx / l, dz / l, Math.min(length || 12, 60), owner, mulberry(seed), false, h.slice()));
   wake();
 };
 var STEP_F = 0.3;
@@ -410,8 +429,9 @@ function advanceFissures(dt) {
       f.x += f.dx * STEP_F; f.z += f.dz * STEP_F;
       if (Math.abs(f.x) > 31 || Math.abs(f.z) > 31) { f.left = 0; break; }
       var taper = smooth(0, Math.min(3, f.total * 0.4), f.left) * 0.65 + 0.35;
-      var seg = { x: f.x, z: f.z, dx: f.dx, dz: f.dz, base: sample(orig, f.x, f.z), age: 0,
-        hw: (f.branch ? 0.48 : 0.82) * taper * (0.85 + f.rng() * 0.3),
+      var top = sample(orig, f.x, f.z), base = Math.min(top, sample(f.was, f.x, f.z)), wide = Math.min(1.1, (top - base) * 0.13); // the deeper it already is, the wider it opens
+      var seg = { x: f.x, z: f.z, dx: f.dx, dz: f.dz, base: base, age: 0,
+        hw: ((f.branch ? 0.48 : 0.82) + (f.branch ? 0 : wide)) * taper * (0.85 + f.rng() * 0.3),
         depth: (f.branch ? 1.3 : 3 + f.rng()) * taper };
       opening.push(seg);
       carve(seg, 0.25);
@@ -428,7 +448,7 @@ function advanceFissures(dt) {
           f.nextBranch = 2.2 + f.rng() * 2.8;
           var a = (f.rng() < 0.5 ? -1 : 1) * (0.7 + f.rng() * 0.6);
           var bx = f.dx * Math.cos(a) - f.dz * Math.sin(a), bz = f.dx * Math.sin(a) + f.dz * Math.cos(a);
-          tips.push(makeTip(f.x, f.z, bx, bz, 1.2 + f.rng() * 2.2, f.owner, mulberry((f.rng() * 1e9) | 0), true));
+          tips.push(makeTip(f.x, f.z, bx, bz, 1.2 + f.rng() * 2.2, f.owner, mulberry((f.rng() * 1e9) | 0), true, f.was));
         }
       }
     }
@@ -440,7 +460,7 @@ function advanceFissures(dt) {
     var g = opening[i];
     var before = (g.age / 0.09) | 0;
     g.age += dt;
-    var open = Math.min(1, 0.25 + g.age / 0.45);
+    var open = Math.min(1, 0.25 + g.age / 0.2);
     if (((g.age / 0.09) | 0) !== before || open >= 1) { carve(g, open); wake(); }
     if (open < 1) opening[n++] = g;
   }
@@ -588,7 +608,7 @@ function quench(k) {
 }
 W.addFire = function (x, z, r, seconds, owner) {
   if (!(seconds > 0) || !isFinite(x + z)) return;
-  r = Math.max(r || 0.5, 0.3);
+  r = Math.max(r || 0.5, 0.3); if (seconds < 12 && !(CC.players && CC.players[owner] && CC.players[owner].boss)) seconds *= FIRE_LONG;
   forDisc(x, z, r, function (k, dist) {
     if (d[k] > 0.05) { quench(k); return; }
     var t = seconds * (1 - 0.45 * dist / r) * (0.85 + vrng() * 0.3);
@@ -615,7 +635,18 @@ W.douse = function (x, z, r) {
   if (n) emit('steam', { x: x, y: W.surface(x, z) + 0.2, z: z, amount: Math.min(1, n * 0.03) });
 };
 function stepFire(dt) {
-  var n = 0;
+  var n = 0, q, m;
+  for (q = 0, m = 0; q < moltenList.length; q++) { var c = moltenList[q]; molten[c] = d[c] > 0.05 ? 0 : molten[c] - dt / 14; if (molten[c] > 0) moltenList[m++] = c; else molten[c] = 0; }
+  moltenList.length = m;
+  if ((sinkT += dt) > 0.5) { // whatever burns long enough sinks into a charred hollow, and ice melts away much faster
+    var i0 = N, i1 = -1, j0 = N, j1 = -1;
+    for (q = 0; q < fireList.length; q++) {
+      var s = fireList[q], ice = snow[s] > 0; if (fire[s] <= 0 || !ice && sunk[s] >= SINK_MAX) continue;
+      var by = (ice ? 0.35 : SINK) * sinkT; h[s] = Math.max(HMIN, h[s] - by); if (ice) snow[s] = Math.max(0, snow[s] - 0.25 * sinkT); else sunk[s] += by;
+      var si = s % N, sj = (s / N) | 0; if (si < i0) i0 = si; if (si > i1) i1 = si; if (sj < j0) j0 = sj; if (sj > j1) j1 = sj;
+    }
+    sinkT = 0; if (i1 >= 0) { markT(i0, j0, i1, j1); wake(); }
+  }
   for (var a = 0; a < fireList.length; a++) {
     var k = fireList[a];
     if (fire[k] > 0 && d[k] > 0.05) { quench(k); fire[k] = 0; }
@@ -882,7 +913,9 @@ function colorVertex(k) {
   }
   t = 1 + jit * (0.09 + rock * 0.2);
   r *= t; g *= t; b *= t;
+  if (snow[k] > 0) { t = 0.9 + jit * 0.2; mix({ r: 0.72 * t, g: 0.88 * t, b: 0.97 * t }, Math.min(0.92, snow[k])); }
   if (scorch[k] > 0) mix(P.burnt, scorch[k] * 0.82);
+  if (molten[k] > 0) mix({ r: 1.5, g: 0.3 + 0.35 * molten[k], b: 0.04 }, Math.min(0.95, molten[k] * 1.4));
   if (fire[k] > 0) mix(P.ember, Math.min(0.6, fire[k]));
   if (charge[k] > 0) mix(P.zap, 0.45);
   var c = R.tCol.array;
@@ -890,7 +923,7 @@ function colorVertex(k) {
 }
 function updateVertexKey(k) {
   var key = 1 + ((wet[k] * 12) | 0) + 16 * ((scorch[k] * 12) | 0) + 256 * (fire[k] > 0 ? 1 + ((Math.min(fire[k], 0.6) * 8) | 0) : 0) +
-    4096 * (charge[k] > 0 ? 1 : 0);
+    4096 * (charge[k] > 0 ? 1 : 0) + 8192 * ((snow[k] * 7) | 0) + 65536 * ((molten[k] * 12 + 0.9) | 0);
   if (key === colKey[k]) return false;
   colKey[k] = key;
   return true;

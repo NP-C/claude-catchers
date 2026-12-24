@@ -42,7 +42,7 @@ window.CC = window.CC || {};
 
   function reset(seed) {
     for (const p of props) group.remove(p.mesh);
-    props = [];
+    props = []; planted[0] = planted[1] = 0;
     const isle = CC.map === 'island'; if (!group) return;
     group.visible = true; lilies.visible = petals.visible = CC.map === 'grove' && !CC.winter;
     let s = seed * 31 + 7; const rnd = () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; };
@@ -88,8 +88,8 @@ window.CC = window.CC || {};
     for (let i = 0; i < 14; i++) { const t = rnd() * 6.28, r = 1 + rnd() * 2.2; padAt.push({ x: Math.cos(t) * r, z: Math.sin(t) * r, s: 0.22 + rnd() * 0.2, a: rnd() * 6.28 }); }
   }
 
-  function add(kind, x, z, k) {
-    const p = { i: props.length, kind, x, z, k, blocks: [], body: null, up: false, hp: 0, t: 0, grow: 1, leaf: 1, char: 0, hits: {}, shake: 0 };
+  function add(kind, x, z, k, i) {
+    const p = { i: i === undefined ? props.length : i, kind, x, z, k, blocks: [], body: null, up: false, hp: 0, t: 0, grow: 1, leaf: 1, char: 0, hits: {}, shake: 0 };
     p.mesh = kind === 'tree' ? (CC.map === 'grove' ? treeMesh(k) : palmMesh(k)) : kind === 'rock' ? rockMesh() : kind === 'fuel' ? tankMesh() : damMesh();
     group.add(p.mesh); props.push(p); stand(p);
   }
@@ -127,7 +127,17 @@ window.CC = window.CC || {};
       CC.weapons.act(CC.me, 'env', { i: p.i, n: who ? 0 : 1, o: [0, 0, 0], d: [+dx.toFixed(3), 0, +dz.toFixed(3)] });
     } else release(p, dx, dz, who ? owner : null);
   }
-  function act(pl, m) { const p = props[m.i | 0]; if (p && p.up) release(p, m.d[0], m.d[2], m.n ? null : pl.id); }
+  function act(pl, m) { const p = props.find(q => q.i === (m.i | 0)); if (p && p.up) release(p, m.d[0], m.d[2], m.n ? null : pl.id); }
+  // Bloom's trees. Their roots never die: burnt or knocked down, they grow back.
+  const planted = [0, 0], FOREST = 36, REGROW = 10;
+  function plant(owner, x, z) {
+    const W = CC.world; if (!group || !CC.inside(x, z, 1) || CC.map === 'hell' && W.waterDepth(x, z) > 0.05) return false;
+    if (props.some(p => (p.kind !== 'tree' || p.up || p.root) && Math.hypot(p.x - x, p.z - z) < 1.7)) return false;
+    if (planted[0] + planted[1] >= FOREST) return false;
+    for (const b of CC.bodies.blocks.slice()) if (!b.prop && !b.float && Math.abs(b.x - x) < b.half + 0.3 && Math.abs(b.z - z) < b.half + 0.3) CC.bodies.loosen(b);
+    add('tree', x, z, Math.abs(Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1, 1000 * (owner + 1) + planted[owner]++);
+    const p = props[props.length - 1]; p.root = true; p.grow = 0.05; leaves(p, 10); return true;
+  }
 
   function release(p, dx, dz, owner) {
     if (p.kind === 'fuel') { p.up = false; p.t = 0; p.owner = owner; p.fuse = 0.12; for (const b of p.blocks) CC.bodies.dropStatic(b); p.blocks.length = 0; return; }
@@ -227,6 +237,7 @@ window.CC = window.CC || {};
       p.shake = Math.max(0, p.shake - dt * 2.5);
       if (p.up) {
         p.grow = Math.min(1, p.grow + dt * 0.6);
+        if (p.kind !== 'dam') { const up = CC.world.height(p.x, p.z) - p.y; if (up > 0.25) { p.y += up; for (const b of p.blocks) { b.y += up; b.pos.y = b.y; } } } // rises with the ground under it
         if (p.kind === 'tree') {
           const f = p.blocks.some(b => b.burning > 0);
           if (f) { if (!p.lit) { p.lit = true; if (p.by == null) p.by = CC.world.fireOwner(p.x, p.z); } p.char = Math.min(1, p.char + dt / 7); p.leaf = Math.max(0, p.leaf - dt / 6); fireLeaves(p); }
@@ -234,6 +245,7 @@ window.CC = window.CC || {};
         continue;
       }
       p.t += dt; const b = p.body;
+      if (p.root && p.t > REGROW) { if (b && b.alive) CC.bodies.remove(b); p.dx = p.dz = 0; p.by = null; stand(p); p.grow = 0.05; leaves(p, 10); continue; }
       if (b && b.alive) {
         if (p.kind === 'tree' && !p.landed && p.t < 4) hinge(p, dt);
         smash(p); crush(p);
@@ -361,5 +373,5 @@ window.CC = window.CC || {};
   CC.bus.on('fissure', e => { // a crack under the roots tips the tree
     for (const p of props) if (p.up && Math.hypot(p.x - e.x, p.z - e.z) < 1.9) { p.by = e.owner; p.hp = 0; want(p, e.dx, e.dz, e.owner); }
   });
-  CC.env = { init, reset, step, sync, hit, lost, act, tall, strike, trick, carry, bang, tankMesh, palmMesh, by(o) { lastBy = o; }, get props() { return props; } };
+  CC.env = { plant, init, reset, step, sync, hit, lost, act, tall, strike, trick, carry, bang, tankMesh, palmMesh, by(o) { lastBy = o; }, get props() { return props; } };
 })();

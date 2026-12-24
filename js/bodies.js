@@ -6,7 +6,7 @@ window.CC = window.CC || {};
 
   CC.spawns = [{ x: 0, z: 25, yaw: 0 }, { x: 0, z: -25, yaw: Math.PI }];
 
-  var MAX_BODIES = 260, MAX_BLOCKS = 96, VMAX = 80, WMAX = 30;
+  var MAX_BODIES = 260, MAX_BLOCKS = 280, VMAX = 80, WMAX = 30;
   var ITER = 10, POS_ITER = 4, SLOP = 0.01, MARGIN = 0.004, BLOCK_SIZE = 1.5;
   var STEP_DT = 1 / 60;
 
@@ -235,6 +235,7 @@ window.CC = window.CC || {};
   }
 
   function blockSupported(c) {
+    if (c.float) return true;
     var bottom = c.y - c.half, h = c.half, i, o;
     for (i = 0; i < blocks.length; i++) {
       o = blocks[i];

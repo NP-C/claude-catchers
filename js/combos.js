@@ -38,13 +38,28 @@ window.CC = window.CC || {};
   function frost(x, z, R, owner) {
     const W = CC.world, hit = new Set(); if (W.waterDepth(x, z) > 0.08) return;
     for (let i = 0; i < 7; i++) { const a = i * 1.047, d = i ? 1.35 : 0; patch(x + Math.cos(a) * d, z + Math.sin(a) * d, 0.95, false); }
-    for (let i = 0; i < 8; i++) { const a = i * 0.785 + rnd(x, z, 3), d = 2.5 + rnd(x, z, i) * 0.5, sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
-      later.push({ t: i * 0.03, fn: () => { spike(sx, sz, 1 + rnd(sx, sz, 4) * 1.2, Math.cos(a) * 0.3, Math.sin(a) * 0.3); hurt(sx, sz, owner, hit); } }); }
     let wave = cracks.filter(k => !k.ice && Math.hypot(k.x - x, k.z - z) < R), n = 0; const seen = new Set(wave);
     if (wave.length) react(owner, 'valley', 'Ice valley! Slide through it', '#7fcdf0');
     while (wave.length && n < 60) {
       const now = wave, t = 0.12 + n * 0.05; n++; later.push({ t, fn: () => now.forEach(k => freezeCrack(k, owner, hit)) });
       wave = cracks.filter(k => !k.ice && !seen.has(k) && now.some(j => Math.hypot(j.x - k.x, j.z - k.z) < 1.5)); wave.forEach(k => seen.add(k));
+    }
+  }
+  // The same bomb throws up two ridges along its path with an icy valley between them: a fissure turned upside down. Again on the same spot and they grow taller.
+  function peaks(x, z, dx, dz, owner) {
+    const W = CC.world, B = CC.bodies, l = Math.hypot(dx, dz) || 1, hit = new Set(), LEN = 5; dx /= l; dz /= l; CC.fx.shake(0.3); CC.audio.play('crack', { x, y: W.height(x, z), z, vol: 1, rate: 1.3 });
+    for (let i = -LEN; i <= LEN; i++) {
+      const cx = x + dx * i, cz = z + dz * i, taper = 1 - Math.pow(Math.abs(i) / (LEN + 1), 2);
+      later.push({ t: (i + LEN) * 0.03, fn: () => {
+        if (!CC.inside(cx, cz, 0.5) || CC.map === 'hell' && W.waterDepth(cx, cz) > 0.1) return;
+        if (Math.abs(i) < LEN) { W.raise(cx, cz, 1.2, -0.3); if (!patches.some(p => p.ravine && Math.hypot(p.x - cx, p.z - cz) < 0.6)) patch(cx, cz, 1, true); }
+        for (const s of [-1, 1]) {
+          const px = cx - dz * s * 2.3, pz = cz + dx * s * 2.3, r = rnd(px, pz, 5); if (!CC.inside(px, pz, 0.6)) continue;
+          for (const b of B.blocks.slice()) if (!b.prop && !b.float && Math.hypot(b.x - px, b.z - pz) < 1.6 + b.half) B.loosen(b);
+          W.frostUp(px, pz, 2.1, (1 + r * 0.7) * taper); B.wakeNear(px, W.height(px, pz), pz, 2.4); hurt(px, pz, owner, hit);
+          CC.fx.dust(px, W.height(px, pz) + 0.4, pz, 5, 0xe9fbff); if ((i + (s > 0 ? 1 : 0)) % 3 === 0) spike(px, pz, 0.9 + r, -dz * s * 0.25, dx * s * 0.25);
+        }
+      } });
     }
   }
   CC.bus.on('fissure', e => {
@@ -112,5 +127,5 @@ window.CC = window.CC || {};
     for (const p of patches) { const k = Math.min(1, p.t * 4) * p.r; o3.position.set(p.x, CC.world.height(p.x, p.z) + 0.02, p.z); if (p.ravine) o3.quaternion.identity(); else { CC.world.normal(p.x, p.z, v); o3.quaternion.setFromUnitVectors(up, v); } o3.scale.set(k, 1, k); o3.updateMatrix(); discs.setMatrixAt(n++, o3.matrix); }
     discs.count = n; discs.visible = n > 0; discs.instanceMatrix.needsUpdate = true;
   }
-  CC.combos = { frost, iceAt, shatter, zeroG, step, reset, sync, patches, spikes, cracks, get floating() { return zero; } };
+  CC.combos = { frost, peaks, iceAt, shatter, zeroG, step, reset, sync, patches, spikes, cracks, get floating() { return zero; } };
 })();

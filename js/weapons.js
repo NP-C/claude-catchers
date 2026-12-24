@@ -81,7 +81,7 @@ window.CC = window.CC || {};
       const s = CC.bodies.spawn({ shape: 'sphere', size: 0.2, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(24), spin: d.set(4, 1, 0), mat: 'stone', life: 5, owner: p.id, tag: 'fireball' });
       if (!s) return; s.hot = 1;
       const go = blast(3.4, D('ember', 1), 7, 'fire', p.id);
-      s.onHit = (body, h) => { go(body, h); CC.world.addFire(h.x, h.z, 2.2, 6, p.id); };
+      s.onHit = (body, h) => { go(body, h); CC.world.melt(h.x, h.z, 2, 0.55); CC.world.addFire(h.x, h.z, 2.2, 6, p.id); };
       shots.push({ s, kind: 'fire' }); snd('throw', m.o[0], m.o[1], m.o[2]);
     },
     wave(p, m) { waves.push({ p, x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, hit: false }); snd('wave', m.o[0], m.o[1], m.o[2]); },
@@ -94,7 +94,7 @@ window.CC = window.CC || {};
         const o = h.other;
         if (o && o.hp != null && o.input) { CC.damage(o, D('fault', 0), { owner: p.id, kind: 'impact', atk: 'fault', x: m.o[0], y: h.y, z: m.o[2] }); shove(o, m.d, 6, 2); if (body.hot > 0.5 && !o.isRemote && o.wet < 0.6) { o.burn = Math.max(o.burn, 2.5); o.burnOwner = p.id; } }
         else if (o && o.half) CC.bodies.hitBlock(o, 65, b.fromArray(m.d), p.id);
-        else if (o === 'ground' && !h.water) CC.world.dig(h.x, h.z, 0.9, 0.22);
+        if (!(o && o.half)) CC.world.pile(h.x, h.z, o === 'ground' ? 0.75 : 0.4); // every boulder leaves its dirt behind
         if (body.hot > 0.5) CC.world.addFire(h.x, h.z, 1.8, 5, p.id);
         if (h.water && CC.map !== 'hell') { // a rock in the pool soaks everyone around it, ready for lightning or ice
           CC.fx.splash(h.x, h.y, h.z, 2.2); for (let i = 0; i < 6; i++) { const t = i * 1.05; CC.world.pushWater(h.x + Math.cos(t), h.z + Math.sin(t), 1, Math.cos(t), Math.sin(t), 5); }
@@ -151,7 +151,7 @@ window.CC = window.CC || {};
       s.onHit = (body, h) => {
         if (body.done) return; body.done = true; const x = h.x, y = h.y, z = h.z;
         delayed.push({ t: 0, fn: () => {
-          CC.bodies.remove(body); const Wd = CC.world, R = 3.6; Wd.douse(x, z, R); CC.foam.freeze(x, z, R, p.id); CC.combos.frost(x, z, R, p.id); for (const w of twisters) if (Math.hypot(w.x - x, w.z - z) < R + 2) { if (!w.p.isRemote) act(w.p, 'chill', { o: spot(w), d: [w.dx, 0, w.dz], k: w.k }); CC.foam.react(p.id, 'cold', 'Blizzard!', '#7fcdf0'); } snd('glass', x, y, z, 1, 0.6); snd('steam', x, y, z, 0.7);
+          CC.bodies.remove(body); const Wd = CC.world, R = 3.6; Wd.douse(x, z, R); CC.foam.freeze(x, z, R, p.id); CC.combos.frost(x, z, R, p.id); if (!p.isRemote && !p.boss) act(p, 'peaks', { o: [+x.toFixed(2), 0, +z.toFixed(2)], d: flat(m.d) }); for (const w of twisters) if (Math.hypot(w.x - x, w.z - z) < R + 2) { if (!w.p.isRemote) act(w.p, 'chill', { o: spot(w), d: [w.dx, 0, w.dz], k: w.k }); CC.foam.react(p.id, 'cold', 'Blizzard!', '#7fcdf0'); } snd('glass', x, y, z, 1, 0.6); snd('steam', x, y, z, 0.7);
           CC.fx.catchRing(x, y + 0.2, z, 0xbfeeff); for (let i = 0; i < 9; i++) CC.fx.dust(x + Math.cos(i * 0.7) * 2.2, y + 0.4, z + Math.sin(i * 0.7) * 2.2, 5, 0xe9fbff);
           if (Wd.waterDepth(x, z) > 0.08) for (let i = 0; i < 5; i++) floe(x + (i ? Math.cos(i * 1.57) * 1.7 : 0), z + (i ? Math.sin(i * 1.57) * 1.7 : 0), 1.5);
           for (const q of CC.targets()) { if (!q.alive || q.id === p.id) continue; const k = Math.hypot(q.pos.x - x, q.pos.z - z) - q.radius; if (k > R || Math.abs(q.pos.y - y) > 4) continue;
@@ -160,6 +160,7 @@ window.CC = window.CC || {};
       };
       shots.push({ s, kind: 'ice' }); snd('throw', m.o[0], m.o[1], m.o[2]);
     },
+    peaks(p, m) { CC.combos.peaks(m.o[0], m.o[2], m.d[0], m.d[2], p.id); }, // the thrower's screen says where, so both get the same mountains
     twister(p, m) { twisters.push({ p, k: m.k || Math.floor(CC.rand() * 1e9), x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, fire: 0, wet: 0, mesh: null }); snd('wave', m.o[0], m.o[1], m.o[2], 1, 0.6); },
     tick(p, m) {
       const s = CC.bodies.spawn({ shape: 'sphere', size: 0.12, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(40), mat: 'stone', life: 3, owner: p.id, tag: 'tick' });
@@ -360,7 +361,7 @@ window.CC = window.CC || {};
     if (CC.me) CC.fx.shake(CC.clamp(0.4 - Math.hypot(CC.me.pos.x - e.x, CC.me.pos.z - e.z) / 50, 0, 0.3));
     CC.bodies.blast(e.x, y, e.z, 2.2, 130);
     if (Math.random() < 0.35) CC.bodies.spawn({ shape: 'box', size: [0.4 + Math.random() * 0.4, 0.3, 0.4], pos: c.set(e.x, y + 3, e.z), vel: d.set((Math.random() - 0.5) * 5, 5 + Math.random() * 3, (Math.random() - 0.5) * 5), spin: a.set(3, 2, 4), mat: 'stone', life: 10, owner: e.owner });
-    for (const p of CC.targets()) if (p.id !== e.owner && p.alive && Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < 1.7 && !(p.quakeAt > CC.time - 1.2) && p.onGround) {
+    for (const p of CC.targets()) if (p.id !== e.owner && p.alive && p.pos.y < CC.world.height(p.pos.x, p.pos.z) + 1.2 && Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < 1.7 && !(p.quakeAt > CC.time - 1.2) && p.onGround) {
       p.quakeAt = CC.time;
       CC.damage(p, D('fault', 1), { owner: e.owner, kind: 'earth', x: e.x, y, z: e.z });
       if (!p.isRemote) { p.vel.y = 6; p.onGround = false; p.jumped = 0.2; }
@@ -371,8 +372,9 @@ window.CC = window.CC || {};
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
   const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['nitro', 'sodium'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
-  const AT = ['strike', 'well', 'bramble', 'sunlet']; // attacks aimed at a spot
+  const AT = ['strike', 'well', 'bramble']; // attacks aimed at a spot
   const TORNADOES = 20;
+  const flat = v => { const l = Math.hypot(v[0], v[2]); return l < 0.05 ? [0, 0, 1] : [+(v[0] / l).toFixed(3), 0, +(v[2] / l).toFixed(3)]; };
   const spot = w => [+w.x.toFixed(2), 0, +w.z.toFixed(2)];
   function perform(p, type, m) { if (DO[type]) DO[type](p, m); }
   function act(p, type, data) {
@@ -458,7 +460,7 @@ window.CC = window.CC || {};
       const h = trace(eye, dir, type === 'strike' ? 45 : 26, p, 0.3, true);
       CC.keepIn(h); m.at = [h.x, h.y, h.z].map(n => +n.toFixed(2)); delete m.o; delete m.d;
     } else if (type !== 'arc') { // lobbed: aim slightly up so the crosshair is honest up close
-      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'leaf' || type === 'chord' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
+      const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'chord' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
     }
     act(p, type, m);
   }
@@ -484,7 +486,7 @@ window.CC = window.CC || {};
     for (const q of CC.marks(p)) { const f = cone(p, 10, 0.12, q); if (!f) continue; CC.damage(q, D('ember', 0) * f * dt * (1 - 0.25 * q.wet), { owner: p.id, kind: 'fire', x: p.pos.x, y: p.pos.y, z: p.pos.z }); if (!q.isRemote) { q.wet = Math.max(0, q.wet - dt * 1.2); if (q.wet < 0.5) { q.burn = Math.max(q.burn, 2.4); q.burnOwner = p.id; } } }
     p.tick = (p.tick || 0) + dt; if (p.tick < 0.1) return; p.tick = 0;
     const h = trace(eye, dir, 10, p, 0, true);
-    if (h.kind === 'ground') CC.world.addFire(h.x, h.z, 0.8, 3.5, p.id);
+    if (h.kind === 'ground') { CC.world.addFire(h.x, h.z, 0.8, 3.5, p.id); CC.world.melt(h.x, h.z, 1, 0.05); }
     if (h.kind === 'water') CC.world.boil(h.x, h.z, 1.2, 0.35);
     if (h.body) { h.body.hot = Math.min(1, (h.body.hot || 0) + 0.2); if (h.body.mat === 'wood') CC.bodies.ignite(h.body); if (h.body.tag === 'sodium') h.body.pop = true; }
     if (h.block && (h.block.mat === 'wood' || h.block.prop)) CC.bodies.hitBlock(h.block, 7, dir, p.id);
@@ -589,7 +591,8 @@ window.CC = window.CC || {};
     if (!w.mesh) { w.mesh = new THREE.Group(); w.mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshBasicMaterial({ color: 0x0d0618 }))); for (let i = 0; i < 3; i++) w.mesh.add(new THREE.Mesh(new THREE.TorusGeometry(1.1 + i * 0.55, 0.045, 6, 40), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xf3a6ff : 0x9a6bff, transparent: true, opacity: 0.8 - i * 0.2, depthWrite: false }))); w.mesh.position.set(w.x, w.y, w.z); CC.scene.add(w.mesh); }
     w.mesh.scale.setScalar(Math.min(1, w.t * 4) * (w.t > T - 0.25 ? Math.max(0.05, (T - w.t) * 4) : 1)); w.mesh.children.forEach((g, i) => { if (i) g.rotation.set(1.2 + Math.sin(w.t * 2 + i) * 0.4, w.t * (3 + i), 0); });
     if (Math.random() < 0.7) { const t = Math.random() * 6.28; CC.fx.sparks(w.x + Math.cos(t) * 2.4, w.y + (Math.random() - 0.5) * 2, w.z + Math.sin(t) * 2.4, 1, 0xd9a0ff); }
-    if (last) { for (const s of near) { s.vel.y = -14; s.hurt = true; } CC.world.dig(w.x, w.z, 2, 0.45); CC.fx.dust(w.x, w.y - 1, w.z, 26, 0xb9a0d8); CC.fx.shake(0.3); snd('bigboom', w.x, w.y, w.z, 0.7, 0.6); CC.env.by(w.p.id); for (const k of CC.bodies.blocks.slice()) if (k.alive && Math.hypot(k.x - w.x, k.z - w.z) < 2.6 && k.y < w.y + 2) CC.bodies.hitBlock(k, 110, a.set(w.x - k.x, 0, w.z - k.z), w.p.id); CC.env.by(null); }
+    if (last) { for (const s of near) { s.vel.y = -14; s.hurt = true; } CC.fx.dust(w.x, w.y - 1, w.z, 26, 0xb9a0d8); CC.fx.shake(0.3); snd('bigboom', w.x, w.y, w.z, 0.7, 0.6); CC.env.by(w.p.id); for (const k of CC.bodies.blocks.slice()) if (k.alive && !k.float && Math.hypot(k.x - w.x, k.z - w.z) < 2.6 && k.y < w.y + 2) CC.bodies.hitBlock(k, 110, a.set(w.x - k.x, 0, w.z - k.z), w.p.id); CC.env.by(null);
+      if (w.p.boss) CC.world.dig(w.x, w.z, 2, 0.45); else CC.isles.lift(w.x, w.z); }
     return last;
   }
   let orbGeo, orbMat, haloMat;
@@ -719,7 +722,7 @@ window.CC = window.CC || {};
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
-    stepWild(dt); CC.pals.step(dt);
+    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;
@@ -817,5 +820,5 @@ window.CC = window.CC || {};
   }
   // how close the nearest fire tornado is: 1 inside it, 0 when it is far away
   const tornadoAt = (x, z) => { let k = 0; for (const w of twisters) if (w.forever) k = Math.max(k, Math.min(1, (8.5 - Math.hypot(w.x - x, w.z - z)) / 4)); return k; };
-  CC.weapons = { tornadoAt, kit: { DO, TYPES, trace, D, shove, delayed, snd, twisters }, tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
+  CC.weapons = { tornadoAt, kit: { DO, TYPES, act, trace, D, shove, delayed, snd, twisters }, tornadoes: () => twisters.filter(w => w.forever), reachable, step, stepAll, act, reset, sync, aimed, release, trace, clock: 0 };
 })();
