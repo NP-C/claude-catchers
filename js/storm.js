@@ -2,7 +2,7 @@
 window.CC = window.CC || {};
 (() => {
   const CC = window.CC, { DO, act, trace, delayed, snd, twisters } = CC.weapons.kit;
-  const NEED = 5, SOAK = 1.2, GROW = 0.03, MOST = 3, WILD = 30; // seconds of steady fire for a steam tornado, seconds of water to drown a fire tornado, share of the full size a second, storms at once
+  const NEED = 5, SOAK = 1.2, GROW = 0.03, MOST = 12, WILD = 45; // seconds of steady fire for a steam tornado, seconds of water to drown a fire tornado, share of the full size a second, storms at once
   const v = new THREE.Vector3(), w = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), o3 = new THREE.Object3D();
   let clouds = [], storms = [], sky = null, pulse = 0, eaten = new Set();
   const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); }; // the same on both screens
@@ -27,7 +27,7 @@ window.CC = window.CC || {};
   };
   // A storm on top of a storm. Each one more makes the waves higher and the sea hotter
   function hellstorm(p, m) {
-    sky.hell = Math.min(5, (sky.hell || 0) + 1); sky.hp = p; sky.ht = sky.ht || 0; CC.world.scorch(true); react(p.id, 'hell' + sky.hell, sky.hell > 1 ? 'IT GETS WORSE' : 'HELLSTORM!', '#ff5a2c'); if (CC.state === 'play') CC.ui.toast(sky.hell > 1 ? 'The sea rises higher' : 'The sea is on fire. Dive and you drown', '#ff5a2c');
+    sky.hell = (sky.hell || 0) + 1; sky.hp = p; sky.ht = sky.ht || 0; CC.world.scorch(true); react(p.id, 'hell', sky.hell > 1 ? 'IT GETS WORSE' : 'HELLSTORM!', '#ff5a2c'); if (CC.state === 'play') CC.ui.toast(sky.hell > 1 ? 'The sea rises higher' : 'The sea is on fire. Dive and you drown', '#ff5a2c');
     snd('bigboom', m.at[0], 5, m.at[2], 1, 0.25); snd('thunder', m.at[0], 10, m.at[2], 1, 0.3); CC.fx.shake(1); CC.post.shock(m.at[0], 4, m.at[2], 14); CC.fx.flashLight(m.at[0], 8, m.at[2], 0xff5a2c, 24, 0.8);
   }
   const heat = (x, z, t) => Math.sin(x * 0.31 + t * 0.5) * Math.cos(z * 0.27 - t * 0.37) + 0.5 * Math.sin((x - z) * 0.19 + t * 0.8); // above 0.1 the sea burns, below -0.55 it drags you under
@@ -44,7 +44,7 @@ window.CC = window.CC || {};
   }
   // The weather makes typhoons of its own, in the same places on both screens
   function brew(dt) {
-    const s = sky, gap = s.hell ? 6 - s.hell * 0.7 : 14, most = s.hell ? 5 + s.hell * 2 : 3; s.bt = (s.bt || 0) + dt; if (s.bt < gap) return; s.bt = 0; const n = s.bn = (s.bn || 0) + 1; if (storms.filter(q => q.wild).length >= most || storms.length >= WILD) return;
+    const s = sky, gap = s.hell ? Math.max(0.8, 6 - s.hell * 0.7) : 14, most = s.hell ? 5 + s.hell * 2 : 3; s.bt = (s.bt || 0) + dt; if (s.bt < gap) return; s.bt = 0; const n = s.bn = (s.bn || 0) + 1; if (storms.filter(q => q.wild).length >= most || storms.length >= WILD) return;
     const r = CC.ARENA * 0.8 * Math.sqrt(rnd(n, s.k + 5)), u = rnd(s.k + 9, n) * 6.28; storms.push({ p: s.p, k: 5e8 + n * 101, x: Math.cos(u) * r, z: Math.sin(u) * r, R: 1, want: 4 + rnd(n, 7) * (s.hell ? 5 : 2.5), t: 0, beat: 0, hit: 0, sent: 99, wild: 24 }); snd('wave', 0, 6, 0, 0.6, 0.4);
   }
   const spot = (x, y, z) => [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)];

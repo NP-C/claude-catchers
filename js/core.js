@@ -66,10 +66,10 @@ window.CC = window.CC || {};
     { id: 'orbit', name: 'Orbit', element: 'Gravity', color: '#7d67b8', color2: '#edb3e6',
       blurb: 'Bends gravity and hangs pieces of the map in the air.',
       primary: { name: 'Dark star', text: 'A drifting orb that yanks its target towards you.', cost: 14, cooldown: 0.75 },
-      alt: { name: 'Gravity well', text: 'Drags everything in for 3 seconds, then rips chunks out of the whole map. Each well lifts more of them, 2 metres higher.', cost: 36, cooldown: 4.5 } },
+      alt: { name: 'Gravity well', text: 'Drags everything in for 3 seconds, then rips chunks out of the whole map. Those stay put for good, and each new well adds another layer 2 metres higher.', cost: 36, cooldown: 4.5 } },
     { id: 'tempo', name: 'Tempo', element: 'Time', color: '#d9809a', color2: '#f6dfa6',
       blurb: 'Brews potions and speeds your whole team up.',
-      primary: { name: 'Speed potion', text: 'Land it on the floor. Anyone can drink it: 2x attack speed and half damage for 12 seconds. They stack up to 8x.', cost: 10, cooldown: 0.5 },
+      primary: { name: 'Speed potion', text: 'Land it on the floor. Anyone can drink it: 2x attack speed and half damage for 12 seconds. They stack with no limit, and Overclock multiplies them.', cost: 10, cooldown: 0.5 },
       alt: { name: 'Overclock', text: '4x attack speed, half damage and unlimited energy for 30 seconds. It lasts when you swap crabs.', cost: 40, cooldown: 60 } },
     { id: 'haiku', name: 'Haiku', element: 'Swarm', color: '#f0a98f', color2: '#fff1dc',
       blurb: 'Never fights alone. Tiny Clawds do the work.',
@@ -90,7 +90,7 @@ window.CC = window.CC || {};
     { id: 'warp', name: 'Warp', element: 'Portal', color: '#4fb8ad', color2: '#f7b267',
       blurb: 'Swaps places with anyone and builds a web of portals.',
       primary: { name: 'Rift bolt', text: 'Hit a rival, or either trainer, and you swap places with them.', cost: 12, cooldown: 0.6 },
-      alt: { name: 'Portal', text: 'Up to six, all linked. A shot into one comes out of every other, aimed at your rival. Open one under a rival to drop them from the sky.', cost: 28, cooldown: 2 } },
+      alt: { name: 'Portal', text: 'As many as you like, all linked. A shot into one comes out of every other, aimed at your rival. Open one under a rival to drop them from the sky.', cost: 28, cooldown: 2 } },
     { id: 'slick', name: 'Slick', element: 'Oil', color: '#5f5470', color2: '#e8b04a',
       blurb: 'Covers the map in oil and surfs it with no top speed.',
       primary: { name: 'Tar glob', text: 'Slows its target and leaves a puddle that floats on water.', cost: 12, cooldown: 0.65 },
@@ -127,8 +127,8 @@ window.CC = window.CC || {};
   });
   CC.crabById.fault.alt.dmg = 24; // Fissure is for reshaping the map, so it hurts less than its price suggests
   CC.crabById.haiku.primary.dmg = 1; // the tiny Clawds do the work
-  CC.GIANT = { seed: 6, stomp: 1.8, every: 1.7, pace: 4.3, tough: 30, nap: 5, tallest: 13 }; // the giant Clawd
-  CC.NIBBLE = { bite: 1, every: 7, max: 200, hp: 2 }; // one bite each every 7 seconds, however big the army is
+  CC.GIANT = { seed: 6, stomp: 1.8, every: 1.7, pace: 4.3, tough: 30, nap: 5 }; // the giant Clawd
+  CC.NIBBLE = { bite: 1, every: 7, max: 750, hp: 2 }; // one bite each every 7 seconds, however big the army is
 
   // The first nine beat three each and lose to three; the four newer ones do the same, and each matchup is balanced on both sides
   const BEATS = {

@@ -221,7 +221,7 @@ window.CC = window.CC || {};
     }
     p.vel.y -= (p.boss ? 14 : CC.G) * dt;
     const sp = p.vel.length();
-    if (sp > 40 && !p.surf) p.vel.multiplyScalar(40 / sp);
+    if (sp > 40 && !p.surf && !(p.slam > 0)) p.vel.multiplyScalar(40 / sp);
     const wasGround = p.onGround, vy = p.vel.y;
     if (p.surf) { // small steps, so nothing is skipped however fast it goes. It bounces off the edge of the map without slowing down
       const n = Math.max(1, Math.min(60, Math.ceil(sp * dt / 0.25))), h = dt / n;

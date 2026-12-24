@@ -6,7 +6,7 @@ window.CC = window.CC || {};
   // participant the room admits can play, whatever their edit rights.
   // Lost messages are harmless: unacknowledged actions ride along in every send until acked.
 
-  var PROTO = 'cc25';
+  var PROTO = 'cc26';
   var SEND_MS = 70;          // ~14 state sends a second
   var URGENT_MS = 50;        // a pending action may go out this soon after the last send
   var HANDSHAKE_MS = 200;
@@ -18,8 +18,8 @@ window.CC = window.CC || {};
   var AVAIL_MS = 15000;
   var MAX_PRESENCE = 3600;   // bytes; the platform limit is 4096
   var MAX_ACTION = 1200;     // bytes per action
-  var ACTION_TTL = 4000;
-  var ACT_RATE = 40, ACT_BURST = 60;   // incoming actions per second
+  var ACTION_TTL = 8000;
+  var ACT_RATE = 400, ACT_BURST = 600;   // incoming actions per second
   var LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   var TEAM_MAX = 250;        // one character per crab and one for its health
   var CRAB_IDS = ['ember', 'tide', 'fault', 'volt', 'alka', 'magna', 'rime', 'gale', 'orbit', 'tempo', 'haiku', 'sonnet', 'bloom', 'lumen', 'warp', 'slick', 'jelly', 'shade', 'comet'];
@@ -288,21 +288,21 @@ window.CC = window.CC || {};
     if (typeof v.cr === 'string') for (var i = 0; i < v.cr.length && i < TEAM_MAX; i++) { var ci = CRAB_IDS[parseInt(v.cr[i], 36)]; if (ci) crabs.push(ci); } // one base-36 digit each
     var snap = {
       st: st,
-      x: num(p[0], -40, 40, 0), y: num(p[1], -10, 400, 0), z: num(p[2], -40, 40, 0),
+      x: num(p[0], -40, 40, 0), y: num(p[1], -60, 400, 0), z: num(p[2], -40, 40, 0),
       vx: num(u[0], -60, 60, 0), vy: num(u[1], -60, 60, 0), vz: num(u[2], -60, 60, 0),
       yaw: num(v.yw, -1e4, 1e4, 0), pitch: num(v.pt, -1.6, 1.6, 0),
       hp: num(v.hp, 0, 100, 100), alive: v.al === 1, onGround: v.og === 1,
       team: (typeof v.tm === 'string' ? v.tm.slice(0, TEAM_MAX).split('') : []).map(function (c) { return num(c.charCodeAt(0) - 35, 0, 55, 0); }),
-      human: Array.isArray(v.hu) ? { x: num(v.hu[0], -40, 40, 0), y: num(v.hu[1], -10, 400, 0), z: num(v.hu[2], -40, 40, 0), yaw: num(v.hu[3], -1e4, 1e4, 0),
+      human: Array.isArray(v.hu) ? { x: num(v.hu[0], -40, 40, 0), y: num(v.hu[1], -60, 400, 0), z: num(v.hu[2], -40, 40, 0), yaw: num(v.hu[3], -1e4, 1e4, 0),
         hp: num(v.hu[4], 0, 400, 400), vx: num(v.hu[5], -60, 60, 0), vz: num(v.hu[6], -60, 60, 0), burn: num(v.hu[7], 0, 30, 0), wet: num(v.hu[8], 0, 1, 0) } : null,
       crabs: crabs, cur: int(v.cu, 0, Math.max(0, crabs.length - 1), 0),
       energy: num(v.en, 0, 100, 0), burn: num(v.bu, 0, 30, 0), shock: num(v.sh, 0, 30, 0),
       wet: num(v.we, 0, 1, 0), fire: v.f === 1, alt: v.g === 1,
       wild: Array.isArray(v.wd) ? v.wd.slice(0, 8).filter(Array.isArray).map(function (w) { return { key: int(w[0], 0, 1e6, 0), x: num(w[1], -40, 40, 0), z: num(w[2], -40, 40, 0) }; }) : [],
-      boss: Array.isArray(v.bo) ? { x: num(v.bo[0], -40, 40, 0), y: num(v.bo[1], -15, 400, 0), z: num(v.bo[2], -40, 40, 0), vx: num(v.bo[3], -60, 60, 0), vy: num(v.bo[4], -60, 60, 0), vz: num(v.bo[5], -60, 60, 0),
+      boss: Array.isArray(v.bo) ? { x: num(v.bo[0], -40, 40, 0), y: num(v.bo[1], -60, 400, 0), z: num(v.bo[2], -40, 40, 0), vx: num(v.bo[3], -60, 60, 0), vy: num(v.bo[4], -60, 60, 0), vz: num(v.bo[5], -60, 60, 0),
         yaw: num(v.bo[6], -1e4, 1e4, 0), hp: num(v.bo[7], 0, 5000, 0), poise: num(v.bo[8], 0, 1000, 0), onGround: v.bo[9] === 1 } : null,
       giant: Array.isArray(v.gi) ? [num(v.gi[0], -40, 40, 0), num(v.gi[1], -40, 40, 0)] : null,
-      army: int(v.ar, 0, 400, 0), score: int(v.sc, 0, 99, 0), round: int(v.ro, 0, 999, 0)
+      army: int(v.ar, 0, 4000, 0), score: int(v.sc, 0, 99, 0), round: int(v.ro, 0, 999, 0)
     };
     // clock offset = smallest observed delay, drifting up slowly so it can recover
     var off = t - st;
@@ -476,7 +476,7 @@ window.CC = window.CC || {};
       size = bytes(json);
       if (size > MAX_ACTION) return console.warn('net: action too big, dropped', type, size);
       s.queue.push({ s: ++s.seq, e: JSON.parse(json), size: size, at: now() });
-      if (s.queue.length > 64) s.queue.shift();
+      if (s.queue.length > 600) s.queue.shift();
       s.dirty = true;
     },
     sync: function () {

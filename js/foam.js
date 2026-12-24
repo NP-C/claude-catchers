@@ -1,7 +1,7 @@
 // Alka's foam: it sticks to whoever wades in, swells on water, and goes off when fire, lightning or a blast reaches it.
 window.CC = window.CC || {};
 (() => {
-  const CC = window.CC, MAX = 30, PUFFS = 9, LIFE = 35, list = [], o3 = new THREE.Object3D();
+  const CC = window.CC, MAX = 220, PUFFS = 9, LIFE = 900, list = [], o3 = new THREE.Object3D();
   let mesh = null, t = 0;
   const near = {};
   // Tells the player about a reaction the first few times it happens

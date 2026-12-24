@@ -1,15 +1,15 @@
 // Floating chunks: when a gravity well ends it tears pieces out of the ground all over the map. They stay up for the rest of the match.
-// Each well takes more pieces and lifts them 2 metres higher than the last one did: 2, 4, 6, 8, 10 and on.
+// Each well takes more pieces and lifts them 2 metres higher than the last one did: 2, 4, 6, 8, 10 and on. A chunk stops at its own height for good, so every well adds a new layer.
 (function () {
   'use strict';
-  const CC = window.CC, MAX = 90, STEP = 2, BIG = 1.05, SMALL = 0.6;
+  const CC = window.CC, MAX = 420, STEP = 2, BIG = 1.05, SMALL = 0.6;
   const SKIN = { island: 0xf0d79a, grove: 0xa4d47c, snow: 0xf6faff, canyon: 0xe39a68, reef: 0xb4a4ea, hell: 0x8a5a5e };
   let isles = [], level = 0, queue = [];
   const alive = i => i.blocks.some(b => b.alive);
   // One chunk whose top ends up `rise` metres above the ground it came from
   function make(x, y, z, rise) {
     const W = CC.world, B = CC.bodies;
-    if (isles.length >= MAX) { const old = isles.shift(); old.rise = Math.max(old.rise, old.base + rise - old.y); isles.push(old); return old; } // none are ever lost: the oldest climbs instead
+    if (isles.length >= MAX) return null; // the sky is full. What already hangs there never moves again
     const isle = { x, z, base: y, y, rise, blocks: [], t: 0 }, skin = SKIN[CC.winter ? 'snow' : CC.map] || SKIN.island, turn = Math.sin(x * 12.9 + z * 78.2) * 3;
     for (const k of B.blocks.slice()) if (k.alive && !k.prop && !k.float && Math.abs(k.x - x) < k.half + 1.8 && Math.abs(k.z - z) < k.half + 1.8) B.loosen(k);
     const put = (dx, dy, dz, half, color) => { const b = B.addBlock(x + dx, y + dy, z + dz, half, 'stone'); b.hp = b.maxHp = 900; b.color = color; b.float = true; b.isle = isle; isle.blocks.push(b); };
@@ -19,7 +19,7 @@
   const lift = (x, z) => make(x, CC.world.height(x, z), z, STEP);
   // Where the next well takes its pieces from. Only the thrower's screen picks, then both get the same list
   function pick() {
-    const W = CC.world, out = [], n = Math.min(24, 5 + level * 3), A = CC.ARENA, B = CC.bodies;
+    const W = CC.world, out = [], n = Math.min(24, 5 + level * 3, MAX - isles.length), A = CC.ARENA, B = CC.bodies;
     for (let t = 0; t < 260 && out.length < n; t++) {
       const x = (Math.random() * 2 - 1) * A * 0.92, z = (Math.random() * 2 - 1) * A * 0.92; if (!CC.inside(x, z, 2)) continue;
       if (out.some(q => Math.hypot(q[0] - x, q[2] - z) < 3.6) || isles.some(i => Math.hypot(i.x - x, i.z - z) < 2.6 && Math.abs(i.y + i.rise - W.height(x, z) - (level + 1) * STEP) < 3.5)) continue;

@@ -4,7 +4,7 @@
   const CC = window.CC, { DO, TYPES, act, trace, D, shove, delayed, snd, twisters, wells } = CC.weapons.kit;
   const v = new THREE.Vector3(), w = new THREE.Vector3(), o3 = new THREE.Object3D();
   const COL = { bolt: ['#5ee0d0', '#f7b267'], tar: ['#2a2530', '#6b5a78'], ball: ['#ff8fc0', '#ffd6e8'], shadow: ['#3b3357', '#b69cff'], star: ['#ffe9a8', '#8fb4ff'] };
-  const OILS = 500, PORTALS = 6, PADS = 30, BALLS = 40, LIT = 5, JET = 1.3;
+  const OILS = 2000, PORTALS = 40, PANES = 12, PADS = 200, BALLS = 350, LIT = 5, JET = 1.3;
   let flying = [], portals = {}, oils = [], pads = [], geysers = [], falls = [], mesh = null, leak = 0, look = 0, boltN = 0;
   const react = (o, k, t, c) => CC.foam.react(o, k, t, c);
   const mine = (q, id) => (q.isHuman ? q.side : q.id) === id;
@@ -118,7 +118,7 @@
     },
   });
   // ---------------------------------------------------------------- shadow twins
-  const TWINS = 4; let twins = [];
+  const TWINS = 60; let twins = [];
   function twin(p, x, z) {
     const e = { x, z }; CC.keepIn(e, 1); const own = twins.filter(t => t.id === p.id); if (own.length >= TWINS) burst(own[0]);
     twins.push({ x: e.x, z: e.z, id: p.id, t: 0, yaw: p.yaw, kick: 0 }); if (own.length === 1) react(p.id, 'twins', 'Shadow army!', '#b69cff');
@@ -145,14 +145,14 @@
   // Every puddle that gushes throws a new one beside it, so each gusher doubles the oil on the map
   function breed(o) { // picked for every puddle at once, before any of them gushes
     const s = o.k * 97 + o.n++ * 13.7; o.kid = null; if (oils.length + kids.length >= OILS) return;
-    for (let k = 0; k < 24; k++) { const a = rnd(s, 1, k) * 6.28, d = 1.5 + rnd(s, 2, k) * 2 + k * 0.6, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, near = n => Math.hypot(n.x - x, n.z - z) < 1; if (!CC.inside(x, z, 0.5) || oils.some(near) || kids.some(near)) continue; kids.push(o.kid = { x, z, k: rnd(s, 3, k) }); return; }
+    for (let k = 0; k < 24; k++) { const a = rnd(s, 1, k) * 6.28, d = 1.5 + rnd(s, 2, k) * 2 + k * 0.6, x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, at = spotOf(x, z); if (!CC.inside(x, z, 0.5) || taken.has(at)) continue; taken.add(at); kids.push(o.kid = { x, z, k: rnd(s, 3, k) }); return; }
   }
   function light(x, z, r, by) { for (const o of oils) if (!o.lit && !o.fuse && Math.hypot(o.x - x, o.z - z) < o.r + r) { o.fuse = 0.05; o.by = by; } for (const g of geysers) if (Math.hypot(g.x - x, g.z - z) < 1.5 + r) flare(g, by); }
   function flare(g, by) { if (g.lit || g.t < 0.5) return; g.lit = true; g.by = by; react(by != null ? by : g.p.id, 'fountain', 'Fire fountain!', '#ff7a2a'); const y = CC.world.surface(g.x, g.z); CC.explode({ x: g.x, y: y + 0.6, z: g.z, radius: 3.6, dmg: 12, impulse: 8, kind: 'fire', owner: g.p.id }); }
   const flash = CC.foam.light; CC.foam.light = (x, y, z, r, by) => { light(x, z, r, by); return flash(x, y, z, r, by); }; // whatever sets foam off lights oil too: bolts, blasts, crushed wells
   // A gusher wakes every puddle on the map, nearest first. Burning ones throw fire instead of oil
-  let kids = [];
-  function wake(g) { kids = []; for (const o of oils) if (!(o.gush > 0) && !(o.jet > 0)) { breed(o); o.gush = 0.15 + Math.hypot(o.x - g.x, o.z - g.z) * 0.05; o.gp = g.p; } if (oils.length > 2) react(g.p.id, 'gush', 'Everything gushes!', '#8a7a9a'); }
+  let kids = [], taken = new Set(); const spotOf = (x, z) => Math.round(x / 1.1) * 1000 + Math.round(z / 1.1);
+  function wake(g) { kids = []; taken = new Set(oils.map(o => spotOf(o.x, o.z))); for (const o of oils) if (!(o.gush > 0) && !(o.jet > 0)) { breed(o); o.gush = 0.15 + Math.hypot(o.x - g.x, o.z - g.z) * 0.05; o.gp = g.p; } if (oils.length > 2) react(g.p.id, 'gush', 'Everything gushes!', '#8a7a9a'); }
   function jet(o) {
     const W = CC.world, y = W.surface(o.x, o.z), hot = o.lit > 0; o.jet = JET; if (o.kid) { if (!hot) spill(o.kid.x, o.kid.z, 1.25, o.gp.id, o.kid.k); o.kid = null; } if (oils.length < 40 || Math.random() < 0.12) snd('splash', o.x, y, o.z, 0.5, 0.5);
     if (hot) { o.lit = Math.max(0.01, o.lit - 1.5); for (let k = 0; k < 6; k++) CC.fx.flame(v.set(o.x, y + 0.3, o.z), w.set((Math.random() - 0.5) * 3, 6 + k * 2, (Math.random() - 0.5) * 3), 1.2); }
@@ -194,7 +194,7 @@
       g.t += dt; const y = W.surface(g.x, g.z); if (g.t < 0.5) { if (Math.random() < 0.5) CC.fx.dust(g.x, y + 0.1, g.z, 1, 0x3a3340); return true; }
       if (!g.up) { g.up = true; wake(g); snd('bigboom', g.x, y, g.z, 0.6, 1.5); CC.fx.shake(0.2); W.dig(g.x, g.z, 1, 0.3);
         for (const q of CC.marks(g.p)) if (up(q) && Math.hypot(q.pos.x - g.x, q.pos.z - g.z) < 2.5 + q.radius && Math.abs(q.pos.y - y) < 2.5) { CC.damage(q, D('slick', 1), { owner: g.p.id, kind: 'tar', atk: 'slick', x: g.x, y, z: g.z }); shove(q, [0, 0, 0], 0, q.isHuman ? 6 : 11); q.tar = 6; } }
-      if (g.t > 0.5 + g.n * 0.45 && g.n < 11) { const a = g.n * 2.4 + rnd(g.x, g.z, 1) * 6, d = 0.8 + (g.n % 5) * 0.75 + Math.min(4, oils.length * 0.03); g.n++; if (!g.lit) spill(g.x + Math.cos(a) * d, g.z + Math.sin(a) * d, 1.15, g.p.id); }
+      if (g.t > 0.5 + g.n * 0.45 && g.n < 11) { const a = g.n * 2.4 + rnd(g.x, g.z, 1) * 6, d = 0.8 + (g.n % 5) * 0.75 + Math.min(9, oils.length * 0.03); g.n++; if (!g.lit) spill(g.x + Math.cos(a) * d, g.z + Math.sin(a) * d, 1.15, g.p.id); }
       if (now && !g.lit && (W.fireAt(g.x, g.z) > 0.2 || W.chargeAt(g.x, g.z) > 0.1)) flare(g, W.fireOwner(g.x, g.z));
       if (g.lit) { for (let i = 0; i < 2; i++) CC.fx.flame(v.set(g.x, y + 0.3, g.z), w.set((Math.random() - 0.5) * 3, 13, (Math.random() - 0.5) * 3), 1.2); if (now) W.addFire(g.x, g.z, 1.4, 1.5, g.p.id); for (const q of CC.targets()) if (up(q) && Math.hypot(q.pos.x - g.x, q.pos.z - g.z) < 2.3 && q.pos.y < y + 6) CC.damage(q, 9 * dt, { owner: g.p.id, kind: 'fire', x: g.x, y, z: g.z }); }
       return g.t < 6;
@@ -219,7 +219,7 @@
     if (Math.random() < 0.35) { const a = Math.random() * 6.28; CC.fx.sparks(g.x + Math.cos(a) * 2, y + 0.4 + Math.random() * 2, g.z + Math.sin(a) * 2, 1, 0x7ff0e0); }
   }
   function copy(s, o, y) { // a shot that goes into one portal comes out of all the others
-    if (CC.bodies.list.length > 400) return; const f = flying.find(f => f.s === s), c = CC.bodies.spawn({ shape: s.shape, size: s.size, pos: v.set(o.x, y + 1.2, o.z), vel: s.vel, mat: s.mat, life: 4, owner: s.owner, tag: s.tag, onHit: s.onHit }); if (!c) return;
+    if (CC.bodies.list.length > 820) return; const f = flying.find(f => f.s === s), c = CC.bodies.spawn({ shape: s.shape, size: s.size, pos: v.set(o.x, y + 1.2, o.z), vel: s.vel, mat: s.mat, life: 4, owner: s.owner, tag: s.tag, onHit: s.onHit }); if (!c) return;
     c.warpAt = CC.time + 9; aimAt(c, c.owner, o.x, y + 1.2, o.z); w.copy(c.vel).normalize(); c.pos.addScaledVector(w, 0.8); if (f) { c.hidden = true; flying.push({ ...f, s: c, n: boltN++ }); } CC.fx.catchRing(o.x, y + 1.2, o.z, 0xf7b267);
   }
   function through(g, o, L) { // whatever touches one comes out of the other
@@ -248,12 +248,12 @@
   }
 
   // ---------------------------------------------------------------- trampolines
-  const ZORB = 2.8, WIDEST = 5.5; let shells = null;
+  const ZORB = 2.8, WIDEST = 40; let shells = null;
   function splat(p, x, z, R) { const y = CC.world.surface(x, z); for (const q of CC.marks(p)) if (up(q) && Math.hypot(q.pos.x - x, q.pos.z - z) < R + q.radius && Math.abs(q.pos.y - y) < 2) CC.damage(q, D('jelly', 1), { owner: p.id, kind: 'bounce', atk: 'jelly', x, y, z }); }
   // Bounce, bounce higher, then come down on somebody. The further the fall, the bigger the slam
   function slam(q, fall) {
-    const p = q, k = Math.min(1, fall / 26), R = 3 + k * 6, x = q.pos.x, y = q.pos.y, z = q.pos.z; CC.fx.catchRing(x, y + 0.3, z, 0xff8fc0); CC.post.shock(x, y + 0.4, z, R); CC.fx.shake(0.2 + k * 0.6); snd('bigboom', x, y, z, 0.6 + k * 0.4, 1.5 - k * 0.7); for (let i = 0; i < 16; i++) { const a = i * 0.393; CC.fx.dust(x + Math.cos(a) * R * 0.6, y + 0.3, z + Math.sin(a) * R * 0.6, 2, 0xffa9cf); } CC.pals.launch(x, y, z, R, 8, p.id, 3, p.id);
-    for (const t of CC.foes(p)) { const l = Math.hypot(t.pos.x - x, t.pos.z - z); if (!up(t) || l > R + t.radius || Math.abs(t.pos.y - y) > 3) continue; CC.damage(t, D('jelly', 1) * (0.5 + k * 1.1) * (1.1 - 0.5 * l / R), { owner: p.id, kind: 'bounce', atk: 'jelly', x, y, z }); shove(t, [(t.pos.x - x) / (l || 1), 0, (t.pos.z - z) / (l || 1)], 5 + k * 7, 5); }
+    const p = q, f = fall / 26, k = Math.min(1, f), R = 3 + 6 * (f > 1 ? Math.sqrt(f) : f), x = q.pos.x, y = q.pos.y, z = q.pos.z; CC.fx.catchRing(x, y + 0.3, z, 0xff8fc0); CC.post.shock(x, y + 0.4, z, R); CC.fx.shake(0.2 + k * 0.6); snd('bigboom', x, y, z, 0.6 + k * 0.4, 1.5 - k * 0.7); for (let i = 0; i < 16; i++) { const a = i * 0.393; CC.fx.dust(x + Math.cos(a) * R * 0.6, y + 0.3, z + Math.sin(a) * R * 0.6, 2, 0xffa9cf); } CC.pals.launch(x, y, z, R, 8, p.id, 3, p.id);
+    for (const t of CC.foes(p)) { const l = Math.hypot(t.pos.x - x, t.pos.z - z); if (!up(t) || l > R + t.radius || Math.abs(t.pos.y - y) > 3) continue; CC.damage(t, D('jelly', 1) * (0.5 + 1.1 * f) * (1.1 - 0.5 * l / R), { owner: p.id, kind: 'bounce', atk: 'jelly', x, y, z }); shove(t, [(t.pos.x - x) / (l || 1), 0, (t.pos.z - z) / (l || 1)], 5 + f * 7, 5); }
     react(p.id, 'slam', k > 0.6 ? 'MEGA SLAM!' : 'Slam!', '#ff8fc0');
   }
   function stepZorbs(dt) {
@@ -272,8 +272,8 @@
       const b = pads[i], y = W.surface(b.x, b.z), R = b.R; b.t += dt; b.sq += (1 - b.sq) * Math.min(1, dt * 8); b.zap = Math.max(0, b.zap - dt);
       for (const q of CC.targets()) if (q.alive && !q.boss && Math.hypot(q.pos.x - b.x, q.pos.z - b.z) < R && q.pos.y < y + 0.75 && q.pos.y > y - 1 && q.vel.y <= 0.5 && !(q.padAt > CC.time)) {
         q.padAt = CC.time + 0.35; b.sq = 0.3; snd('thud', b.x, y, b.z, 0.8, 1.9); CC.fx.dust(b.x, y + 0.4, b.z, 4, 0xffa9cf); if (b.heat > 0 && !mine(q, b.id) && !q.isRemote) { q.burn = Math.max(q.burn, 3); q.burnOwner = b.id; } if (b.zap > 0 && !mine(q, b.id)) { CC.damage(q, 6, { owner: b.id, kind: 'electric', x: b.x, y, z: b.z }); CC.fx.sparks(q.pos.x, q.pos.y + 0.5, q.pos.z, 8, 0xbfd8ff); }
-        const ours = !q.isHuman && (mine(q, b.id) || CC.ally(b.id, q)); if (ours) { q.hops = q.hopAt > CC.time ? Math.min(6, (q.hops || 0) + 1) : 0; q.hopAt = CC.time + 6; q.slam = 1; q.top = q.pos.y; }
-        if (!q.isRemote) { q.vel.y = ours ? Math.min(34, 13 + q.hops * 3.2 + (R - 1.75) * 1.6) : CC.clamp(-q.vel.y * 0.9, 11, 18); q.vel.x *= 1.35; q.vel.z *= 1.35; q.onGround = false; q.jumped = 0.35; q.soft = CC.time + 6; }
+        const ours = !q.isHuman && (mine(q, b.id) || CC.ally(b.id, q)); if (ours) { q.hops = q.hopAt > CC.time ? (q.hops || 0) + 1 : 0; q.hopAt = CC.time + 6; q.slam = 1; q.top = q.pos.y; }
+        if (!q.isRemote) { q.vel.y = ours ? Math.min(95, 13 + q.hops * 3.2 + (R - 1.75) * 1.6) : CC.clamp(-q.vel.y * 0.9, 11, 18); q.vel.x *= 1.35; q.vel.z *= 1.35; q.onGround = false; q.jumped = 0.35; q.soft = CC.time + 6; }
       }
       for (const s of CC.bodies.list) if (s.alive && s.vel.y < 0 && s.mass < 900 && !(s.padAt > CC.time) && Math.hypot(s.pos.x - b.x, s.pos.z - b.z) < R + 0.2 && s.pos.y < y + 1.15) { // bounces any shot back at whoever is not on the pad's side
         s.padAt = CC.time + 0.3; b.sq = 0.4; const shot = s.onHit && !s.hitDone; if (shot && s.owner !== b.id) react(b.id, 'return', 'Returned!', '#ff8fc0'); if (shot) s.owner = b.id; s.pos.y = Math.max(s.pos.y, y + 0.6); if (!(shot && aimAt(s, b.id, s.pos.x, s.pos.y, s.pos.z))) s.vel.y = Math.max(6, -s.vel.y); CC.bodies.wake(s); snd('thud', b.x, y, b.z, 0.5, 2.1); }
@@ -315,11 +315,11 @@
   const lin = c => new THREE.Color(c).convertSRGBToLinear(), inst = (g, m, n) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.setColorAt(0, lin('#fff')); CC.scene.add(q); return q; };
   const hue = {}, hot0 = lin('#5a2414'), oil0 = lin('#1b1722');
   function build() {
-    mesh = { cube: inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2000), oil: inst(new THREE.CylinderGeometry(1, 1.04, 0.07, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0.35 }), OILS + 2), pad: inst(new THREE.CylinderGeometry(1, 1.08, 1, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, emissive: lin('#5a1c38') }), 124) }; mesh.pad.castShadow = mesh.oil.receiveShadow = true;
+    mesh = { cube: inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 6000), oil: inst(new THREE.CylinderGeometry(1, 1.04, 0.07, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0.35 }), OILS + 2), pad: inst(new THREE.CylinderGeometry(1, 1.08, 1, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, emissive: lin('#5a1c38') }), 824) }; mesh.pad.castShadow = mesh.oil.receiveShadow = true;
   }
   function sync() {
     if (!CC.scene) return; if (!mesh) build(); shell(); let n = 0; const W = CC.world, t = CC.time, glass = CC.settings.quality !== 'low';
-    const put = (x, y, z, s, c, r, yaw) => { if (n >= 2000) return; o3.position.set(x, y, z); o3.rotation.set(r, yaw === undefined ? r * 1.3 : yaw, r * 0.4); o3.scale.setScalar(s); o3.updateMatrix(); mesh.cube.setMatrixAt(n, o3.matrix); mesh.cube.setColorAt(n++, hue[c] || (hue[c] = lin(c))); };
+    const put = (x, y, z, s, c, r, yaw) => { if (n >= 6000) return; o3.position.set(x, y, z); o3.rotation.set(r, yaw === undefined ? r * 1.3 : yaw, r * 0.4); o3.scale.setScalar(s); o3.updateMatrix(); mesh.cube.setMatrixAt(n, o3.matrix); mesh.cube.setColorAt(n++, hue[c] || (hue[c] = lin(c))); };
     for (const f of flying) { const p = f.s.pos, c = COL[f.kind], a = t * 9 + f.n; put(p.x, p.y, p.z, f.r * 1.7, c[0], a); for (let i = 0; i < 3; i++) { const k = a + i * 2.09; put(p.x + Math.cos(k) * f.r * 1.3, p.y + Math.sin(k * 1.3) * f.r, p.z + Math.sin(k) * f.r * 1.3, f.r * 0.7, c[1], -a); } }
     for (const f of falls) if (f.t > 0) { const p = place(f); if (f.s > 1.5) { const u = f.t / f.fall, y = W.surface(f.x, f.z), R = 4.4 * f.s * (1.6 - u * 0.6); for (let i = 0; i < 36; i++) { const a = i / 36 * 6.283 + t; put(f.x + Math.cos(a) * R, W.surface(f.x + Math.cos(a) * R, f.z + Math.sin(a) * R) + 0.2, f.z + Math.sin(a) * R, 0.35, i % 2 ? '#ff5a2c' : '#ffd04a', a); } } // where it will land, on both screens
       for (let i = 0; i < 9; i++) { const a = i * 2.4; put(p.x + Math.cos(a) * 0.5 * f.s * (i ? 1 : 0), p.y + (i / 9 - 0.5) * 1.2 * f.s, p.z + Math.sin(a) * 0.5 * f.s * (i ? 1 : 0), (i ? 0.8 : 1.3) * f.s, ['#5a3a34', '#ff9a3c', '#3a2622'][i % 3], t * 5 + i); } }
@@ -337,7 +337,7 @@
     mesh.cube.count = n; let k = 0;
     for (const o of oils) { const s = Math.min(1, o.t * 5) * (o.lit ? Math.max(0.15, 1 - o.lit / LIT) : 1) * o.r; W.normal(o.x, o.z, v); o3.position.set(o.x, W.surface(o.x, o.z) + 0.06, o.z); o3.quaternion.setFromUnitVectors(w.set(0, 1, 0), v.normalize()); o3.scale.set(s, 1, s); o3.updateMatrix(); mesh.oil.setMatrixAt(k, o3.matrix); mesh.oil.setColorAt(k++, o.lit ? hot0 : oil0); }
     mesh.oil.count = k; k = 0;
-    for (const b of pads) for (const [r, h, c] of [[1.7, 0.45, b.id ? '#f59ac4' : '#ff8fc0'], [1.25, 0.6, '#ffd6e8']]) { const s = Math.min(1, b.t * 6), wob = 1 + Math.sin(t * 5 + b.x) * 0.02; o3.position.set(b.x, W.surface(b.x, b.z) + h * b.sq * 0.5, b.z); o3.rotation.set(0, 0, 0); { const g = b.R / 1.75 * r * s * wob * (1.25 - b.sq * 0.25); o3.scale.set(g, h * b.sq * s, g); } o3.updateMatrix(); if (k < 124) { mesh.pad.setMatrixAt(k, o3.matrix); mesh.pad.setColorAt(k++, lin(c)); } }
+    for (const b of pads) for (const [r, h, c] of [[1.7, 0.45, b.id ? '#f59ac4' : '#ff8fc0'], [1.25, 0.6, '#ffd6e8']]) { const s = Math.min(1, b.t * 6), wob = 1 + Math.sin(t * 5 + b.x) * 0.02; o3.position.set(b.x, W.surface(b.x, b.z) + h * b.sq * 0.5, b.z); o3.rotation.set(0, 0, 0); { const g = b.R / 1.75 * r * s * wob * (1.25 - b.sq * 0.25); o3.scale.set(g, h * b.sq * s, g); } o3.updateMatrix(); if (k < 824) { mesh.pad.setMatrixAt(k, o3.matrix); mesh.pad.setColorAt(k++, lin(c)); } }
     mesh.pad.count = k; for (const i in mesh) { mesh[i].visible = mesh[i].count > 0; mesh[i].instanceMatrix.needsUpdate = true; if (mesh[i].instanceColor) mesh[i].instanceColor.needsUpdate = true; }
   }
   function shell() { // the jelly balls people are stuck in
@@ -348,7 +348,7 @@
   let panes = null, eye = null, frame = 0;
   function view(R, scene, cam) {
     const all = []; if (CC.settings.quality !== 'low') for (const id in portals) { const L = portals[id]; if (L.length > 1) for (let i = 0; i < L.length; i++) all.push([L[i], L[(i + 1) % L.length]]); }
-    if (!panes) { if (!all.length) return; panes = []; eye = new THREE.PerspectiveCamera(70, 1, 0.3, 160); for (let i = 0; i < PORTALS * 2; i++) { const rt = new THREE.WebGLRenderTarget(288, 288), q = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshBasicMaterial({ map: rt.texture, side: THREE.DoubleSide, toneMapped: false })); q.visible = false; q.userData = { rt, fresh: false }; scene.add(q); panes.push(q); } }
+    if (!panes) { if (!all.length) return; panes = []; eye = new THREE.PerspectiveCamera(70, 1, 0.3, 160); for (let i = 0; i < PANES; i++) { const rt = new THREE.WebGLRenderTarget(288, 288), q = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshBasicMaterial({ map: rt.texture, side: THREE.DoubleSide, toneMapped: false })); q.visible = false; q.userData = { rt, fresh: false }; scene.add(q); panes.push(q); } }
     const W = CC.world, near = []; panes.forEach((q, i) => {
       const e = all[i]; if (!e) { q.visible = q.userData.fresh = false; return; } const [g, o] = e, s = Math.min(1, g.t * 4), y = W.surface(g.x, g.z) + 1.25; if (q.userData.key !== g.n + ':' + o.n) { q.userData.key = g.n + ':' + o.n; q.userData.fresh = false; }
       q.position.set(g.x, y, g.z); q.rotation.set(0, Math.atan2(cam.position.x - g.x, cam.position.z - g.z), 0); q.scale.setScalar(s); q.visible = q.userData.fresh; v.copy(q.position).sub(cam.position); const l = v.length(); cam.getWorldDirection(w); if (l < 40 && v.dot(w) > -1) near.push([q, o, l]);

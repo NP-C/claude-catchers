@@ -2,7 +2,7 @@
 // keeps lava in its crater and on its slopes, and spits a few bombs every so often. Fire into it again and it erupts again.
 (() => {
   'use strict';
-  const CC = window.CC, R = 7.2, H = 5, DEEP = 5.5, MAX = 4, AGAIN = 10, a = new THREE.Vector3(), b = new THREE.Vector3(), o3 = new THREE.Object3D();
+  const CC = window.CC, R = 7.2, H = 5, DEEP = 5.5, MAX = 30, AGAIN = 10, a = new THREE.Vector3(), b = new THREE.Vector3(), o3 = new THREE.Object3D();
   let list = [], bombs = [], mesh = null;
   const rand = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const near = (x, z, r) => list.find(v => Math.hypot(v.x - x, v.z - z) < r);
@@ -54,8 +54,8 @@
   function place(m) { const k = Math.min(1, m.t / m.T), y1 = CC.world.surface(m.x, m.z); return a.set(CC.lerp(m.x0, m.x, k), CC.lerp(m.y0, y1, k) + 30 * m.T * m.T / 4 * k * (1 - k), CC.lerp(m.z0, m.z, k)); }
   const lin = c => new THREE.Color(c).convertSRGBToLinear();
   function sync() {
-    if (!mesh) { mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 160); mesh.frustumCulled = false; mesh.setColorAt(0, lin('#fff')); CC.scene.add(mesh); }
-    let n = 0; const T = CC.time, put = (x, y, z, s, c, r) => { if (n >= 160) return; o3.position.set(x, y, z); o3.rotation.set(r, r * 1.3, 0); o3.scale.setScalar(s); o3.updateMatrix(); mesh.setMatrixAt(n, o3.matrix); mesh.setColorAt(n++, lin(c)); };
+    if (!mesh) { mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 1200); mesh.frustumCulled = false; mesh.setColorAt(0, lin('#fff')); CC.scene.add(mesh); }
+    let n = 0; const T = CC.time, put = (x, y, z, s, c, r) => { if (n >= 1200) return; o3.position.set(x, y, z); o3.rotation.set(r, r * 1.3, 0); o3.scale.setScalar(s); o3.updateMatrix(); mesh.setMatrixAt(n, o3.matrix); mesh.setColorAt(n++, lin(c)); };
     for (const v of list) if (v.t > 1.6 || v.grown) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { // a bubbling pool of cubes
       if (Math.abs(i) + Math.abs(j) > 3) continue; const u = Math.sin(T * 1.8 + i * 2.1 + j * 3.7); put(v.x + i * 0.62, CC.world.height(v.x, v.z) + 0.25 + u * 0.14, v.z + j * 0.62, 0.62, u > 0.55 ? '#ffd75a' : u > -0.2 ? '#ff8a2a' : '#f0501c', 0); }
     for (const m of bombs) { const p = place(m); put(p.x, p.y, p.z, 0.75, '#ff8a2a', m.t * 7); put(p.x, p.y, p.z, 0.6, '#5a2418', m.t * 5 + 1); }

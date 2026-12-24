@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const CC = window.CC, K = CC.weapons.kit, { DO, trace, D, shove, delayed, snd } = K;
-  const TINTS = ['#d97757', '#d97757', '#e59a7e', '#f0bca6', '#6a9bcc', '#8fae6a', '#faf3e6', '#e8b45a'], MAX = 460;
+  const TINTS = ['#d97757', '#d97757', '#e59a7e', '#f0bca6', '#6a9bcc', '#8fae6a', '#faf3e6', '#e8b45a'], MAX = 1600;
   const v = new THREE.Vector3(), w = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3(), o = new THREE.Object3D(), col = new THREE.Color();
   const rnd = (a, b) => a + Math.random() * (b - a), H = n => { const q = Math.sin(n * 127.1) * 43758.5453; return q - Math.floor(q); };
   const lins = {}, lin = c => lins[c] || (lins[c] = new THREE.Color(c).convertSRGBToLinear());
@@ -48,7 +48,7 @@
   function bash(g, dmg, by) { if (g.dizzy > 0 || g.p.id === by) return; g.sore += dmg; g.shake = 1; if (g.sore < CC.GIANT.tough + g.n * 0.35) return; g.sore = 0; g.dizzy = CC.GIANT.nap; g.wind = 0; CC.foam.react(by, 'topple', 'Giant Clawd knocked over!', '#d97757'); snd('bigboom', g.x, g.y, g.z, 0.9, 0.9); CC.fx.shake(0.3); }
   function ease(p, e) { const g = e && giant(p); if (!g) return; const d = Math.hypot(e[0] - g.x, e[1] - g.z), k = d > 8 ? 1 : 0.04; g.x += (e[0] - g.x) * k; g.z += (e[1] - g.z) * k; } // online, the one it hunts says where it is
   function stepGiant(g, dt) {
-    const G = CC.GIANT, W = CC.world; g.t = (g.t || 0) + dt; const H = Math.min(G.tallest, 1.1 * Math.pow(g.n, 0.42)); g.H += (H - g.H) * Math.min(1, dt * 2.5); g.w = g.H * 0.55; g.pop = Math.max(0, g.pop - dt); g.shake = Math.max(0, (g.shake || 0) - dt * 4); g.sore = Math.max(0, g.sore - dt * 1.5); g.cd -= dt; g.walk = 0;
+    const G = CC.GIANT, W = CC.world; g.t = (g.t || 0) + dt; const H = 1.1 * Math.pow(g.n, 0.42); // no tallest g.H += (H - g.H) * Math.min(1, dt * 2.5); g.w = g.H * 0.55; g.pop = Math.max(0, g.pop - dt); g.shake = Math.max(0, (g.shake || 0) - dt * 4); g.sore = Math.max(0, g.sore - dt * 1.5); g.cd -= dt; g.walk = 0;
     let gy = W.surface(g.x, g.z); for (const b of CC.bodies.blocks) if (b.alive && Math.abs(b.x - g.x) < b.half + g.w * 0.4 && Math.abs(b.z - g.z) < b.half + g.w * 0.4 && b.y + b.half < g.y + 1 + g.H * 0.5) gy = Math.max(gy, b.y + b.half); g.y += (gy - g.y) * Math.min(1, dt * 6);
     for (const s of CC.bodies.list.slice()) if (s.alive && s.onHit && !s.hitDone && s.owner !== g.p.id && !(CC.players[s.owner] && CC.ally(g.p.id, CC.players[s.owner]))) { const x = s.pos.x - g.x, z = s.pos.z - g.z, l = Math.hypot(x, z) || 1; if (l > g.w || s.pos.y < g.y || s.pos.y > g.y + g.H) continue; s.hitDone = true; bash(g, 7, s.owner); s.onHit(s, { speed: 20, x: s.pos.x, y: s.pos.y, z: s.pos.z, nx: x / l, ny: 0, nz: z / l, other: 'ground', water: false }); } // it walks in front of shots
     for (const f of CC.foes(g.p)) if (f.flaming || f.jetting || f.gusting) { const x = g.x - f.pos.x, z = g.z - f.pos.z, l = Math.hypot(x, z) || 1; if (l < 9 + g.w && (-Math.sin(f.yaw) * x - Math.cos(f.yaw) * z) / l > 0.85) bash(g, 7 * dt, f.id); }
@@ -69,6 +69,9 @@
   }
   let settled = false;
 
+  let grid = new Map(); const NONE = []; // blocks by 4 m square, so a huge army stays cheap
+  const around = (x, z) => grid.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || NONE;
+  function sort() { grid = new Map(); for (const b of CC.bodies.blocks) if (b.alive) { const r = b.half + 0.2; for (let i = Math.floor((b.x - r) / 4); i <= Math.floor((b.x + r) / 4); i++) for (let j = Math.floor((b.z - r) / 4); j <= Math.floor((b.z + r) / 4); j++) { const k = i * 1000 + j, L = grid.get(k); if (L) L.push(b); else grid.set(k, [b]); } } }
   function stepMini(m, dt) {
     const W = CC.world; m.life -= dt; m.cd -= dt; m.stun = Math.max(0, (m.stun || 0) - dt); m.wasLit = Math.max(0, (m.wasLit || 0) - dt); let sp = 0, dx = 0, dz = 0;
     const foe = m.p && CC.foeOf(m.p); // jets, flames and gusts drive them back for a while
@@ -101,7 +104,7 @@
     }
     CC.keepIn(m, 0.5);
     let g = W.surface(m.x, m.z);
-    for (const b of CC.bodies.blocks) if (b.alive && Math.abs(b.x - m.x) < b.half + 0.12 && Math.abs(b.z - m.z) < b.half + 0.12) { // hop on low things, walk around tall ones
+    for (const b of around(m.x, m.z)) if (b.alive && Math.abs(b.x - m.x) < b.half + 0.12 && Math.abs(b.z - m.z) < b.half + 0.12) { // hop on low things, walk around tall ones
       const top = b.y + b.half; if (top - m.y < 1.3) { if (top > g) g = top; } else if (b.y - b.half < m.y + 0.4) { const x = m.x - b.x, z = m.z - b.z; if (Math.abs(x) > Math.abs(z)) m.x = b.x + Math.sign(x) * (b.half + 0.14); else m.z = b.z + Math.sign(z) * (b.half + 0.14); if (!m.p) { m.tx = m.x; m.tz = m.z; } }
     }
     if (m.air) { if (m.y <= g && m.vy <= 0) { m.y = g; if (m.vy < -7) { m.vy *= -0.35; m.vx *= 0.5; m.vz *= 0.5; } else { m.air = false; m.vx = m.vy = m.vz = 0; m.roll = 0; if (!m.p) { m.tx = m.x; m.tz = m.z; } } } }
@@ -228,7 +231,7 @@ swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay.
     if (size[0] + size[1]) for (const b of CC.bodies.list) { // anything thrown or rolling fast bowls them over
       if (!b.alive || b.vel.lengthSq() < 80) continue; for (const m of minis) if (m.p && m.p.id !== b.owner && Math.abs(m.x - b.pos.x) < 0.65 && Math.abs(m.z - b.pos.z) < 0.65 && Math.abs(m.y + 0.3 - b.pos.y) < 0.8) hurt(m, 2, b.owner);
     }
-    minis = minis.filter(m => !stepMini(m, dt)); for (const g of giants) stepGiant(g, dt); flying = flying.filter(f => f.s.alive && !f.s.done);
+    sort(); minis = minis.filter(m => !stepMini(m, dt)); for (const g of giants) stepGiant(g, dt); flying = flying.filter(f => f.s.alive && !f.s.done);
     beams = beams.filter(b => (b.t -= dt) > 0);
     brambles = brambles.filter(b => {
       b.t += dt; const g = Math.min(1, b.t * 2.2), R = b.R * g, id = b.p.id;

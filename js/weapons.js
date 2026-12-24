@@ -48,7 +48,7 @@ window.CC = window.CC || {};
     CC.fx.explosion(x, y, z, radius, kind === 'foam' ? 'sodium' : kind);
     snd(kind === 'hydrogen' ? 'hydrogen' : radius > 5 ? 'bigboom' : 'boom', x, y, z);
     CC.fx.flashLight(x, y + 1, z, kind === 'hydrogen' ? 0x9fdcff : 0xffb050, 6, 0.35);
-    if (y - gh < radius * 0.6) W.dig(x, z, radius * 0.5, radius * 0.17);
+    if (y - gh < radius * 0.6) mold(owner, 'dig', x, z, radius * 0.5, radius * 0.17);
     if (wd > 0.05) { CC.fx.splash(x, gh + wd, z, radius * 0.6); W.boil(x, z, radius * 0.4, Math.min(wd, 0.3) * radius); }
     else if (kind !== 'hydrogen' && !chem) W.addFire(x, z, radius * 0.35, 2.5, owner);
     if (radius > 2.4) CC.combos.shatter(x, z, radius * 0.7);
@@ -75,13 +75,25 @@ window.CC = window.CC || {};
     delayed.push({ t: 0, fn: () => CC.explode({ x, y, z, radius, dmg, impulse, kind, owner }) });
   };
 
+  // Lasting changes to the ground made by flying things. Online the thrower's screen says where they landed, in batches, so both screens keep the same map
+  let molds = [], moldT = 0;
+  const SHAPE = { dig: (x, z, r, k) => CC.world.dig(x, z, r, k), melt: (x, z, r, k) => CC.world.melt(x, z, r, k), pile: (x, z, r) => CC.world.pile(x, z, r) };
+  function mold(owner, kind, x, z, r, k) {
+    const p = CC.mode === 'online' && CC.players.find(q => q.id === owner && !q.boss);
+    if (p && p.isRemote) return;
+    if (!p) return SHAPE[kind](x, z, r, k);
+    [x, z, r, k] = [x, z, r, k].map(n => +n.toFixed(2)); SHAPE[kind](x, z, r, k); molds.push([kind, x, z, r, k]);
+  }
+  function sendMolds(dt) { if ((moldT += dt) < 0.1 || !molds.length) return; moldT = 0; while (molds.length) CC.net.sendAction('mold', { at: [0, 0, 0], l: molds.splice(0, 24) }); }
+
   // What each networked action does. o = origin, d = direction, both arrays
   const DO = {
+    mold(p, m) { if (Array.isArray(m.l)) for (const q of m.l) if (Array.isArray(q) && Object.prototype.hasOwnProperty.call(SHAPE, q[0]) && q.slice(1).length === 4 && q.slice(1).every(n => Number.isFinite(n) && Math.abs(n) < 40)) SHAPE[q[0]](q[1], q[2], CC.clamp(q[3], 0, 8), CC.clamp(q[4], 0, 3)); },
     fireball(p, m) {
       const s = CC.bodies.spawn({ shape: 'sphere', size: 0.2, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(24), spin: d.set(4, 1, 0), mat: 'stone', life: 5, owner: p.id, tag: 'fireball' });
       if (!s) return; s.hot = 1;
       const go = blast(3.4, D('ember', 1), 7, 'fire', p.id);
-      s.onHit = (body, h) => { go(body, h); CC.volcano.light(p, h.x, h.z); CC.world.melt(h.x, h.z, 2, 0.55); CC.world.addFire(h.x, h.z, 2.2, 6, p.id); };
+      s.onHit = (body, h) => { go(body, h); CC.volcano.light(p, h.x, h.z); mold(p.id, 'melt', h.x, h.z, 2, 0.55); CC.world.addFire(h.x, h.z, 2.2, 6, p.id); };
       shots.push({ s, kind: 'fire' }); snd('throw', m.o[0], m.o[1], m.o[2]);
     },
     wave(p, m) { waves.push({ p, x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, hit: false }); snd('wave', m.o[0], m.o[1], m.o[2]); },
@@ -94,7 +106,7 @@ window.CC = window.CC || {};
         const o = h.other;
         if (o && o.hp != null && o.input) { CC.damage(o, D('fault', 0), { owner: p.id, kind: 'impact', atk: 'fault', x: m.o[0], y: h.y, z: m.o[2] }); shove(o, m.d, 6, 2); if (body.hot > 0.5 && !o.isRemote && o.wet < 0.6) { o.burn = Math.max(o.burn, 2.5); o.burnOwner = p.id; } }
         else if (o && o.half) CC.bodies.hitBlock(o, 65, b.fromArray(m.d), p.id);
-        if (!(o && o.half)) CC.world.pile(h.x, h.z, o === 'ground' ? 0.75 : 0.4); // every boulder leaves its dirt behind
+        if (!(o && o.half)) mold(p.id, 'pile', h.x, h.z, o === 'ground' ? 0.75 : 0.4, 0); // every boulder leaves its dirt behind
         if (body.hot > 0.5) CC.world.addFire(h.x, h.z, 1.8, 5, p.id);
         if (h.water && CC.map !== 'hell') { // a rock in the pool soaks everyone around it, ready for lightning or ice
           CC.fx.splash(h.x, h.y, h.z, 2.2); for (let i = 0; i < 6; i++) { const t = i * 1.05; CC.world.pushWater(h.x + Math.cos(t), h.z + Math.sin(t), 1, Math.cos(t), Math.sin(t), 5); }
@@ -328,10 +340,11 @@ window.CC = window.CC || {};
       if (!f.isRemote) f.shock = Math.max(f.shock, 0.5 + f.wet * 0.5);
     }
   }
-  const SLUGS = 320; // so the game stays smooth. Past that the two oldest weld into one bigger ball, so no steel is ever lost
+  // No fixed limit on steel. Only when the physics gets too slow on this device do the two oldest balls weld into one bigger one, so none is ever lost
+  const SLUGS = 700; let load = 0; const sim = CC.bodies.step; CC.bodies.step = dt => { const t = performance.now(); sim(dt); load += (performance.now() - t - load) * 0.06; };
   function thin() {
     let n = 0, x = null, y = null; for (const s of CC.bodies.list) if (s.alive && s.tag === 'slug') { n++; if (s.held == null && s.age > 2) { if (!x) x = s; else if (!y) y = s; } }
-    if (n <= SLUGS || !y) return; const r = Math.min(0.8, Math.cbrt(x.minH ** 3 + y.minH ** 3)), pos = y.pos.clone(); pos.y += 0.2; CC.bodies.remove(x); CC.bodies.remove(y); CC.bodies.spawn({ shape: 'sphere', size: r, pos, mat: 'steel', owner: y.owner, tag: 'slug' });
+    if (!y || n <= (load > 7 ? 120 : SLUGS)) return; const r = Math.min(0.8, Math.cbrt(x.minH ** 3 + y.minH ** 3)), pos = y.pos.clone(); pos.y += 0.2; CC.bodies.remove(x); CC.bodies.remove(y); CC.bodies.spawn({ shape: 'sphere', size: r, pos, mat: 'steel', owner: y.owner, tag: 'slug' });
   }
 
   function skyStrike(s) {
@@ -375,8 +388,8 @@ window.CC = window.CC || {};
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
   const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['vial', 'nextvial'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
-  const AT = ['strike', 'well', 'bramble', 'portal', 'gusher', 'pad', 'call', 'meteor', 'storm', 'grow', 'weather', 'tower', 'chem', 'swell', 'rip', 'flask', 'trade']; // attacks aimed at a spot
-  const TORNADOES = 20;
+  const AT = ['strike', 'well', 'bramble', 'portal', 'gusher', 'pad', 'call', 'meteor', 'storm', 'grow', 'weather', 'tower', 'chem', 'swell', 'rip', 'flask', 'trade', 'mold']; // attacks aimed at a spot
+  const TORNADOES = 80;
   const flat = v => { const l = Math.hypot(v[0], v[2]); return l < 0.05 ? [0, 0, 1] : [+(v[0] / l).toFixed(3), 0, +(v[2] / l).toFixed(3)]; };
   const spot = w => [+w.x.toFixed(2), 0, +w.z.toFixed(2)];
   function perform(p, type, m) { if (DO[type]) DO[type](p, m); }
@@ -735,6 +748,7 @@ window.CC = window.CC || {};
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
     stepWild(dt); CC.pals.step(dt); CC.sound.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt); CC.storm.step(dt); CC.towers.step(dt); CC.chem.step(dt); CC.tonic.step(dt); home(dt);
+    sendMolds(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;
@@ -818,7 +832,7 @@ window.CC = window.CC || {};
     CC.wild.forEach(w => CC.scene.remove(w.mesh)); CC.wild.length = 0;
     nets.forEach(n => n.mesh && CC.scene.remove(n.mesh));
     for (const w of twisters.concat(wells, shots)) if (w.mesh) CC.scene.remove(w.mesh);
-    nets.length = twisters.length = wells.length = waves.length = strikes.length = shots.length = delayed.length = 0; sodium = [];
+    nets.length = twisters.length = wells.length = waves.length = strikes.length = shots.length = delayed.length = molds.length = 0; sodium = [];
     let s = (seed * 7919 + 13) >>> 0;
     wrand = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
     wildN = 0; nextWild = 0; CC.weapons.clock = 0;

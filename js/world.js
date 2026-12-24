@@ -5,7 +5,8 @@ var CC = window.CC;
 
 // ---------------------------------------------------------------- constants
 var N = 129, CELL = 0.5, HALF = 32, NN = N * N, AREA = CELL * CELL;
-var SEA = -0.3, HMIN = -12, HMAX = 9;
+var SEA = -0.3, HMIN = -40, HMAX = 40, peak = 9; // peak: the highest ground so far, so rays stay cheap
+function lim(y) { y = clamp(y, HMIN, HMAX); if (y > peak) peak = y; return y; }
 var SIM_DT = 1 / 30;
 var FISSURE_SPEED = 48;
 var FIRE_LONG = 2.5, SINK = 0.05, SINK_MAX = 1.4; // fires last this much longer, and burn this many metres a second into the ground
@@ -148,7 +149,7 @@ function cast(o, dir, max, water) {
   if (!l) return null;
   dx /= l; dy /= l; dz /= l;
   if (max === undefined) max = 100;
-  var t = 0, prev = 0, roof = water ? HMAX + rained + heaving : HMAX; // rain can lift the water above the highest ground
+  var t = 0, prev = 0, roof = water ? peak + rained + heaving : peak; // rain can lift the water above the highest ground
   for (var n = 0; n < 2000; n++) {
     var x = o.x + dx * t, y = o.y + dy * t, z = o.z + dz * t;
     if (dy >= 0 && y > roof + 0.5) return null;
@@ -327,7 +328,7 @@ W.reset = function (seed) {
   theme();
   qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); ash.fill(0); snow.fill(0); molten.fill(0); sunk.fill(0); moltenList.length = 0; sinkT = 0; fire.fill(0); charge.fill(0); colKey.fill(0);
   fireList.length = 0; chargeList.length = 0; tips.length = 0; opening.length = 0; gas.length = 0;
-  rained = 0; heaving = 0; px = null; volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
+  rained = 0; peak = 9; heaving = 0; px = null; volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
   markT(0, 0, N - 1, N - 1);
   waterDirty = true;
 };
@@ -350,7 +351,7 @@ W.dig = function (x, z, r, depth) {
     if (u < 1) dy -= depth * (1 - u * u);
     var e = (u - 1.08) / 0.24;
     dy += depth * 0.2 * Math.exp(-e * e);
-    h[k] = clamp(h[k] + dy, HMIN, HMAX);
+    h[k] = lim(h[k] + dy);
   });
   markDisc(x, z, r * 1.6);
 };
@@ -358,7 +359,7 @@ W.raise = function (x, z, r, amt) {
   if (!(r > 0) || !isFinite(x + z + amt)) return;
   forDisc(x, z, r, function (k, dist) {
     var u = dist / r;
-    h[k] = clamp(h[k] + amt * (1 - u * u) * (1 - u * u), HMIN, HMAX);
+    h[k] = lim(h[k] + amt * (1 - u * u) * (1 - u * u));
   });
   markDisc(x, z, r);
 };
@@ -380,7 +381,7 @@ W.level = function () { return flat; };
 W.cone = function (x, z, r, top, k) {
   forDisc(x, z, r, function (c, dist) {
     var lip = 2, u = Math.max(dist, lip), y = orig[c] + top * k * Math.pow(1 - (u - lip) / (r - lip), 1.25) * (1 + noiseJ[c] * 0.12); if (dist < lip) y -= 1.5 * k * (1 - dist * dist / lip / lip);
-    if (h[c] < y || dist < lip) h[c] = clamp(h[c] + (y - h[c]) * 0.16, HMIN, HMAX); scorch[c] = Math.max(scorch[c], Math.min(1, (1 - dist / r) * 3.5) * k); ash[c] = Math.max(ash[c], Math.min(1, (1 - dist / r) * 5 + noiseJ[c]) * k); snow[c] = 0;
+    if (h[c] < y || dist < lip) h[c] = lim(h[c] + (y - h[c]) * 0.16); scorch[c] = Math.max(scorch[c], Math.min(1, (1 - dist / r) * 3.5) * k); ash[c] = Math.max(ash[c], Math.min(1, (1 - dist / r) * 5 + noiseJ[c]) * k); snow[c] = 0;
   });
   markDisc(x, z, r);
 };
@@ -415,7 +416,7 @@ function carve(s, open) {
       var side = (wx - s.x) * -s.dz + (wz - s.z) * s.dx;
       var t = 1 - (dist - w) / 0.6;
       var want = (side > 0 ? 0.34 : 0.09) * open * t * (1 + jag);
-      if (want > lip[k]) { h[k] = Math.min(HMAX, h[k] + want - lip[k]); lip[k] = want; }
+      if (want > lip[k]) { h[k] = lim(h[k] + want - lip[k]); lip[k] = want; }
     }
   });
   bounds(s.x, s.z, R);

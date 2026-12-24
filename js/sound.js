@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const CC = window.CC, K = CC.weapons.kit, { DO, D, snd } = K;
-  const SPEED = 13, HIGH = 0.55, MAX = 360, FAN = 9, RING = 40, v = new THREE.Vector3(), o3 = new THREE.Object3D();
+  const SPEED = 13, HIGH = 0.55, MAX = 1500, FAN = 9, RING = 40, v = new THREE.Vector3(), o3 = new THREE.Object3D();
   let drops = [], rings = [], junk = [], mesh = null;
   const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); }; // the same on both screens
   const seed = m => (m.o[0] * 13.7 + m.o[2] * 7.3 + m.d[0] * 31.1 + m.d[2] * 17.9) % 997;
@@ -66,7 +66,7 @@
   }
   const lin = c => new THREE.Color(c).convertSRGBToLinear(), BLUE = lin('#8fa4f0'), GOLD = lin('#ffd27a'), DEEP = lin('#6f86e0'), PALE = lin('#fff1cf');
   function sync() {
-    if (!CC.scene || !mesh && !drops.length && !rings.length) return; const W = CC.world, T = CC.time, TOP = 1000;
+    if (!CC.scene || !mesh && !drops.length && !rings.length) return; const W = CC.world, T = CC.time, TOP = 3400;
     if (!mesh) { mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), TOP); mesh.frustumCulled = false; mesh.setColorAt(0, BLUE); CC.scene.add(mesh); }
     let n = 0; const put = (x, z, w, h, t, yaw, c) => { if (n >= TOP) return; o3.position.set(x, W.surface(x, z) + h / 2, z); o3.rotation.set(0, yaw, 0); o3.scale.set(w, h, t); o3.updateMatrix(); mesh.setMatrixAt(n, o3.matrix); mesh.setColorAt(n++, c); };
     drops.forEach((q, i) => { const w = CC.clamp(q.gap * q.s * 0.9, 0.3, 1.5), mine = CC.me && q.p.id === CC.me.id; put(q.x, q.z, w, 0.28 + 0.2 * Math.abs(Math.sin(T * 14 + i * 1.7)), 0.22, Math.atan2(q.dx, q.dz), q.bass ? (mine ? PALE : GOLD) : mine ? BLUE : DEEP); });

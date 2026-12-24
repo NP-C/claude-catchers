@@ -2,7 +2,7 @@
 window.CC = window.CC || {};
 (() => {
   const CC = window.CC, o3 = new THREE.Object3D(), cracks = [], patches = [], spikes = [], later = [];
-  const MAXP = 260, MAXS = 220, NORMAL = 14, FLOAT = 6;
+  const MAXP = 1200, MAXS = 1200, NORMAL = 14, FLOAT = 6;
   let discs = null, cones = null, look = 0, zero = 0;
   const react = (o, k, t, c) => CC.foam.react(o, k, t, c);
   const rnd = (x, z, n) => { const v = Math.sin(x * 127.1 + z * 311.7 + n * 74.7) * 43758.5; return v - Math.floor(v); }; // the same on both screens
@@ -63,7 +63,7 @@ window.CC = window.CC || {};
     }
   }
   CC.bus.on('fissure', e => {
-    const k = { x: e.x, z: e.z, dx: e.dx, dz: e.dz, w: e.width, n: cracks.length }; if (cracks.length >= 240) cracks.shift(); cracks.push(k);
+    const k = { x: e.x, z: e.z, dx: e.dx, dz: e.dz, w: e.width, n: cracks.length }; if (cracks.length >= 1000) cracks.shift(); cracks.push(k);
     if (patches.some(p => Math.hypot(p.x - e.x, p.z - e.z) < p.r + 1)) later.push({ t: 0.45, fn: () => { react(e.owner, 'valley', 'Ice valley! Slide through it', '#7fcdf0'); freezeCrack(k, e.owner, new Set()); } }); // opened through ice: it freezes as it goes
   });
   // 0 no ice, 1 icy ground, 2 a frozen ravine

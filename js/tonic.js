@@ -2,12 +2,12 @@
 window.CC = window.CC || {};
 (() => {
   'use strict';
-  const CC = window.CC, { DO, D, act, delayed, snd } = CC.weapons.kit, LAST = 12, KEEP = 45, MOST = 14, DEEPEST = 3, TOP = 8;
+  const CC = window.CC, { DO, D, act, delayed, snd } = CC.weapons.kit, LAST = 12, KEEP = 900, MOST = 120, DEEPEST = 60;
   let flasks = [], mesh = null; const o3 = new THREE.Object3D(), v = new THREE.Vector3(), w = new THREE.Vector3();
-  // Overclock is 4x speed for half damage. Each potion is 2x speed for half damage. Never more than 8x in all, or the attacks would not fit between two frames
-  const sips = p => Math.min(p.boost > 0 ? 1 : DEEPEST, p.tonics ? p.tonics.length : 0);
-  CC.haste = p => Math.min(TOP, (p.boost > 0 ? 4 : 1) * Math.pow(2, sips(p)));
-  CC.punch = p => (p.boost > 0 ? 0.5 : 1) * Math.pow(0.5, sips(p));
+  // Overclock is 4x speed for half damage. Each potion is 2x speed for half damage, on top of everything else. The only ceiling is one shot every frame (60 a second); damage follows the speed really reached, so another potion never makes you weaker
+  const sips = p => p.tonics ? p.tonics.length : 0;
+  CC.haste = p => { const h = (p.boost > 0 ? 4 : 1) * Math.pow(2, sips(p)), c = CC.crabById[CC.crabOf(p)], cd = c && c.primary.cooldown; return cd ? Math.max(1, Math.min(h, Math.round(cd * 60))) : h; };
+  CC.punch = p => (p.boost > 0 ? 2 : 1) / CC.haste(p);
   CC.thrift = p => Math.pow(2, sips(p)); // a potion also makes each attack cheaper and energy come back faster
   DO.tick = (p, m) => {
     const s = CC.bodies.spawn({ shape: 'sphere', size: 0.2, pos: v.fromArray(m.o), vel: w.fromArray(m.d).multiplyScalar(19), mat: 'stone', life: 4, owner: p.id, tag: 'tick' }); if (!s) return; s.hidden = true; flasks.push({ s, t: 0 }); snd('throw', m.o[0], m.o[1], m.o[2], 0.6, 1.5);
@@ -43,8 +43,8 @@ window.CC = window.CC || {};
   }
   const lin = c => new THREE.Color(c).convertSRGBToLinear(), PINK = lin('#ff7fae'), HOT = lin('#ffd1e2'), CORK = lin('#a8714a'), GOLD = lin('#ffe08a');
   function sync() {
-    if (!CC.scene || !mesh && !flasks.length) return; if (!mesh) { mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 200); mesh.frustumCulled = false; mesh.setColorAt(0, PINK); CC.scene.add(mesh); }
-    let n = 0; const T = CC.time, put = (x, y, z, a, b, r, c) => { if (n >= 200) return; o3.position.set(x, y, z); o3.rotation.set(0, r, 0); o3.scale.set(a, b, a); o3.updateMatrix(); mesh.setMatrixAt(n, o3.matrix); mesh.setColorAt(n++, c); };
+    if (!CC.scene || !mesh && !flasks.length) return; if (!mesh) { mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 1000); mesh.frustumCulled = false; mesh.setColorAt(0, PINK); CC.scene.add(mesh); }
+    let n = 0; const T = CC.time, put = (x, y, z, a, b, r, c) => { if (n >= 1000) return; o3.position.set(x, y, z); o3.rotation.set(0, r, 0); o3.scale.set(a, b, a); o3.updateMatrix(); mesh.setMatrixAt(n, o3.matrix); mesh.setColorAt(n++, c); };
     for (const f of flasks) { const x = f.s ? f.s.pos.x : f.x, z = f.s ? f.s.pos.z : f.z, y = f.s ? f.s.pos.y - 0.2 : CC.world.surface(x, z) + 0.25 + Math.sin(T * 3 + x) * 0.08, r = T * (f.s ? 9 : 1.4) + x; put(x, y + 0.2, z, 0.5, 0.4, r, PINK); put(x, y + 0.24, z, 0.34, 0.42, r + 0.785, HOT); put(x, y + 0.5, z, 0.2, 0.22, r, HOT); put(x, y + 0.65, z, 0.24, 0.12, r, CORK); if (!f.s) for (let i = 0; i < 4; i++) { const a = i * 1.571 + T * 1.2; put(x + Math.cos(a) * 0.75, CC.world.surface(x, z) + 0.08, z + Math.sin(a) * 0.75, 0.16, 0.08, a, GOLD); } }
     mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
   }

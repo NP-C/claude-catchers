@@ -6,7 +6,7 @@ window.CC = window.CC || {};
 
   CC.spawns = [{ x: 0, z: 25, yaw: 0 }, { x: 0, z: -25, yaw: Math.PI }];
 
-  var MAX_BODIES = 460, MAX_BLOCKS = 520, VMAX = 80, WMAX = 30;
+  var MAX_BODIES = 900, MAX_BLOCKS = 2600, VMAX = 80, WMAX = 30;
   var ITER = 10, POS_ITER = 4, SLOP = 0.01, MARGIN = 0.004, BLOCK_SIZE = 1.5;
   var STEP_DT = 1 / 60;
 

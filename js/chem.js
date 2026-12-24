@@ -1,7 +1,7 @@
 // Alka's chemistry set: eight vials, each a cheap copy of another crab's trick. A vial that lands in a puddle of another chemical reacts with it.
 window.CC = window.CC || {};
 (() => {
-  const CC = window.CC, { DO, act, D, delayed, snd, conduct } = CC.weapons.kit, MIX = 2.9, LAST = 22, MOST = 24, o3 = new THREE.Object3D();
+  const CC = window.CC, { DO, act, D, delayed, snd, conduct } = CC.weapons.kit, MIX = 2.9, LAST = 900, MOST = 150, o3 = new THREE.Object3D();
   const KINDS = [['Nitro', '#c8ff6a'], ['Sodium', '#f4f0e6'], ['Brine', '#4aa8f0'], ['Thermite', '#ff6a2a'], ['Liquid nitrogen', '#a8ecff'], ['Acid', '#58d64a'], ['Battery fluid', '#ffd84a'], ['Helium', '#ff9ad8']];
   let puddles = [], fly = [], mesh = null;
   const V = (x, y, z) => new THREE.Vector3(x, y, z), id = p => p.id, W = () => CC.world;
