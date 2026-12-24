@@ -238,8 +238,6 @@ window.CC = window.CC || {};
         else if (o && o.half) CC.bodies.hitBlock(o, 45 + h.dmg * 3, b.fromArray(m.d), p.id);
       };
     },
-    potion(p) { CC.human.throwPotion(p); },
-    guard(p, m) { CC.human.raise(p, m); },
     pick(p, m) { // a trainer with no crabs left scoops one up off the ground
       const w = CC.wild.find(k => k.key === m.key && k.alive); if (!w) return;
       w.alive = false; CC.scene.remove(w.mesh); const y = CC.world.surface(w.x, w.z) + 0.4, def = CC.crabById[w.id];
@@ -297,7 +295,7 @@ window.CC = window.CC || {};
     CC.fx.flashLight(end.x, end.y, end.z, 0x8fb4ff, 3, 0.12);
     CC.fx.sparks(end.x, end.y, end.z, 8, 0xbfd8ff);
     CC.foam.light(end.x, end.y, end.z, 0.6, p.id);
-    let zapped = false;
+    CC.pals.cook(p, o, dr, o.distanceTo(end)); let zapped = false;
     const zap = (pl, dmg) => { zapped = true; CC.damage(pl, dmg * (1 + 0.25 * pl.wet), { owner: p.id, kind: 'electric', x: o.x, y: o.y, z: o.z }); if (!pl.isRemote) pl.shock = Math.max(pl.shock, 0.5 + pl.wet * 0.5); };
     if (hit.kind === 'player') zap(hit.player, D('volt', 0));
     if (hit.kind === 'water') CC.world.electrify(end.x, end.z, 2.6, p.id);
@@ -319,7 +317,7 @@ window.CC = window.CC || {};
         if (wet < 6 && CC.world.waterDepth(at.x, at.z) > 0.06 && at.y < CC.world.surface(at.x, at.z) + 0.8) { wet++; CC.world.electrify(at.x, at.z, 2.6, p.id); }
       }
     }
-    if (!lit.length) return;
+    if (!lit.length) return; for (const at of lit) CC.pals.fry(at.x, at.z, 1.8, p.id, true);
     if (lit.length > 5) { snd('thunder', from.x, from.y, from.z, Math.min(0.8, 0.2 + lit.length * 0.02), 1.6); CC.fx.flashLight(from.x, from.y + 2, from.z, 0x8fb4ff, 6, 0.2); }
     for (const f of CC.marks(p)) {
       if (!f.alive || f.hp <= 0) continue;
@@ -352,7 +350,7 @@ window.CC = window.CC || {};
       const r = Math.hypot(p.pos.x - x, p.pos.y + 0.5 - y, p.pos.z - z);
       if (r < 3.6) { CC.damage(p, D('volt', 1) * Math.min(1, 1.35 - r / 3.6) * (1 + p.wet * 0.25), { owner: s.p.id, kind: 'electric', x, y, z }); if (!p.isRemote) p.shock = Math.max(p.shock, 1); }
     }
-    igniteGas(x, y, z, 5, s.p.id);
+    igniteGas(x, y, z, 5, s.p.id); CC.pals.fry(x, z, 4.5, s.p.id);
     conduct(s.p, new THREE.Vector3(x, y, z), D('volt', 0), [], 5);
   }
 
@@ -426,8 +424,6 @@ window.CC = window.CC || {};
       const T = TYPES[id];
       if (I.fire && T[0]) tryOne(p, T[0], def.primary, cd, 0);
       if (I.alt && T[1]) tryOne(p, T[1], def.alt, cd, 1);
-      if (I.guard) { I.guard = false; CC.human.guard(p); }
-      if (I.heal) { I.heal = false; CC.human.potion(p); }
       if (I.net) { I.net = false; throwNet(p); }
     }
     const held = k => I[k] && (p.isRemote || spend(p, def[k === 'fire' ? 'primary' : 'alt'].cost * dt));
@@ -626,37 +622,62 @@ window.CC = window.CC || {};
     else if (p.scrapT > 0.22) { p.scrapT = 0; const x = p.pos.x + dir.x * 2.4 + (Math.random() - 0.5) * 2, z = p.pos.z + dir.z * 2.4 + (Math.random() - 0.5) * 2; act(p, 'scrap', { o: [+x.toFixed(2), +(CC.world.height(x, z) + 0.3).toFixed(2), +z.toFixed(2)], d: [0, 1, 0] }); }
   }
 
-  // ---- wild crabs: they walk a path set by the seed, so both screens agree
+  // ---- wild crabs: they live along the edge and run from everyone. They sprint for a few seconds, then tire, and slow down when boxed in.
+  // Online, both screens run this and the guest's crabs are eased towards the host's (net.js).
   let nextWild = 0, wildN = 0, wrand = () => 0.5;
   CC.wild = [];
+  const RUN = CC.RUN = { fear: 9, fast: 8.4, slow: 4.6, wind: 5, rest: 5, boxed: 0.6 }; // metres, metres a second, seconds
+  const small = () => CC.ARENA < 18;
+  function free(x, z, from) { // can a wild crab stand here (and step there from height `from`)?
+    if (!CC.inside(x, z, 1.4) || CC.world.waterDepth(x, z) > (CC.map === 'hell' ? 0.02 : 0.5)) return false;
+    if (from != null && Math.abs(CC.world.surface(x, z) - from) > 0.9) return false;
+    return !CC.bodies.blocks.some(k => k.alive && Math.abs(k.x - x) < k.half + 0.45 && Math.abs(k.z - z) < k.half + 0.45);
+  }
+  const near = (x, z) => { let d = 1e9; for (const p of CC.players) { if (p.human && p.human.alive) d = Math.min(d, Math.hypot(p.human.pos.x - x, p.human.pos.z - z)); if (p.alive && p.hp > 0 && !p.out) d = Math.min(d, Math.hypot(p.pos.x - x, p.pos.z - z) + 1.5); } return d; };
+  const rim = band => { // a random spot in the outer few metres
+    const a = Math.random() * 6.283, x = Math.cos(a), z = Math.sin(a), r = (CC.ARENA - 1.8 - Math.random() * band) / (CC.map === 'island' ? Math.max(Math.abs(x), Math.abs(z)) : 1); return [x * r, z * r];
+  };
   function addWild() {
-    const mirror = wildN % 2; let x = 0, z = 0;
-    for (let i = 0; i < 30; i++) {
-      x = (wrand() * 2 - 1) * CC.ARENA * 0.7; z = (wrand() * 2 - 1) * CC.ARENA * 0.48;
-      if (!CC.bodies.blocks.some(k => k.alive && Math.hypot(k.x - x, k.z - z) < 3.4) && (CC.map !== 'hell' || CC.world.waterDepth(x, z) < 0.01 && CC.inside(x, z, 2))) break;
-    }
-    if (mirror) { x = -x; z = -z; }
-    const id = CC.CRABS[Math.floor(wrand() * CC.CRABS.length)].id, m = CC.crabs.make(id, 0.62);
-    m.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    CC.scene.add(m);
-    CC.wild.push({ id, key: ++wildN, hx: x, hz: z, ph: wrand() * 6.28, sp: 0.5 + wrand() * 0.5, x, z, yaw: 0, alive: true, mesh: m, born: CC.weapons.clock });
+    const id = CC.CRABS[Math.floor(wrand() * CC.CRABS.length)].id; let x = 0, z = 0, bs = -1e9; // only the kind comes from the seed: where depends on who is standing where
+    for (let i = 0; i < 40; i++) { const [px, pz] = rim(3); if (!free(px, pz)) continue; let s = Math.min(near(px, pz), 24); for (const o of CC.wild) if (o.alive) s = Math.min(s, Math.hypot(o.x - px, o.z - pz) * 1.3); if (s > bs) { bs = s; x = px; z = pz; } }
+    const m = CC.crabs.make(id, 0.62); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); CC.scene.add(m);
+    CC.wild.push({ id, key: ++wildN, x, z, tx: x, tz: z, dx: 0, dz: 0, wind: RUN.wind, think: 0, wait: 1, ph: Math.random() * 6.28, yaw: 0, alive: true, mesh: m, born: CC.weapons.clock });
     CC.fx.dust(x, CC.world.surface(x, z) + 0.2, z, 6, 0xf2d3a0);
   }
+  function roam(w, dt) {
+    const y = CC.world.surface(w.x, w.z), d = near(w.x, w.z); w.think -= dt; w.scared = d < RUN.fear || w.scared && d < RUN.fear + 4;
+    if (w.scared && w.think <= 0) {
+      w.think = 0.12; let bs = -1e9, bx = 0, bz = 0;
+      for (const strict of [true, false]) { // strict: keep off steps and cracks unless there is no other way out
+        for (let i = 0; i < 16; i++) {
+          const a = i * 0.3927, x = Math.cos(a), z = Math.sin(a); if (!free(w.x + x * 0.7, w.z + z * 0.7, strict ? y : null)) continue;
+          const far = free(w.x + x * 2.6, w.z + z * 2.6), s = near(w.x + x * 2.6, w.z + z * 2.6) + (x * w.dx + z * w.dz) * 0.7 - (far ? 0 : 2.2); if (s > bs) { bs = s; bx = x; bz = z; }
+        }
+        if (bs > -1e9) break;
+      }
+      w.dx = bx; w.dz = bz; w.boxed = near(w.x + bx * 2.6, w.z + bz * 2.6) < d - 0.2; // every way out leads back past someone
+    } else if (!w.scared) { // potter along the edge
+      if ((w.wait -= dt) < 0) { w.wait = 2 + Math.random() * 4; for (let i = 0; i < 12; i++) { const [x, z] = rim(3); if (Math.hypot(x - w.x, z - w.z) < 12 && free(x, z)) { w.tx = x; w.tz = z; break; } } }
+      const x = w.tx - w.x, z = w.tz - w.z, l = Math.hypot(x, z); w.dx = l > 0.4 ? x / l : 0; w.dz = l > 0.4 ? z / l : 0;
+    }
+    const boss = CC.mode === 'boss', tired = w.wind <= (boss ? RUN.wind * 0.7 : 0) || w.tired; w.tired = tired && w.wind < RUN.wind * (boss ? 0.95 : 0.6);
+    w.wind = w.scared && !tired ? w.wind - dt : Math.min(RUN.wind, w.wind + dt * RUN.wind / RUN.rest);
+    const sp = !w.scared ? 1.5 : (tired ? boss ? 3 : RUN.slow : RUN.fast) * (w.boxed ? RUN.boxed : 1), ox = w.x, oz = w.z, nx = w.x + w.dx * sp * dt, nz = w.z + w.dz * sp * dt;
+    if (free(nx, nz) || !free(w.x, w.z)) { w.x = nx; w.z = nz; } else if (free(nx, w.z)) w.x = nx; else if (free(w.x, nz)) w.z = nz; else w.wait = 0;
+    CC.keepIn(w, 1.4);
+    if (w.nx != null) { const ex = w.nx - w.x, ez = w.nz - w.z, k = Math.hypot(ex, ez) > 5 ? 1 : Math.min(1, dt * 4); w.x += ex * k; w.z += ez * k; } // the host's version
+    const vx = w.x - ox, vz = w.z - oz; w.speed = Math.min(2, Math.hypot(vx, vz) / dt / 1.6);
+    if (w.speed > 0.1) { const e = Math.atan2(-vx, -vz) + Math.PI / 2 - w.yaw; w.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * Math.min(1, dt * 9); }
+    if (w.scared && tired && Math.random() < dt * 5) CC.fx.dust(w.x, y + 0.5, w.z, 1, 0xcfe6f5); // panting
+  }
   function stepWild(dt) {
-    if (CC.weapons.clock >= nextWild && CC.wild.filter(w => w.alive).length < (CC.map === 'grove' ? 4 : 6)) { addWild(); nextWild = CC.weapons.clock + (wildN < (CC.map === 'grove' ? 2 : 4) ? 0 : 6); }
+    if (CC.weapons.clock >= nextWild && CC.wild.filter(w => w.alive).length < (small() ? 3 : 4)) { addWild(); nextWild = CC.weapons.clock + (wildN < (small() ? 2 : 4) ? 0 : CC.mode === 'boss' ? 4 : 8); }
     for (const p of CC.players) {
       const h = p.human; if (!p.out || p.isRemote || !h || !h.alive || CC.state !== 'play' && CC.state !== 'menu') continue;
-      const w = CC.wild.find(k => k.alive && Math.hypot(k.x - h.pos.x, k.z - h.pos.z) < 2);
+      const w = CC.wild.find(k => k.alive && Math.hypot(k.x - h.pos.x, k.z - h.pos.z) < 1.6);
       if (w) act(p, 'pick', { o: arr(h.pos), d: [0, 0, 1], key: w.key });
     }
-    for (const w of CC.wild) {
-      if (!w.alive) continue;
-      const t = (CC.weapons.clock - w.born) * w.sp + w.ph, u = t + Math.sin(t * 1.7) * 0.5;
-      const nx = w.hx + Math.sin(u) * 2.3, nz = w.hz + Math.sin(u * 0.73 + 1) * 1.8;
-      const vx = nx - w.x, vz = nz - w.z; w.x = nx; w.z = nz;
-      w.speed = Math.min(1, Math.hypot(vx, vz) / dt / 1.6);
-      if (w.speed > 0.05) { let y = Math.atan2(-vx, -vz) + Math.PI / 2, e = y - w.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); w.yaw += e * Math.min(1, dt * 5); }
-    }
+    for (const w of CC.wild) if (w.alive) roam(w, dt);
   }
   function aimed(p, range) { // the wild crab under your aim
     CC.eye(p, eye); CC.aim(p, dir); let best = null, bd = 0.955;

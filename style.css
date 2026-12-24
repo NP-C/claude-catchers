@@ -244,7 +244,7 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
 #rival-name{font-size:14px}
 .bar.tr b{background:var(--sand)}
 #aid{font-weight:800;font-size:14px;max-width:230px;text-align:right;margin-left:auto}
-#t-heal{right:104px;bottom:208px}#t-order{right:28px;bottom:254px;font-size:13px}
+
 @media (pointer:coarse){#aid{display:none}}
 @media (max-width:760px){#aid{max-width:150px}}
 @media (pointer:coarse) and (max-width:520px){
@@ -252,11 +252,11 @@ select{float:right;background:var(--foam);color:var(--ink);border:0;border-radiu
   .meter{margin-top:3px}.meter strong{font-size:22px}
 }
 @media (pointer:coarse) and (max-height:480px){
-  #t-heal{right:176px;bottom:64px}#t-order{right:172px;bottom:136px}
+  
 }
 
-#t-grab{right:180px;bottom:208px}#t-guard{right:104px;bottom:280px}
-@media (orientation:landscape) and (max-height:500px){#t-grab{right:244px;bottom:64px}#t-guard{right:244px;bottom:136px}}
+#t-grab{right:104px;bottom:208px}
+@media (orientation:landscape) and (max-height:500px){#t-grab{right:176px;bottom:64px}}
 
 /* ---- Claude look for every menu ---- */
 #screen-title,.scrim{--ink:#141413;--foam:#faf9f5;--sand:#e3a68d;--coral:#d97757;--display:"Source Serif 4",Georgia,"Times New Roman",serif;color:var(--foam);background:#1a1a19}

@@ -24,7 +24,7 @@ window.CC = window.CC || {};
     if (h && Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z) > CC.SWAP.near) return 'Get next to your trainer to swap';
     return '';
   };
-  CC.blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, fire: false, alt: false, net: false, grab: false, guard: false, swap: -1 });
+  CC.blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, fire: false, alt: false, net: false, grab: false, swap: -1 });
 
   CC.eye = (p, out) => { out.x = p.pos.x; out.y = p.pos.y + CC.EYE; out.z = p.pos.z; return out; };
   CC.aim = (p, out) => {
@@ -77,26 +77,24 @@ window.CC = window.CC || {};
   }
 
   // The victim's own screen decides its health; hits on a remote player only show a marker here.
+  CC.BOSSHIT = 0.4; // share of a boss's damage that reaches a trainer, now that nothing heals them
   CC.damage = (p, amount, src) => {
     if (!p || !p.alive || CC.state !== 'play' && CC.state !== 'menu' || !(amount > 0)) return;
     const owner = src && src.owner != null ? src.owner : null;
     const ownerId = owner && typeof owner === 'object' ? owner.id : owner;
     const own = p.isHuman && ownerId === p.side; // your attacks do everything to your own trainer that they do to the rival's, at half damage
-    if (own && src.kind === 'fire' && p.guard && p.guard.id === 'ember') return; // except their own ring of fire
     if (p.down > 0 || p.safe > 0 || p.hp <= 0) return;
     if (src.debris) { // flying scrap shares one budget, so a pile is not a one-shot
       amount = Math.min(amount, (src.flung ? 26 : 14) - p.debris); if (amount <= 0) return; p.debris += amount;
     }
     if (src.foam) { amount = Math.min(amount * 0.8, 20 - (p.foamHit || 0)); if (amount <= 0) return; p.foamHit = (p.foamHit || 0) + amount; } // a chain of foam blasts shares one budget
-    const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? 0.7 : 1); // a trainer running beside you should be able to last
+    const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? CC.BOSSHIT : 1); // a trainer running beside you should be able to last
     const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
     amount *= eff;
     if (p.isHuman) {
       if (own) amount *= 0.5;
-      if (p.owner.open > 0) amount *= 2;
+      if (p.owner.open > 0 && !(p.owner.out && from && from.boss)) amount *= 2; // chasing a new crab with a boss about is hard enough
       if (p.watched && !own) amount *= 0.7; // your crab is right there
-      const g = p.guard;
-      if (g && g.hp > 0) { const k = atk ? CC.effect(atk, g.id) : 1, take = Math.min(amount, g.hp / k); if (!p.isRemote) g.hp -= take * k; amount -= take; g.flash = 1; if (amount < 0.01) return; }
     }
     if (p.boss) { if (ownerId === p.id || src.kind === 'fall') return; amount = CC.boss.struck(p, amount); }
     if (ownerId === p.id && src.kind !== 'fall') amount *= src.chem ? 0.9 : 0.5; // chemistry does not care who made it
@@ -133,7 +131,7 @@ window.CC = window.CC || {};
 
   // Cold slows; cold on wet freezes solid for a moment
   CC.freeze = (p, secs) => {
-    if (p.isRemote || p.safe > 0 || (p.guard && p.guard.hp > 0)) return;
+    if (p.isRemote || p.safe > 0) return;
     if (p.boss) { p.chill = Math.max(p.chill || 0, secs * 0.6); return; }
     if (p.wet > 0.35 && !(p.iceCd > CC.time)) { p.iceCd = CC.time + 5; p.stag = 1.3; p.stagCd = 3; p.wet = 0; p.vel.x = p.vel.z = 0; CC.fx.dust(p.pos.x, p.pos.y + 0.7, p.pos.z, 18, 0xdff6ff); CC.audio.play('glass', { x: p.pos.x, y: p.pos.y, z: p.pos.z, rate: 0.6 }); if (p === CC.me) CC.ui.toast('Frozen solid!', '#7fcdf0'); }
     p.chill = Math.max(p.chill || 0, secs); p.burn = 0;

@@ -17,12 +17,32 @@
   }
   const tinyMat = () => CC.rim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 0.7);
   const army = p => minis.reduce((n, m) => n + (m.p === p ? 1 : 0), 0); let size = [0, 0];
-  function add(m) { if (m.p && army(m.p) >= CC.NIBBLE.max) minis.splice(minis.findIndex(q => q.p === m.p), 1); if (minis.length >= MAX) return null; m = Object.assign({ y: CC.world.surface(m.x, m.z), vx: 0, vy: 0, vz: 0, yaw: rnd(0, 6.28), s: rnd(0.8, 1.15), c: TINTS[Math.floor(Math.random() * TINTS.length)], life: 1e9, air: false, burn: 0, wait: rnd(0, 3), tx: m.x, tz: m.z, cd: rnd(0, 0.5), ph: rnd(0, 6), walk: 0 }, m); minis.push(m); return m; }
+  function add(m) { if (m.p && army(m.p) >= CC.NIBBLE.max) minis.splice(minis.findIndex(q => q.p === m.p), 1); if (minis.length >= MAX) return null; m = Object.assign({ y: CC.world.surface(m.x, m.z), vx: 0, vy: 0, vz: 0, yaw: rnd(0, 6.28), s: rnd(0.8, 1.15), c: TINTS[Math.floor(Math.random() * TINTS.length)], life: 1e9, air: false, burn: 0, wait: rnd(0, 3), tx: m.x, tz: m.z, cd: rnd(0, 0.5), hp: CC.NIBBLE.hp, ph: rnd(0, 6), walk: 0 }, m); minis.push(m); return m; }
   const hot = (x, z) => CC.world.fireAt(x, z) > 0.2 || CC.map === 'hell' && CC.world.waterDepth(x, z) > 0.04;
-  function launch(x, y, z, r, k, skip) {
-    for (const m of minis) { if (skip != null && m.p && m.p.id === skip) continue; const dx = m.x - x, dz = m.z - z, l = Math.hypot(dx, m.y - y, dz); if (l > r) continue; const f = (1.2 - l / r) * k, h = Math.hypot(dx, dz) || 1; m.vx += dx / h * f; m.vz += dz / h * f; m.vy = Math.max(m.vy, 3 + f * 0.8); m.air = true; m.spin = rnd(-9, 9); if (m.p) m.stun = 5; }
+  // Only the fighting ones can die. Your own take half damage from you, like everything else on your side.
+  function hurt(m, dmg, by) {
+    if (!m.p || m.hp <= 0) return; m.hp -= m.p.id === by ? dmg * 0.5 : dmg; if (m.hp > 0) return;
+    m.life = 0; CC.fx.sparks(m.x, m.y + 0.3, m.z, 4, 0xffb090); if (Math.random() < 0.3) snd('thud', m.x, m.y, m.z, 0.3, 2.6);
   }
-  const boom = CC.explode; CC.explode = e => { boom(e); launch(e.x, e.y, e.z, e.radius * 1.5, 9); };
+  const zapLine = (f, t) => CC.fx.bolt(f, t, { color: 0x9fc4ff, width: 0.07, life: 0.18, branches: 1 });
+  function cook(p, from, d, len) { // lightning: along the aim, else whatever is close in front, then Clawd to Clawd
+    const L = minis.filter(m => m.p && m.p !== p && m.hp > 0); let best = null, bs = 1e9;
+    for (const m of L) { const x = m.x - from.x, y = m.y + 0.3 - from.y, z = m.z - from.z, t = x * d.x + y * d.y + z * d.z, l = Math.hypot(x, y, z), off = Math.sqrt(Math.max(0, l * l - t * t)); if (t < -1 || !(off < 0.9 && t < len + 1 || l < 6)) continue; const s = off < 0.9 ? t : l + 10; if (s < bs) { bs = s; best = m; } }
+    let at = p.muzzle.clone();
+    for (let n = 0; best && n < 5; n++) { const to = new THREE.Vector3(best.x, best.y + 0.3, best.z); zapLine(at, to); hurt(best, 9, p.id); L.splice(L.indexOf(best), 1); at = to; best = null; bs = 4; for (const m of L) { const l = Math.hypot(m.x - at.x, m.y + 0.3 - at.y, m.z - at.z); if (l < bs) { bs = l; best = m; } } }
+  }
+  function fry(x, z, r, by, spare) { for (const m of minis) if (m.p && !(spare && m.p.id === by) && Math.hypot(m.x - x, m.z - z) < r) hurt(m, 9, by); }
+  // Online, the player being bitten keeps the count. If the two screens still disagree after a moment, put it right.
+  let offT = null;
+  function match(p, n) {
+    const have = army(p); if (have === n) { offT = null; return; } if (offT == null) offT = CC.time; if (CC.time - offT < 1.5) return; offT = null;
+    if (have > n) { let k = have - n; for (const m of minis) if (k > 0 && m.p === p) { m.life = 0; k--; } }
+    else { const f = CC.players[1 - p.id]; for (let i = have; i < n; i++) add({ x: f.pos.x + rnd(-3, 3), z: f.pos.z + rnd(-3, 3), p }); }
+  }
+  function launch(x, y, z, r, k, skip, dmg, by) {
+    for (const m of minis) { if (skip != null && m.p && m.p.id === skip) continue; const dx = m.x - x, dz = m.z - z, l = Math.hypot(dx, m.y - y, dz); if (l > r) continue; const f = (1.2 - l / r) * k, h = Math.hypot(dx, dz) || 1; m.vx += dx / h * f; m.vz += dz / h * f; m.vy = Math.max(m.vy, 3 + f * 0.8); m.air = true; m.spin = rnd(-9, 9); if (m.p) { m.stun = 5; if (dmg) hurt(m, dmg * (1 - l / r), by); } }
+  }
+  const boom = CC.explode; CC.explode = e => { boom(e); launch(e.x, e.y, e.z, e.radius * 1.5, 9, null, e.dmg > 0 ? 2.3 : 0, e.owner && typeof e.owner === 'object' ? e.owner.id : e.owner); };
   CC.bus.on('faint', () => { cheer = 2.2; });
 
   function people() { // the ones that live here, and three that follow each trainer about
@@ -35,8 +55,9 @@
   function stepMini(m, dt) {
     const W = CC.world; m.life -= dt; m.cd -= dt; m.stun = Math.max(0, (m.stun || 0) - dt); m.wasLit = Math.max(0, (m.wasLit || 0) - dt); let sp = 0, dx = 0, dz = 0;
     const foe = m.p && CC.players[1 - m.p.id]; // jets, flames and gusts drive them back for a while
-    if (foe && (foe.gusting || foe.jetting || foe.flaming)) { const x = m.x - foe.pos.x, z = m.z - foe.pos.z, l = Math.hypot(x, z) || 1; if (l < 9 && (-Math.sin(foe.yaw) * x - Math.cos(foe.yaw) * z) / l > 0.85) { m.vx = x / l * 9; m.vz = z / l * 9; m.vy = 4; m.air = true; m.spin = 8; m.stun = 4; } }
-    for (const t of K.twisters) { const x = m.x - t.x, z = m.z - t.z, l = Math.hypot(x, z) || 1; if (l > 3 || m.y > 6) continue; m.air = true; m.spin = 9; m.vy += 30 * dt; m.vx += (-z / l * 30 - x / l * 16) * dt; m.vz += (x / l * 30 - z / l * 16) * dt; }
+    if (foe && (foe.gusting || foe.jetting || foe.flaming)) { const x = m.x - foe.pos.x, z = m.z - foe.pos.z, l = Math.hypot(x, z) || 1; if (l < 9 && (-Math.sin(foe.yaw) * x - Math.cos(foe.yaw) * z) / l > 0.85) { m.vx = x / l * 9; m.vz = z / l * 9; m.vy = 4; m.air = true; m.spin = 8; m.stun = 4; if (foe.flaming) m.toast = 0.3; } }
+    if (m.toast > 0) { m.toast -= dt; hurt(m, 6 * dt, foe && foe.id); if (Math.random() < 0.3) CC.fx.flame(v.set(m.x, m.y + 0.4, m.z), w.set(0, 2, 0), 0.35); }
+    for (const t of K.twisters) { const x = m.x - t.x, z = m.z - t.z, l = Math.hypot(x, z) || 1; if (l > (t.fire > 0.1 ? 4.5 : 3) || m.y > 6) continue; if (t.fire > 0.1) hurt(m, 6 * dt, t.p.id); m.air = true; m.spin = 9; m.vy += 30 * dt; m.vx += (-z / l * 30 - x / l * 16) * dt; m.vz += (x / l * 30 - z / l * 16) * dt; }
     if (m.air) { m.vy -= CC.G * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.roll = (m.roll || 0) + m.spin * dt; }
     else {
       if (m.stun > 0) m.vx = m.vz = 0; // dazed
@@ -71,7 +92,7 @@
     const wet = W.waterDepth(m.x, m.z) > 0.05;
     if (m.burn > 0) { m.burn = wet && CC.map !== 'hell' ? 0 : Math.max(0, m.burn - dt); m.wasLit = 12; if (Math.random() < 0.35) CC.fx.flame(v.set(m.x, m.y + 0.4, m.z), w.set(0, 2, 0), 0.3); if (m.p && Math.random() < dt * 2.5) W.addFire(m.x, m.z, 0.5, 2.5, m.p.id); }
     else if (m.y < g + 0.4 && !(m.p && m.wasLit > 0) && hot(m.x, m.z)) { m.burn = m.p ? 6 : 2; if (m.p) { CC.foam.react(m.p.id, 'clawds', 'Flaming Clawds!', '#ff5a2c'); } }
-    if (m.p && wet && !m.stun && W.chargeAt(m.x, m.z) > 0.1) { m.stun = 5; m.vy = 5; m.air = true; m.spin = 9; }
+    if (m.p && wet && !m.stun && W.chargeAt(m.x, m.z) > 0.1) hurt(m, 9, null);
     if (m.life <= 0) { CC.fx.dust(m.x, m.y + 0.3, m.z, 4, 0xf0bca6); return true; }
     return false;
   }
@@ -102,7 +123,7 @@
         const h = trace(at, v.clone(), l + 0.5, p, 0.15); if (h.kind !== 'player' || h.player !== q) continue;
         CC.damage(q, D('sonnet', 0) * CC.clamp(1.25 - l / 22, 0.6, 1.1), { owner: p.id, kind: 'sound', x: m.o[0], y: m.o[1], z: m.o[2] }); shove(q, m.d, q.isHuman ? 2 : 5, 1);
       }
-      const x = m.o[0] + m.d[0] * 5, y = m.o[1] + m.d[1] * 5, z = m.o[2] + m.d[2] * 5; launch(x, y, z, 3.5, 5, p.id); CC.combos.shatter(x, z, 2.4); CC.world.douse(x, z, 1.4); CC.env.by(p.id); CC.bodies.blast(x, y, z, 3.2, 70); CC.env.by(null);
+      const x = m.o[0] + m.d[0] * 5, y = m.o[1] + m.d[1] * 5, z = m.o[2] + m.d[2] * 5; launch(m.o[0] + m.d[0] * 3.5, m.o[1] + m.d[1] * 3.5, m.o[2] + m.d[2] * 3.5, 4, 5, p.id, 4, p.id); CC.combos.shatter(x, z, 2.4); CC.world.douse(x, z, 1.4); CC.env.by(p.id); CC.bodies.blast(x, y, z, 3.2, 70); CC.env.by(null);
     },
     drop(p, m) { const x = m.o[0] - m.d[0] * 1.6, z = m.o[2] - m.d[2] * 1.6, y = CC.world.surface(x, z); drops.push({ p, x, z, y, t: 0, hit: {} }); snd('bigboom', x, y, z, 0.8, 0.55); CC.post.shock(x, y + 0.5, z, 6); CC.env.by(p.id); CC.bodies.blast(x, y - 0.5, z, 8, 170); CC.env.by(null); CC.fx.shake(0.3); },
     leaf(p, m) {
@@ -121,6 +142,7 @@
     p.tick = (p.tick || 0) + dt; const pulse = p.tick > 0.12; if (pulse) p.tick = 0;
     for (; n < 5; n++) {
       h = trace(at, d, n ? 18 : 28, p, 0.12, true); const end = new THREE.Vector3(h.x, h.y, h.z); beams.push({ a: from, b: end, t: 0.05, w: 0.09 });
+      for (const m of minis) if (m.p && m.p !== p) { w.set(m.x, m.y + 0.3, m.z).sub(at); const t = CC.clamp(w.dot(d), 0, at.distanceTo(end)); if (w.addScaledVector(d, -t).length() < 0.5) hurt(m, 8 * dt, p.id); }
       if (h.kind === 'player') { CC.damage(h.player, D('lumen', 0) * dt * (n ? 1.35 : 1), { owner: p.id, kind: 'light', x: from.x, y: from.y, z: from.z }); if (n && pulse) CC.foam.react(p.id, 'mirror', 'Trick shot!', '#ffe48a'); }
       if (!(k = mirror(h))) break;
       const c = k.pos || k; v.set(h.x - c.x, h.y - c.y, h.z - c.z); if (k.shape !== 'sphere') { const X = Math.abs(v.x), Y = Math.abs(v.y), Z = Math.abs(v.z); v.set(X > Y && X > Z ? Math.sign(v.x) : 0, Y >= X && Y > Z ? Math.sign(v.y) : 0, Z >= X && Z >= Y ? Math.sign(v.z) : 0); }
@@ -135,7 +157,11 @@
 
   function step(dt) {
     if (!settled) { settled = true; people(); } cheer = Math.max(0, cheer - dt);
-    size = CC.players.map(army); minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
+    size = CC.players.map(army);
+    if (size[0] + size[1]) for (const b of CC.bodies.list) { // anything thrown or rolling fast bowls them over
+      if (!b.alive || b.vel.lengthSq() < 80) continue; for (const m of minis) if (m.p && m.p.id !== b.owner && Math.abs(m.x - b.pos.x) < 0.65 && Math.abs(m.z - b.pos.z) < 0.65 && Math.abs(m.y + 0.3 - b.pos.y) < 0.8) hurt(m, 2, b.owner);
+    }
+    minis = minis.filter(m => !stepMini(m, dt)); flying = flying.filter(f => f.s.alive && !f.s.done);
     for (const f of flying) if (f.tag === 'leaf') { // leaves ride the air: hardly any drop, and a slight curve towards a rival ahead
       const s = f.s; s.vel.y += CC.G * dt * 0.9; const sp = s.vel.length() || 1;
       for (const q of CC.foes(f.p)) { if (!q.alive || q.hp <= 0) continue; v.set(q.pos.x, q.pos.y + q.height * 0.5, q.pos.z).sub(s.pos); const l = v.length() || 1; if (l > 14 || v.dot(s.vel) / l / sp < 0.93) continue; s.vel.addScaledVector(v, 110 * dt / l).multiplyScalar(sp / (s.vel.length() || 1)); break; }
@@ -145,7 +171,7 @@
       q.t += dt; const r = q.t * 15; for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; CC.world.douse(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 1.2); }
       for (const f of CC.marks(q.p)) { if (!f.alive || f.hp <= 0 || q.hit[f.id]) continue; const dx = f.pos.x - q.x, dz = f.pos.z - q.z, l = Math.hypot(dx, dz) || 1; if (Math.abs(l - r) > 1 || f.pos.y > CC.world.surface(f.pos.x, f.pos.z) + 1) continue; // jump over it
         q.hit[f.id] = 1; CC.damage(f, D('sonnet', 1) * CC.clamp(1.2 - l / 24, 0.6, 1.1), { owner: q.p.id, kind: 'sound', x: q.x, y: q.y, z: q.z }); shove(f, [dx / l, 0, dz / l], f.isHuman ? 2 : 6, f.isHuman ? 1 : 7.5); }
-      if (!q.mid && r > 6) { q.mid = 1; launch(q.x, q.y, q.z, 11, 6, q.p.id); CC.combos.shatter(q.x, q.z, 9); } return r < 12;
+      if (!q.mid && r > 6) { q.mid = 1; launch(q.x, q.y, q.z, 11, 6, q.p.id, 2.3, q.p.id); CC.combos.shatter(q.x, q.z, 9); } return r < 12;
     });
     brambles = brambles.filter(b => {
       b.t += dt; const g = Math.min(1, b.t * 2.2), R = b.R * g, id = b.p.id;
@@ -181,6 +207,6 @@
     for (const b of beams) { if (nG >= glow.max) break; v.copy(b.b).sub(b.a); const l = v.length(); if (l < 0.05) continue; o.position.copy(b.a).addScaledVector(v, 0.5); o.up.set(0, 1, 0); o.lookAt(b.b); const q = b.w * (1 + Math.sin(T * 60) * 0.25); o.scale.set(q, q, l); o.updateMatrix(); glow.setMatrixAt(nG, o.matrix); glow.setColorAt(nG++, lin('#fff6cf')); }
     mini.count = n; glow.count = nG; solid.count = nS; for (const m of [mini, glow, solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  function reset() { minis = []; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
-  CC.pals = { step, sync, reset, beam, tiny, tinyMat, TINTS, lin, count: () => minis.length, army };
+  function reset() { minis = []; offT = null; flying = []; chords = []; drops = []; brambles = []; suns = []; beams = []; settled = false; cheer = 0; }
+  CC.pals = { step, sync, reset, beam, cook, fry, match, tiny, tinyMat, TINTS, lin, count: () => minis.length, army };
 })();

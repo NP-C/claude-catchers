@@ -54,7 +54,7 @@ window.CC = window.CC || {};
     build((Math.random() * 1e6) | 0);
   }
   function build(seed) {
-    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.human.clear();
+    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset();
     for (const p of CC.players) { CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
     if (CC.boss) CC.boss.reset();
     deadT = 0; over = null;
@@ -147,12 +147,10 @@ window.CC = window.CC || {};
     if (!playing() || menuOpen) return;
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (!e.repeat) {
-      if (e.code === 'KeyE') CC.me.input.net = true; if (e.code === 'KeyF') CC.me.input.guard = true;
+      if (e.code === 'KeyE') CC.me.input.net = true;
       const n = /^Digit([1-9])$/.exec(e.code), s = n && CC.hand(CC.me)[n[1] - 1]; if (s >= 0 && n) CC.me.input.swap = s;
       if (e.code === 'KeyQ') CC.me.input.grab = true;
       if (e.code === 'KeyV') fp = !fp;
-      if (e.code === 'KeyR') CC.human.order(CC.me);
-      if (e.code === 'KeyG') CC.me.input.heal = true;
     }
     keys[e.code] = true;
   });
@@ -182,7 +180,7 @@ window.CC = window.CC || {};
       if (T.mx || T.mz) { I.mx = T.mx; I.mz = T.mz; I.sprint = T.mz > 0.9; }
       look(T.dx || 0, T.dy || 0, 0.005); T.dx = T.dy = 0;
       I.fire = I.fire || T.fire; I.alt = I.alt || T.alt; I.jump = I.jump || T.jump;
-      if (T.heal) { I.heal = true; T.heal = false; } if (T.guard) { I.guard = true; T.guard = false; } if (T.order) { CC.human.order(p); T.order = false; }
+     
       if (T.net) { I.net = true; T.net = false; } if (T.grab) { I.grab = true; T.grab = false; } if (T.swap >= 0) { I.swap = T.swap; T.swap = -1; }
     }
     const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean);
@@ -192,7 +190,6 @@ window.CC = window.CC || {};
       look(dz(x[2]) * 1000 * dt, dz(x[3]) * 700 * dt, 0.0026);
       I.fire = I.fire || B(7); I.alt = I.alt || B(6); I.jump = I.jump || B(0); I.sprint = I.sprint || B(10);
       const s = B(5) || B(4); if (s && !padSwap) wheel = B(5) ? 1 : -1; padSwap = s;
-      if (B(1)) I.guard = true;
       if (B(3)) { if (!g_grab) I.grab = true; g_grab = true; } else g_grab = false;
       if (B(2)) { if (!g_net) I.net = true; g_net = true; } else g_net = false;
     }
@@ -211,6 +208,7 @@ window.CC = window.CC || {};
   }
   let g_net = false, g_grab = false;
   // The camera orbits a point just above the shell
+  function hunt(p) { let d = 1e9, b = null; for (const w of CC.wild) if (w.alive) { const k = Math.hypot(w.x - p.human.pos.x, w.z - p.human.pos.z); if (k < d) { d = k; b = w; } } return 'No crabs left! ' + (!b ? 'Wait for a wild one to turn up.' : b.boxed && d < 6 ? 'It is cornered. Grab it!' : b.tired && d < 14 ? 'It is getting tired. Keep chasing!' : 'Chase a wild crab into a corner. Nearest: ' + Math.round(d) + ' m'); }
   function pivot(p, out) { if (p.out) { const h = p.human.pos; return out.set(h.x, h.y + 3.4, h.z); } return out.set(p.pos.x, p.pos.y + 1.75, p.pos.z); }
 
   // ---- simulation
@@ -224,13 +222,13 @@ window.CC = window.CC || {};
     }
     for (const p of CC.players) {
       if (p.isBot && live && p.alive) CC.bot.think(p, CC.env.trick(p, CC.pickTarget(p, dt), dt), dt);
-      if (!live) { p.input.mx = p.input.mz = 0; p.input.fire = p.input.alt = p.input.jump = p.input.net = p.input.grab = p.input.guard = false; p.input.swap = -1; }
+      if (!live) { p.input.mx = p.input.mz = 0; p.input.fire = p.input.alt = p.input.jump = p.input.net = p.input.grab = false; p.input.swap = -1; }
       if (p.boss) { if (live && p.alive) CC.boss.think(p, dt); CC.stepPlayer(p, dt); CC.boss.after(p); continue; }
       CC.stepPlayer(p, dt);
       if (live) CC.weapons.step(p, dt);
       CC.human.step(p.human, dt, live);
     }
-    if (CC.state !== 'countdown') { CC.weapons.stepAll(dt); CC.foam.step(dt); CC.combos.step(dt); CC.human.stepPotions(dt); }
+    if (CC.state !== 'countdown') { CC.weapons.stepAll(dt); CC.foam.step(dt); CC.combos.step(dt); }
     CC.world.step(dt); CC.bodies.step(dt); CC.env.step(dt);
 
     const [a, b] = CC.players;
@@ -302,7 +300,7 @@ window.CC = window.CC || {};
       C.position.x += (shake.x || 0) * 0.3; C.position.y += (shake.y || 0) * 0.3;
       const w = CC.state === 'play' && p.nets > 0 && p.hp > 0 && CC.weapons.aimed(p, 8.5);
       let near = ''; if (CC.state === 'play' && !w && !p.hold && p.hp > 0) { const g = CC.weapons.reachable(p); if (g) near = g.kind === 'fuel' ? 'the fuel tank' : g.tag === 'barrel' ? 'the barrel' : g.tag === 'crate' || g.tag === 'block' && g.mat === 'wood' ? 'the crate' : g.mat === 'wood' ? 'the plank' : g.mat === 'ice' ? 'the ice' : 'the rubble'; }
-      CC.game.catchPrompt = CC.state !== 'play' ? '' : p.out ? 'No crabs left. Run to a wild crab to pick it up!' : p.swapWait > 0 ? 'Swapping to ' + CC.crabById[p.crabs[p.swapTo]].name + '. Avoid hits!'
+      CC.game.catchPrompt = CC.state !== 'play' ? '' : p.out ? hunt(p) : p.swapWait > 0 ? 'Swapping to ' + CC.crabById[p.crabs[p.swapTo]].name + '. Avoid hits!'
         : p.down > 0 ? 'Pick your next crab' : w ? 'Catch ' + CC.crabById[w.id].name + ' (E)' : p.hold ? 'Fire to throw' : near ? 'Grab ' + near + ' (Q)' : '';
     } else {
       const t = CC.time * 0.07; const g = CC.map === 'grove', R = g ? 14.5 : 23; C.position.set(Math.sin(t) * R, (g ? 6.8 : 8.5) + Math.sin(t * 1.3) * 1.5, Math.cos(t) * R);

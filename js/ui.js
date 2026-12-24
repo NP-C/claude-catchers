@@ -421,7 +421,7 @@ window.CC = window.CC || {};
     if (!me) return;
 
     var max = me.maxHp || 100, hp = Math.max(0, me.hp || 0);
-    var hu = me.human; if (hu) { text('trn', els.trNum, Math.ceil(hu.hp)); bar('trb', els.trBar, hu.hp / hu.maxHp); text('aid', els.aid, (hu.potionCd > 0 ? 'Potion in ' + Math.ceil(hu.potionCd) : 'Potion ready') + ' (G)\nTrainer ' + (hu.order === 'follow' ? 'following' : 'hiding') + ' (R)\nGuard ' + (me.guardCd > 0 ? 'in ' + Math.ceil(me.guardCd) : 'ready (F)') + '\nSwap ' + (me.out ? 'gone' : me.swapCd > 0 ? 'in ' + Math.ceil(me.swapCd) : 'ready')); }
+    var hu = me.human; if (hu) { text('trn', els.trNum, Math.ceil(hu.hp)); bar('trb', els.trBar, hu.hp / hu.maxHp); text('aid', els.aid, 'Swap ' + (me.out ? 'gone' : me.swapCd > 0 ? 'in ' + Math.ceil(me.swapCd) : 'ready')); }
     text('hpl', els.hpLabel, crabInfo(CC.crabOf(me)).name); text('hp', els.hpNum, Math.ceil(hp)); bar('hpb', els.hpBar, hp / max);
     text('en', els.enNum, me.boost > 0 ? 'Unlimited ' + Math.ceil(me.boost) + 's' : Math.floor(me.energy || 0)); bar('enb', els.enBar, (me.energy || 0) / 100);
     show('burn', els.burn, me.burn > 0);
@@ -557,7 +557,7 @@ window.CC = window.CC || {};
       var me = CC.me;
       if (me && me.crabs) for (var k = 1; k < me.crabs.length; k++) { var j = (me.cur + k) % me.crabs.length; if (me.hpOf[j] > 0) { touch.swap = j; break; } }
     });
-    ['heal', 'order', 'grab', 'guard'].forEach(function (k) { $('t-' + k).addEventListener('pointerdown', function (e) { e.preventDefault(); touch[k] = true; }); });
+    ['grab'].forEach(function (k) { $('t-' + k).addEventListener('pointerdown', function (e) { e.preventDefault(); touch[k] = true; }); });
     $('t-pause').addEventListener('click', function () {
       if (CC.game && CC.game.pause) CC.game.pause(); else ui.screen('pause');
     });
