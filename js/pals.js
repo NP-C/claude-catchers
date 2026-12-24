@@ -37,7 +37,7 @@
   function match(p, n) {
     const have = army(p); if (have === n) { offT = null; return; } if (offT == null) offT = CC.time; if (CC.time - offT < 1.5) return; offT = null;
     if (have > n) { let k = have - n; for (const m of minis) if (k > 0 && m.p === p) { m.life = 0; k--; } }
-    else { const f = CC.players[1 - p.id]; for (let i = have; i < n; i++) add({ x: f.pos.x + rnd(-3, 3), z: f.pos.z + rnd(-3, 3), p }); }
+    else { const f = CC.foeOf(p); for (let i = have; i < n; i++) add({ x: f.pos.x + rnd(-3, 3), z: f.pos.z + rnd(-3, 3), p }); }
   }
   function launch(x, y, z, r, k, skip, dmg, by) {
     for (const m of minis) { if (skip != null && m.p && m.p.id === skip) continue; const dx = m.x - x, dz = m.z - z, l = Math.hypot(dx, m.y - y, dz); if (l > r) continue; const f = (1.2 - l / r) * k, h = Math.hypot(dx, dz) || 1; m.vx += dx / h * f; m.vz += dz / h * f; m.vy = Math.max(m.vy, 3 + f * 0.8); m.air = true; m.spin = rnd(-9, 9); if (m.p) { m.stun = 5; if (dmg) hurt(m, dmg * (1 - l / r), by); } }
@@ -54,7 +54,7 @@
 
   function stepMini(m, dt) {
     const W = CC.world; m.life -= dt; m.cd -= dt; m.stun = Math.max(0, (m.stun || 0) - dt); m.wasLit = Math.max(0, (m.wasLit || 0) - dt); let sp = 0, dx = 0, dz = 0;
-    const foe = m.p && CC.players[1 - m.p.id]; // jets, flames and gusts drive them back for a while
+    const foe = m.p && CC.foeOf(m.p); // jets, flames and gusts drive them back for a while
     if (foe && (foe.gusting || foe.jetting || foe.flaming)) { const x = m.x - foe.pos.x, z = m.z - foe.pos.z, l = Math.hypot(x, z) || 1; if (l < 9 && (-Math.sin(foe.yaw) * x - Math.cos(foe.yaw) * z) / l > 0.85) { m.vx = x / l * 9; m.vz = z / l * 9; m.vy = 4; m.air = true; m.spin = 8; m.stun = 4; if (foe.flaming) m.toast = 0.3; } }
     if (m.toast > 0) { m.toast -= dt; hurt(m, 6 * dt, foe && foe.id); if (Math.random() < 0.3) CC.fx.flame(v.set(m.x, m.y + 0.4, m.z), w.set(0, 2, 0), 0.35); }
     for (const t of K.twisters) { const x = m.x - t.x, z = m.z - t.z, l = Math.hypot(x, z) || 1; if (l > (t.fire > 0.1 ? 4.5 : 3) || m.y > 6) continue; if (t.fire > 0.1) hurt(m, 6 * dt, t.p.id); m.air = true; m.spin = 9; m.vy += 30 * dt; m.vx += (-z / l * 30 - x / l * 16) * dt; m.vz += (x / l * 30 - z / l * 16) * dt; }

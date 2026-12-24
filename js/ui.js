@@ -166,10 +166,11 @@ window.CC = window.CC || {};
   }
 
   /* ---------- online ---------- */
+  function hostOff(v) { document.querySelectorAll('.hostbtn').forEach(function (b) { b.disabled = v; }); }
   function status(t) { $('online-status').textContent = t; }
   function openOnline() {
     var forms = $('online-forms'), token = ++netBusy;
-    forms.hidden = true; $('code-box').hidden = true; $('host-btn').disabled = false;
+    forms.hidden = true; $('code-box').hidden = true; hostOff(false);
     ui.screen('online');
     status('Checking the connection…');
     var p;
@@ -177,7 +178,7 @@ window.CC = window.CC || {};
     catch (e) { p = Promise.resolve(false); }
     p.then(null, function () { return false; }).then(function (ok) {
       if (token !== netBusy) return;
-      if (ok) { forms.hidden = false; status('Host a match, or join with a code.'); $('host-btn').focus({ preventScroll: true }); }
+      if (ok) { forms.hidden = false; status('Host a duel or a boss fight, or join with a code.'); $('host-btn').focus({ preventScroll: true }); }
       else status('Could not connect to online play here. Check your internet and try again. On claude.ai, the host has to invite you by email.');
     });
   }
@@ -186,7 +187,7 @@ window.CC = window.CC || {};
     try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
     p.then(function (r) { if (token === netBusy && onOk) onOk(r); }, function (e) {
       if (token !== netBusy) return;
-      $('host-btn').disabled = false;
+      hostOff(false);
       status((e && e.message) || 'Could not connect. Try again.');
     });
   }
@@ -200,12 +201,12 @@ window.CC = window.CC || {};
     if (e.type === 'waiting') {
       if (current === 'online') status(e.text || 'Waiting for your friend…');
     } else if (e.type === 'start') {
-      if (current === 'online') startGame({ mode: 'online', crabs: crabs2.slice(), seed: e.seed, id: e.id, map: CC.MAPS[e.seed % 8] || 'grove' });
+      if (current === 'online') startGame({ mode: 'online', crabs: crabs2.slice(), seed: e.seed, id: e.id, map: CC.MAPS[e.seed % 8] || 'grove', boss: e.boss || null, diff: e.diff });
     } else if (e.type === 'left') {
-      if (current === 'online') { $('host-btn').disabled = false; $('code-box').hidden = true; status(e.text || 'Your friend left.'); }
+      if (current === 'online') { hostOff(false); $('code-box').hidden = true; status(e.text || 'Your friend left.'); }
       else ui.toast(e.text || 'Your rival left the match');
     } else if (e.type === 'error') {
-      if (current === 'online') { $('host-btn').disabled = false; status(e.text || 'Connection problem. Try again.'); }
+      if (current === 'online') { hostOff(false); status(e.text || 'Connection problem. Try again.'); }
       else ui.toast(e.text || 'Connection problem');
     }
   }
@@ -235,7 +236,7 @@ window.CC = window.CC || {};
   }
   function meAndFoe() {
     var ps = CC.players || [], me = CC.me || ps[0];
-    var foe = ps[0] === me ? ps[1] : ps[0];
+    var foe = me && CC.players.length > 1 ? CC.foeOf(me) : ps[1];
     return [me, foe];
   }
   function foeName(foe) {
@@ -260,7 +261,7 @@ window.CC = window.CC || {};
     var p = meAndFoe(), me = p[0], foe = p[1];
     var ms = me ? me.score || 0 : 0, fs = foe ? foe.score || 0 : 0;
     $('h-match').textContent = ms > fs ? 'You win' : fs > ms ? 'You lose' : 'Draw';
-    if (foe && foe.boss) { $('h-match').textContent = ms > fs ? 'You beat ' + foe.name : foe.name + ' wins'; $('match-score').textContent = ms > fs ? 'Your trainer had ' + Math.ceil(me.human.hp) + ' health left' : foe.name + ' had ' + Math.ceil(100 * foe.hp / foe.maxHp) + '% health left'; return; }
+    if (foe && foe.boss) { $('h-match').textContent = ms > fs ? (CC.coop ? 'You two beat ' : 'You beat ') + foe.name : foe.name + ' wins'; if (CC.coop && ms > fs && !me.alive) { $('match-score').textContent = 'Your friend finished it off'; return; } $('match-score').textContent = ms > fs ? 'Your trainer had ' + Math.ceil(me.human.hp) + ' health left' : foe.name + ' had ' + Math.ceil(100 * foe.hp / foe.maxHp) + '% health left'; return; }
     $('match-score').textContent = 'Your trainer ' + Math.ceil(me && me.human ? me.human.hp : 0) + ', rival trainer ' + Math.ceil(foe && foe.human ? foe.human.hp : 0);
   }
 
@@ -445,12 +446,12 @@ window.CC = window.CC || {};
     var rivalOn = !!foe && CC.mode !== 'practice';
     show('rival', els.rival, rivalOn);
     show('pipsMe', els.pipsMe, CC.mode !== 'practice');
-    show('pipsFoe', els.pipsFoe, CC.mode !== 'practice' && CC.mode !== 'boss');
+    show('pipsFoe', els.pipsFoe, CC.mode !== 'practice' && !CC.bossFight());
     pips('p0', els.pipsMe, CC.standing(me));
     var boss = foe && foe.boss; if (changed('bossOn', !!boss)) els.hud.classList.toggle('boss', !!boss);
     if (boss) {
       var st = CC.boss.state; text('rwho', els.rivalWho, CC.BOSS[boss].name); bar('rth', els.rivalTrainer, foe.hp / foe.maxHp);
-      text('rname', els.rivalName, st && st.move === 'stun' ? 'Stunned! It takes extra damage' : boss === 'fable' ? 'Weak to water and ice' : 'Knows every element'); bar('rhp', els.rivalHp, st && st.move === 'stun' ? 1 : (foe.poise || 0) / foe.stunMax);
+      var pal = CC.coop && CC.players[1 - me.id]; text('rname', els.rivalName, st && st.move === 'stun' ? 'Stunned! It takes extra damage' : pal ? (pal.alive ? "Your friend's trainer: " + Math.ceil(pal.human.hp) + ' health' : 'Your friend is down') : boss === 'fable' ? 'Weak to water and ice' : 'Knows every element'); bar('rhp', els.rivalHp, st && st.move === 'stun' ? 1 : (foe.poise || 0) / foe.stunMax);
     } else if (rivalOn) {
       text('rwho', els.rivalWho, foe.out ? 'No crabs left! Finish it' : foe.open > 0 ? 'Double damage! ' + Math.ceil(foe.open) : 'Rival trainer'); var rh = foe.human; bar('rth', els.rivalTrainer, rh ? rh.hp / rh.maxHp : 0);
       var fc = crabInfo(CC.crabOf(foe)), weak = CC.CRABS.filter(function (c) { return CC.effect(c.id, fc.id) > 1; }).map(function (c) { return c.element.toLowerCase(); });
@@ -631,16 +632,18 @@ window.CC = window.CC || {};
       if (pickMode === 'online') openOnline();
       else startGame({ mode: CC.BOSS[pickMode] ? 'boss' : pickMode, boss: CC.BOSS[pickMode] ? pickMode : null, crabs: crabs2.slice() });
     });
-    $('host-btn').addEventListener('click', function () {
-      $('host-btn').disabled = true;
+    function host(boss) {
+      hostOff(true);
       status('Setting up your match…');
-      netCall(function () { return CC.net.host(); }, function (r) {
-        if (!r || !r.code) { $('host-btn').disabled = false; status('Could not host. Try again.'); return; }
+      netCall(function () { return CC.net.host(undefined, boss ? { boss: boss, diff: CC.settings.difficulty } : null); }, function (r) {
+        if (!r || !r.code) { hostOff(false); status('Could not host. Try again.'); return; }
         $('code').textContent = r.code;
         $('code-box').hidden = false;
-        status('Waiting for your friend to join…');
+        status(boss ? 'Waiting for your friend. You will fight ' + CC.BOSS[boss].name + ' together…' : 'Waiting for your friend to join…');
       });
-    });
+    }
+    $('host-btn').addEventListener('click', function () { host(null); });
+    document.querySelectorAll('[data-coop]').forEach(function (b) { b.addEventListener('click', function () { host(b.dataset.coop); }); });
     $('join-code').addEventListener('input', function () {
       this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
     });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Claude Catchers</title>
-<meta name="claude:search" content="Claude Catchers is a 3D one-on-one crab battle game in the spirit of monster-catching RPGs. You pick three elemental crabs, control them directly in real time and use fire, water, earth, electricity, chemistry and metal attacks with type matchups. Your crabs protect your trainer while hunting the rival trainer. Six maps: a quiet grove, a sunny island, snowy woods, a red canyon, a moonlit reef and hell. Two giant boss crabs, Opus and Fable. Play the computer, practice, or duel a friend online with a code, and net wild crabs mid-battle.">
+<meta name="claude:search" content="Claude Catchers is a 3D one-on-one crab battle game in the spirit of monster-catching RPGs. You pick three elemental crabs, control them directly in real time and use fire, water, earth, electricity, chemistry and metal attacks with type matchups. Your crabs protect your trainer while hunting the rival trainer. Six maps: a quiet grove, a sunny island, snowy woods, a red canyon, a moonlit reef and hell. Two giant boss crabs, Opus and Fable. Play the computer, practice, duel a friend online with a code, or fight the bosses together, and net wild crabs mid-battle.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -98,7 +98,7 @@
       </div>
       <div class="menu">
         <button type="button" class="btn" data-go="practice">Practice</button>
-        <button type="button" class="btn" data-go="online">Play a friend online</button>
+        <button type="button" class="btn" data-go="online">Play with a friend</button>
         <button type="button" class="btn" data-go="help">How to play</button>
       </div>
       <details id="settings">
@@ -130,11 +130,15 @@
 
   <section class="screen scrim" id="screen-online" aria-labelledby="h-online" hidden>
     <div class="wrap narrow">
-      <h2 id="h-online">Play a friend</h2>
+      <h2 id="h-online">Play with a friend</h2>
       <p id="online-status" class="note" role="status">Checking the connection…</p>
       <div id="online-forms">
-        <button type="button" class="btn primary" id="host-btn">Host a match</button>
-        <p class="note">You fight on the map the host picked.</p>
+        <button type="button" class="btn primary hostbtn" id="host-btn">Host a duel</button>
+        <p class="note">You fight each other on the map the host picked.</p>
+        <div class="coop">
+          <button type="button" class="btn bossbtn hostbtn" data-coop="opus"><img data-boss="opus" alt=""><span>Fight Opus<small>Together</small></span></button>
+          <button type="button" class="btn bossbtn hell hostbtn" data-coop="fable"><img data-boss="fable" alt=""><span>Fight Fable<small>Together</small></span></button>
+        </div>
         <div id="code-box" hidden>
           <span>Share this code with your friend</span>
           <output id="code"></output>
@@ -197,6 +201,7 @@
             <li><b>Fable</b> fights in hell. The lava burns and keeps rising. Water and ice hurt Fable most, and ice turns lava to rock.</li>
             <li><b>Fill the stun bar</b> with fast damage and a boss drops its guard. Red circles show where the next hit lands, and you can jump over shockwaves.</li>
           </ul>
+          <p class="note">Bring a friend: choose Play with a friend, then a boss. You cannot hurt each other, bosses have more health, and you only lose when both trainers are down.</p>
           <h3>Protect your trainer</h3>
           <ul class="combos">
             <li><b>They follow you everywhere.</b> Beside your crab they take 30% less damage, and it blocks shots with its body.</li>
@@ -233,6 +238,7 @@
             <li><b>Build with dirt.</b> Every boulder leaves a pile where it lands. Stack them into a hill.</li>
             <li><b>Floating islands.</b> A gravity well leaves a piece of the ground hanging in the air for good. Put them close together to make stairs.</li>
             <li><b>Melted ground.</b> Fire sinks into whatever it burns, and Lumen's Supernova cuts a glowing trench through hills.</li>
+            <li><b>Volcano.</b> Crack the same spot twice or more with Fault, then send Ember's fire into the hole. It erupts, stays for good and keeps spitting lava. Fire into the crater to set it off again.</li>
             <li><b>Forests.</b> Bloom's trees stay all match. Knocked down or burnt, they grow back.</li>
             <li><b>Steel.</b> It conducts lightning, and magnets can throw it.</li>
             <li><b>Wood.</b> It floats, and it burns.</li>
@@ -302,6 +308,7 @@
 <script src="js/inferno.js"></script>
 <script src="js/weapons.js"></script>
 <script src="js/isles.js"></script>
+<script src="js/volcano.js"></script>
 <script src="js/pals.js"></script>
 <script src="js/bot.js"></script>
 <script src="js/p2p.js"></script>

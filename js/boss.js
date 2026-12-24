@@ -1,5 +1,6 @@
 // The two boss crabs. Opus fights with every element in the snow; Fable burns the place down.
-// A boss is a player with p.boss set: no trainer, no swapping, one big health bar. Boss fights are never online.
+// A boss is a player with p.boss set: no trainer, no swapping, one big health bar.
+// Co-op: the host's screen runs the boss and announces every move. The friend's screen plays the same moves on its copy, so each screen decides its own player's hits.
 window.CC = window.CC || {};
 (() => {
   const CC = window.CC, V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), UP = { x: 0, y: 1, z: 0 };
@@ -12,7 +13,8 @@ window.CC = window.CC || {};
       calls: ['The lava is rising!', 'All hell breaks loose!'] },
   };
   const LEVEL = { easy: { hp: 0.7, dmg: 0.7, gap: 1.35 }, normal: { hp: 1, dmg: 1, gap: 1 }, hard: { hp: 1.25, dmg: 1.25, gap: 0.75 } };
-  const lvl = () => LEVEL[CC.settings.difficulty] || LEVEL.normal;
+  const lvl = () => LEVEL[CC.coop ? CC.coop.diff : CC.settings.difficulty] || LEVEL.normal, TWO = 1.75, PAIR = 1.5, HURRY = 0.65; // health against two players
+  const dice = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // the same throws on both screens
   const snd = (n, p, vol = 1, rate = 1) => CC.audio.play(n, { x: p.x, y: p.y, z: p.z, vol, rate });
   let S = null, marks = [], later = [];
 
@@ -21,11 +23,11 @@ window.CC = window.CC || {};
   CC.effect = (atk, def) => def === 'fable' ? (atk === 'tide' || atk === 'rime' ? CC.STRONG : atk === 'ember' ? 0.5 : 1) : atk === 'fable' ? 1 : eff(atk, def);
 
   function setup(p, id) {
-    const t = T[id]; p.boss = id; p.maxHp = Math.round(t.hp * lvl().hp); p.radius = 0.5 * t.scale; p.height = 1.15 * t.scale; p.slowK = t.speed; p.bv = V(); p.stunMax = t.stun; p.crabs = [id];
+    const t = T[id]; p.boss = id; p.maxHp = Math.round(t.hp * lvl().hp * (CC.coop ? TWO : 1)); p.radius = 0.5 * t.scale; p.height = 1.15 * t.scale; p.slowK = t.speed; p.bv = V(); p.stunMax = t.stun * (CC.coop ? 2.4 : 1); p.crabs = [id];
   }
   function reset() {
     for (const m of marks) CC.scene.remove(m.mesh); marks = []; later = [];
-    S = { move: null, t: 0, cool: 2, phase: 0, last: '', crush: 0, lava: 0, lavaTo: 0 };
+    S = { move: null, t: 0, cool: 2, phase: 0, last: '', crush: 0, lava: 0, lavaTo: 0, who: 0, rng: Math.random };
   }
 
   // ---- warnings painted on the ground
@@ -72,7 +74,9 @@ window.CC = window.CC || {};
     }
     return solid;
   }
-  function stun(p, secs) {
+  function stun(p, secs, told) {
+    if (p.isRemote && !told) return; // the host decides
+    if (CC.coop && !p.isRemote) CC.net.sendAction('boss', { m: 'stun', len: secs });
     S.move = 'stun'; S.t = 0; S.len = secs; p.poise = 0; p.flaming = false; p.vel.x *= 0.1; p.vel.z *= 0.1;
     CC.fx.sparks(p.pos.x, p.pos.y + p.height, p.pos.z, 30, 0xffe08a); CC.fx.shake(0.35); snd('bigboom', p.pos, 0.5, 1.5);
     CC.ui.toast(T[p.boss].name + ' is stunned! Hit it now', '#e3a68d');
@@ -130,7 +134,7 @@ window.CC = window.CC || {};
       face(p, q.pos.x, q.pos.z, 4, dt); p.fireGlow = 1; const n = 3 + S.phase;
       if (S.t > 0.5 && (S.n || 0) < n && S.t > 0.5 + (S.n || 0) * 0.22) {
         S.n = (S.n || 0) + 1; const o = front(p, p.radius + 0.8, p.height * 0.75), type = p.boss === 'fable' ? 'fireball' : 'boulder', sp = type === 'fireball' ? 20 : 30;
-        const t = Math.hypot(q.pos.x - o[0], q.pos.z - o[2]) / sp; b.set(q.pos.x + q.vel.x * t * 0.7, q.pos.y + q.height * 0.5 + CC.G * t * t / 2, q.pos.z + q.vel.z * t * 0.7).sub(a.fromArray(o)); b.x += (Math.random() - 0.5) * 3; b.z += (Math.random() - 0.5) * 3; b.normalize();
+        const t = Math.hypot(q.pos.x - o[0], q.pos.z - o[2]) / sp; b.set(q.pos.x + q.vel.x * t * 0.7, q.pos.y + q.height * 0.5 + CC.G * t * t / 2, q.pos.z + q.vel.z * t * 0.7).sub(a.fromArray(o)); b.x += (S.rng() - 0.5) * 3; b.z += (S.rng() - 0.5) * 3; b.normalize();
         CC.weapons.act(p, type, { o, d: [b.x, b.y, b.z] });
       }
       return S.t > 0.9 + n * 0.22;
@@ -138,7 +142,7 @@ window.CC = window.CC || {};
     element(p, q, dt) { // Opus borrows a move from one of your crabs
       face(p, q.pos.x, q.pos.z, 3, dt); p.altGlow = 1; p.pitch = 0.45;
       const L = [['fissure', 'Earth'], ['wave', 'Water'], ['twister', 'Wind'], ['strike', 'Electricity'], ['well', 'Gravity'], ['frost', 'Ice']];
-      if (!S.el) { let i; do i = (Math.random() * L.length) | 0; while (L[i][0] === S.lastEl); S.el = L[i]; S.lastEl = L[i][0]; CC.ui.toast('Opus uses ' + S.el[1].toLowerCase() + '!', '#d97757'); CC.fx.catchRing(p.pos.x, p.pos.y + 1.5, p.pos.z, T.opus.tint); }
+      if (!S.el) { let i; do i = (S.rng() * L.length) | 0; while (L[i][0] === S.lastEl); S.el = L[i]; S.lastEl = L[i][0]; CC.ui.toast('Opus uses ' + S.el[1].toLowerCase() + '!', '#d97757'); CC.fx.catchRing(p.pos.x, p.pos.y + 1.5, p.pos.z, T.opus.tint); }
       if (S.t > 0.8 && !S.did) {
         S.did = true; const k = S.el[0], o = front(p, p.radius + 1, 0);
         if (k === 'fissure' || k === 'wave') for (const s of [-0.38, 0, 0.38]) CC.weapons.act(p, k, { o, d: dirTo(p, s) });
@@ -173,9 +177,9 @@ window.CC = window.CC || {};
     },
     meteors(p, q, dt) {
       p.pitch = 0.6; p.altGlow = 1; if (S.did) return S.t > 1.4; if (S.t < 0.4) return false;
-      S.did = true; CC.ui.toast('Meteors!', '#d97757'); const n = 6 + S.phase * 3;
+      S.did = true; CC.ui.toast('Meteors!', '#d97757'); const n = 6 + S.phase * 3, rng = S.rng, off = Array.from({ length: n * 2 }, () => rng() - 0.5);
       for (let i = 0; i < n; i++) soon(i * 0.26, () => {
-        const f = i % 3 === 0 ? foes(p)[1] || aimAt(p) : aimAt(p), w = i % 3 === 2 ? 9 : 2.5, g = inside(f.pos.x + f.vel.x * 0.6 + (Math.random() - 0.5) * w, f.pos.z + f.vel.z * 0.6 + (Math.random() - 0.5) * w, 0.6);
+        const f = i % 3 === 0 ? foes(p)[1] || aimAt(p) : aimAt(p), w = i % 3 === 2 ? 9 : 2.5, g = inside(f.pos.x + f.vel.x * 0.6 + off[i * 2] * w, f.pos.z + f.vel.z * 0.6 + off[i * 2 + 1] * w, 0.6);
         const y = CC.world.surface(g.x, g.z); mark(g.x, g.z, 2.6, 1.15, () => { if (p.alive) CC.explode({ x: g.x, y: y + 0.2, z: g.z, radius: 2.7, dmg: 13, impulse: 6, kind: 'fire', owner: p.id }); });
         const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshBasicMaterial({ color: 0xff7a2a })); m.position.set(g.x + 6, y + 26, g.z + 4); CC.scene.add(m); marks.push({ mesh: m, t: 0, time: 1.15, fly: { x: g.x, y, z: g.z } });
       });
@@ -184,12 +188,21 @@ window.CC = window.CC || {};
   };
   const RANGE = { swipe: d => d < 5.5 ? 3.5 : 0, charge: d => d > 6 ? 1.6 : 0.3, slam: d => d > 3.5 ? 1.3 : 0.6, volley: d => d > 6 ? 1.2 : 0.2, breath: d => d < 11 ? 1.6 : 0.3 };
 
-  function aimAt(p) { const me = CC.players[1 - p.id], h = me.human; return h && h.alive && (me.hp <= 0 || me.down > 0 || S && S.hunt) ? h : me; }
+  function prey() { if (!CC.coop) return CC.players.find(q => !q.boss); const L = CC.players.slice(0, 2).filter(q => q.alive); return L.find(q => S && q.id === S.who) || L[0] || CC.players[0]; }
+  function aimAt(p) { const me = prey(), h = me.human; return h && h.alive && (me.hp <= 0 || me.down > 0 || S && S.hunt) ? h : me; }
   function pickMove(p, d) {
     const L = T[p.boss].moves[S.phase], W = L.map(m => (m === S.last ? 0.25 : 1) * (RANGE[m] ? RANGE[m](d) : 1)); let r = Math.random() * W.reduce((x, y) => x + y, 0), i = 0;
     while (i < L.length - 1 && (r -= W[i]) > 0) i++;
-    S = { cool: 0, phase: S.phase, crush: 0, lava: S.lava, lavaTo: S.lavaTo, lastEl: S.lastEl, hunt: S.hunt, move: L[i], last: L[i], t: 0 };
+    S = { cool: 0, phase: S.phase, crush: 0, lava: S.lava, lavaTo: S.lavaTo, lastEl: S.lastEl, hunt: S.hunt, who: S.who, move: L[i], last: L[i], t: 0 };
+    const seed = (Math.random() * 1e9) | 0; S.rng = dice(seed); if (CC.coop) CC.net.sendAction('boss', { m: S.move, who: S.who, hunt: S.hunt ? 1 : 0, seed });
   }
+
+  CC.bus.on('net:action', e => { // the friend's screen: start the move the host announced
+    const p = CC.coop && CC.players[2], m = e.data; if (e.type !== 'boss' || !p || !p.isRemote || !m || !S || CC.state !== 'play' || !p.alive) return;
+    if (m.m === 'stun') return stun(p, CC.clamp(+m.len || 3, 0.5, 5), true);
+    if (typeof m.m !== 'string' || !Object.prototype.hasOwnProperty.call(MOVES, m.m)) return;
+    S = { cool: 0, phase: S.phase, crush: 0, lava: S.lava, lavaTo: S.lavaTo, lastEl: S.lastEl, hunt: m.hunt === 1, who: m.who === 1 ? 1 : 0, move: m.m, last: m.m, t: 0, rng: dice((+m.seed || 0) | 0) };
+  });
 
   function think(p, dt) {
     const t = T[p.boss]; if (!S) reset();
@@ -204,23 +217,23 @@ window.CC = window.CC || {};
     if (ph > S.phase) {
       S.phase = ph; CC.ui.toast(t.calls[ph - 1], '#d97757'); CC.fx.shake(0.6); snd('thunder', p.pos, 1, 0.7); CC.fx.catchRing(p.pos.x, p.pos.y + 1.5, p.pos.z, t.tint); if (p.boss === 'fable') S.lavaTo += 0.26;
     }
-    if (p.poise >= p.stunMax && S.move !== 'stun' && p.onGround) stun(p, 3.6); else if (S.move !== 'stun') p.poise = Math.max(0, (p.poise || 0) - dt * 3);
+    if (!p.isRemote && p.poise >= p.stunMax && S.move !== 'stun' && p.onGround) stun(p, 3.6); else if (S.move !== 'stun' && !p.isRemote) p.poise = Math.max(0, (p.poise || 0) - dt * 3);
 
     S.t += dt;
     if (S.move === 'stun') { p.stag = 0.1; p.pitch = -0.3; if (Math.random() < 0.3) CC.fx.sparks(p.pos.x, p.pos.y + p.height, p.pos.z, 1, 0xffe08a); if (S.t > S.len) { S.move = null; S.cool = 0.4; } return; }
-    S.huntT = (S.huntT || 0) - dt; if (S.huntT <= 0) { S.huntT = 5; S.hunt = Math.random() < 0.3; }
+    S.huntT = (S.huntT || 0) - dt; if (S.huntT <= 0 && !p.isRemote) { S.huntT = 5; S.hunt = Math.random() < 0.3; }
     const q = aimAt(p), d = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z);
-    if (S.move) { if (MOVES[S.move](p, q, dt) && S.move !== 'stun') { S.move = null; S.cool = t.gap[S.phase] * lvl().gap * (0.8 + Math.random() * 0.5); } return; }
+    if (S.move) { if (MOVES[S.move](p, q, dt) && S.move !== 'stun') { S.move = null; S.cool = t.gap[S.phase] * lvl().gap * (CC.coop ? HURRY : 1) * (0.8 + Math.random() * 0.5); if (!p.isRemote) S.who = Math.random() < 0.5 ? 0 : 1; } return; }
     // stalk
-    face(p, q.pos.x, q.pos.z, 2.6, dt); if (d > p.radius + 2.6) I.mz = 1;
+    if (!p.isRemote) { face(p, q.pos.x, q.pos.z, 2.6, dt); if (d > p.radius + 2.6) I.mz = 1; }
     if ((S.crush += dt) > 0.25) { S.crush = 0; crush(p, p.radius + 0.35, 60); }
-    if ((S.cool -= dt) <= 0) pickMove(p, d);
+    if (!p.isRemote && (S.cool -= dt) <= 0) pickMove(p, d);
   }
   const after = p => p.bv.copy(p.vel);
 
   // How dangerous a spot is for the trainer right now, 0 when it is safe. They read the same warnings you see.
   function covered(p, x, z) { // the same line the fire takes, a little stricter
-    const h = CC.players[1 - p.id].human; a.fromArray(front(p, p.radius + 0.3, p.height * 0.5)); b.set(x, CC.world.height(x, z) + h.height * 0.65, z).sub(a); const l = b.length(); b.normalize();
+    const h = prey().human; a.fromArray(front(p, p.radius + 0.3, p.height * 0.5)); b.set(x, CC.world.height(x, z) + h.height * 0.65, z).sub(a); const l = b.length(); b.normalize();
     const t = CC.bodies.raycast(a, b, l); return !!(t && t.block && t.t < l - 0.9);
   }
   function risk(p, x, z) {
@@ -255,5 +268,6 @@ window.CC = window.CC || {};
     return false;
   }
 
-  CC.boss = { risk, imminent, level: () => lvl().dmg, setup, reset, think, after, struck, get state() { return S; } };
+  CC.boss = { prey, risk, imminent, level: () => lvl().dmg * (CC.coop ? PAIR : 1), // it has to split its attention between two of you
+     setup, reset, think, after, struck, get state() { return S; } };
 })();

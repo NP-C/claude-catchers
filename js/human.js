@@ -29,7 +29,7 @@ window.CC = window.CC || {};
   }
   function remove(h) { CC.scene.remove(h.mesh); CC.scene.remove(h.tag); h.tex.dispose(); h.tag.material.dispose(); }
   function spawn(h) {
-    const s = CC.spawns[h.side], g = CC.map === 'grove', x = (h.side ? -1 : 1) * (g ? 3 : 5), z = s.z * 1.08;
+    const s = CC.spawnOf(h.side), g = CC.map === 'grove', x = CC.coop ? s.x * 1.8 : (h.side ? -1 : 1) * (g ? 3 : 5), z = s.z * 1.08;
     h.pos.set(x, CC.world.height(x, z), z); h.vel.set(0, 0, 0); h.yaw = s.yaw; h.hp = HP; h.alive = true; h.safe = 1;
     h.burn = h.shock = h.wet = h.debris = 0; h.gx = x; h.gz = z; h.think = 0; h.side1 = 0; h.stuck = 0; h.flee = h.roll = h.rollCd = 0; h.eyes = 0;
     h.watched = false; h.text = ''; h.textT = 0; h.sayAt = -9; h.key = ''; h.throwT = 0; h.input = CC.blankInput(); h.cheer = 0;
@@ -88,7 +88,7 @@ window.CC = window.CC || {};
   // in front of their own crab, where its attacks would hit them
   function inLine(h, x, z) { const p = h.owner; if (!(p.hp > 0) || p.boss) return false; const dx = x - p.pos.x, dz = z - p.pos.z, l = Math.hypot(dx, dz); return l > 0.8 && l < 16 && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / l > Math.max(0.6, 1 - 1.2 / l); }
   function step(h, dt, live) {
-    const I = h.input, foe = CC.players[1 - h.side], W = CC.world;
+    const I = h.input, foe = CC.foeOf(h.owner), W = CC.world;
     h.textT = Math.max(0, h.textT - dt); h.throwT = Math.max(0, h.throwT - dt * 2.5); h.cheer = Math.max(0, h.cheer - dt);
     if (h.hurtGlow > 0.95 && h.alive) say(h, h.hp < HP * 0.35 ? 'low' : 'hurt');
     I.mx = I.mz = 0; I.jump = false; stepWatched(h);
@@ -170,11 +170,16 @@ window.CC = window.CC || {};
   CC.bus.on('faint', e => { if (e.p.human) say(e.p.human, 'faint', true); });
   CC.targets = () => CC.players.concat(CC.players.map(p => p.human).filter(Boolean));
   CC.marks = p => { const L = CC.foes(p); if (p.human) L.push(p.human); return L; }; // everyone your attacks can hit: your own trainer too
-  CC.foes = p => { const q = CC.players[1 - p.id]; return q ? (q.human ? [q, q.human] : [q]) : []; };
+  // Co-op: players 0 and 1 are friends and the boss is player 2. CC.coop is null in every other kind of match
+  CC.bossFight = () => CC.mode === 'boss' || !!CC.coop;
+  CC.foeOf = p => !CC.coop ? CC.players[1 - p.id] : p.boss ? CC.boss.prey() : CC.players[2];
+  CC.ally = (id, q) => !!CC.coop && !q.boss && id != null && id < 2 && (q.isHuman ? q.side : q.id) !== id;
+  CC.spawnOf = id => !CC.coop ? CC.spawns[id] : id === 2 ? CC.spawns[1] : { x: id ? 3.5 : -3.5, z: CC.spawns[0].z, yaw: 0 };
+  CC.foes = p => { if (CC.coop && p.boss) return [0, 1].flatMap(i => [CC.players[i], CC.players[i].human]); const q = CC.foeOf(p); return q ? (q.human ? [q, q.human] : [q]) : []; };
 
   // Whom a computer player goes for: usually the trainer, unless a crab is in its face
   CC.pickTarget = (p, dt) => {
-    const q = CC.players[1 - p.id], h = q.human, hard = { easy: 0.35, normal: 0.35, hard: 0.42 }[CC.settings.difficulty] || 0.35;
+    const q = CC.foeOf(p), h = q.human, hard = { easy: 0.35, normal: 0.35, hard: 0.42 }[CC.settings.difficulty] || 0.35;
     p.aimT = (p.aimT || 0) - dt;
     if (!h || !h.alive) return q;
     if (q.hp <= 0 || q.down > 0 || q.open > 0) return h;

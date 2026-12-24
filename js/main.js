@@ -48,14 +48,14 @@ window.CC = window.CC || {};
 
   // Two bots fight behind the menu
   function attract() {
-    clearPlayers(); CC.mode = 'bot'; CC.state = 'menu'; CC.me = null; CC.setMap(CC.settings.map);
+    clearPlayers(); CC.coop = null; CC.mode = 'bot'; CC.state = 'menu'; CC.me = null; CC.setMap(CC.settings.map);
     CC.players = [0, 1].map(i => CC.makePlayer(i, { crabs: CC.CRABS.map(c => c.id).sort(() => Math.random() - 0.5).slice(0, CC.TEAM), isBot: true }));
     rig(CC.players[0], '#d97757'); rig(CC.players[1], '#6a9bcc');
     build((Math.random() * 1e6) | 0);
   }
   function build(seed) {
-    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.isles.reset();
-    for (const p of CC.players) { CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
+    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.isles.reset(); CC.volcano.reset();
+    for (const p of CC.players) { p.fell = false; CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
     if (CC.boss) CC.boss.reset();
     deadT = 0; over = null;
   }
@@ -64,13 +64,14 @@ window.CC = window.CC || {};
     timeLeft: ROUND, countdown: 0, catchPrompt: '', round: 0,
     start(o) {
       opts = o; CC.audio.init(); CC.audio.setVolume(CC.settings.volume);
-      clearPlayers(); CC.mode = o.mode; { const B = o.boss && CC.BOSS[o.boss]; if (B) CC.setMap(B.map, B.winter); else CC.setMap(o.map || CC.settings.map); }
+      clearPlayers(); CC.mode = o.mode; CC.coop = o.mode === 'online' && CC.BOSS[o.boss] ? { boss: o.boss, diff: o.diff } : null; { const B = o.boss && CC.BOSS[o.boss]; if (B) CC.setMap(B.map, B.winter); else CC.setMap(o.map || CC.settings.map); }
       const id = o.mode === 'online' ? o.id : 0, foe = 1 - id;
       const me = CC.makePlayer(id, { name: 'You', crabs: o.crabs, isLocal: true });
       const them = CC.makePlayer(foe, { name: o.name || (o.mode === 'practice' ? 'Practice dummy' : 'Rival'), crabs: pick3(), isBot: o.mode === 'bot', isRemote: o.mode === 'online' });
-      if (o.boss) { them.name = CC.BOSS[o.boss].name; CC.boss.setup(them, o.boss); }
-      CC.players = id === 0 ? [me, them] : [them, me];
-      CC.me = me; rig(me, '#6a9bcc'); rig(them, '#d97757');
+      let boss = null; if (CC.coop) { boss = CC.makePlayer(2, { name: CC.BOSS[o.boss].name, crabs: pick3(), isRemote: id === 1 }); CC.boss.setup(boss, o.boss); }
+      else if (o.boss) { them.name = CC.BOSS[o.boss].name; CC.boss.setup(them, o.boss); }
+      CC.players = id === 0 ? [me, them] : [them, me]; if (boss) CC.players.push(boss);
+      CC.me = me; rig(me, '#6a9bcc'); rig(them, boss ? '#8fb87a' : '#d97757'); if (boss) rig(boss, '#d97757');
       round = 0; seed0 = o.seed != null ? o.seed : (Math.random() * 1e6) | 0;
       size(); nextRound(); this.resume();
     },
@@ -109,14 +110,14 @@ window.CC = window.CC || {};
 
   function nextRound() {
     round++; CC.game.round = round; build(seed0 + round * 17);
-    CC.state = 'countdown'; camR = 4.3; eyeY = null; phaseT = 3.2; CC.game.timeLeft = CC.mode === 'boss' ? 480 : ROUND; CC.game.countdown = 3;
+    CC.state = 'countdown'; camR = 4.3; eyeY = null; phaseT = 3.2; CC.game.timeLeft = CC.coop ? 600 : CC.mode === 'boss' ? 480 : ROUND; CC.game.countdown = 3;
     cam.yaw = CC.me.yaw; cam.pitch = 0; CC.audio.play('countdown', {});
   }
   CC.bus.on('faint', e => {
     const name = CC.crabById[e.id].name, p = e.p;
     CC.fx.dust(p.pos.x, p.pos.y + 0.3, p.pos.z, 12, 0xf2d3a0); CC.audio.play('thud', { x: p.pos.x, y: p.pos.y, z: p.pos.z });
-    if (CC.state === 'play') CC.ui.kill((p === CC.me ? 'Your ' : p.name + "'s ") + name + ' is out');
-    if (CC.state === 'play') CC.ui.toast(p === CC.me ? (CC.standing(p) ? 'Your trainer is open!' : 'Your last crab is out!') : 'Knockout! Get the trainer', p === CC.me ? '#d97757' : '#ffd45e');
+    if (CC.state === 'play') CC.ui.kill((p === CC.me ? 'Your ' : (CC.coop ? 'Your friend' : p.name) + "'s ") + name + ' is out');
+    if (CC.state === 'play') CC.ui.toast(p === CC.me ? (CC.standing(p) ? 'Your trainer is open!' : 'Your last crab is out!') : CC.coop ? 'Your friend lost a crab' : 'Knockout! Get the trainer', p === CC.me ? '#d97757' : '#ffd45e');
   });
   function endRound(w) {
     CC.state = 'roundEnd'; phaseT = 3.4; over = w;
@@ -218,7 +219,7 @@ window.CC = window.CC || {};
     if (CC.me && CC.state === 'countdown') {
       phaseT -= dt; const n = Math.ceil(phaseT - 0.2);
       if (n !== CC.game.countdown) { CC.game.countdown = n; CC.audio.play(n > 0 ? 'countdown' : 'go', {}); }
-      if (phaseT <= 0.2) { CC.state = 'play'; CC.game.countdown = 0; if (CC.mode === 'boss') CC.ui.toast(CC.BOSS[opts.boss].hint); CC.ui.toast('Go, ' + CC.crabById[CC.crabOf(CC.me)].name + '!'); }
+      if (phaseT <= 0.2) { CC.state = 'play'; CC.game.countdown = 0; if (CC.bossFight()) CC.ui.toast(CC.BOSS[opts.boss].hint); CC.ui.toast('Go, ' + CC.crabById[CC.crabOf(CC.me)].name + '!'); }
     }
     for (const p of CC.players) {
       if (p.isBot && live && p.alive) CC.bot.think(p, CC.env.trick(p, CC.pickTarget(p, dt), dt), dt);
@@ -233,7 +234,11 @@ window.CC = window.CC || {};
 
     const [a, b] = CC.players;
     if (CC.state === 'menu') { if (!a.alive || !b.alive) { deadT += dt; if (deadT > 3) attract(); } }
-    else if (CC.state === 'play') {
+    else if (CC.state === 'play' && CC.coop) { // lost only when both trainers are down
+      CC.game.timeLeft = Math.max(0, CC.game.timeLeft - dt); const c = CC.players[2];
+      for (const q of [a, b]) if (!q.alive && !q.fell) { q.fell = true; if (c.alive && (a.alive || b.alive)) CC.ui.toast(q === CC.me ? 'Your trainer is down! Your friend fights on' : 'Your friend is down! It is up to you', '#d97757'); }
+      if (!c.alive || !a.alive && !b.alive) { deadT += dt; if (deadT > 1.6) endRound(c.alive ? c : CC.me); } else if (CC.game.timeLeft <= 0) endRound(c);
+    } else if (CC.state === 'play') {
       if (CC.mode !== 'practice') CC.game.timeLeft = Math.max(0, CC.game.timeLeft - dt);
       if (!a.alive || !b.alive) {
         deadT += dt;
@@ -255,7 +260,7 @@ window.CC = window.CC || {};
 
   function draw(dt) {
     const C = CC.camera;
-    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
+    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.volcano.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
     for (const p of CC.players) if (p.rig) {
       const id = CC.crabOf(p), out = p.hp <= 0 || !p.alive, sp = Math.hypot(p.vel.x, p.vel.z);
       if (id !== p.shown) { // sent out
@@ -284,7 +289,7 @@ window.CC = window.CC || {};
       if (p.human) CC.human.sync(p.human);
     }
     if (CC.me) {
-      const p = CC.me;
+      const watch = CC.coop && !CC.me.alive && CC.players[1 - CC.me.id].alive, p = watch ? CC.players[1 - CC.me.id] : CC.me; // out of the fight: follow your friend
       CC.fx.shakeOffset(shake); v2.set(0, 0, 0);
       const cp = Math.cos(cam.pitch); v2.set(-Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), -Math.cos(cam.yaw) * cp);
       if (fp && !p.out) CC.eye(p, C.position);
@@ -300,7 +305,7 @@ window.CC = window.CC || {};
       C.position.x += (shake.x || 0) * 0.3; C.position.y += (shake.y || 0) * 0.3;
       const w = CC.state === 'play' && p.nets > 0 && p.hp > 0 && CC.weapons.aimed(p, 8.5);
       let near = ''; if (CC.state === 'play' && !w && !p.hold && p.hp > 0) { const g = CC.weapons.reachable(p); if (g) near = g.kind === 'fuel' ? 'the fuel tank' : g.tag === 'barrel' ? 'the barrel' : g.tag === 'crate' || g.tag === 'block' && g.mat === 'wood' ? 'the crate' : g.mat === 'wood' ? 'the plank' : g.mat === 'ice' ? 'the ice' : 'the rubble'; }
-      CC.game.catchPrompt = CC.state !== 'play' ? '' : p.out ? hunt(p) : p.swapWait > 0 ? 'Swapping to ' + CC.crabById[p.crabs[p.swapTo]].name + '. Avoid hits!'
+      CC.game.catchPrompt = CC.state !== 'play' ? '' : watch ? 'Watching your friend' : p.out ? hunt(p) : p.swapWait > 0 ? 'Swapping to ' + CC.crabById[p.crabs[p.swapTo]].name + '. Avoid hits!'
         : p.down > 0 ? 'Pick your next crab' : w ? 'Catch ' + CC.crabById[w.id].name + ' (E)' : p.hold ? 'Fire to throw' : near ? 'Grab ' + near + ' (Q)' : '';
     } else {
       const t = CC.time * 0.07; const g = CC.map === 'grove', R = g ? 14.5 : 23; C.position.set(Math.sin(t) * R, (g ? 6.8 : 8.5) + Math.sin(t * 1.3) * 1.5, Math.cos(t) * R);

@@ -41,7 +41,7 @@ window.CC = window.CC || {};
   const nextUp = p => p.crabs.findIndex((_, i) => p.hpOf[i] > 0);
 
   CC.spawnPlayer = p => {
-    const s = CC.spawns[p.id];
+    const s = CC.spawnOf(p.id);
     p.hpOf = p.crabs.map(() => p.maxHp); p.boost = p.foamHit = 0; p.cur = 0; p.swapWait = 0; p.pick = -1; p.chill = p.stag = p.stagCd = p.slowT = p.poise = 0; p.sinceHit = 9; p.hold = null; p.out = false; p.open = p.down = p.swapCd = p.pop = p.debris = 0; p.safe = 1;
     p.pos.set(s.x, CC.world.height(s.x, s.z), s.z);
     p.vel.set(0, 0, 0);
@@ -57,15 +57,15 @@ window.CC = window.CC || {};
   // A knockout leaves that side's trainer open, and pumps up the crab that is still standing
   function faint(p) {
     p.open = CC.OPEN;
-    const q = CC.players[1 - p.id];
-    if (q && !q.isRemote && q.alive && q.hp > 0) { q.hp = Math.min(q.maxHp, q.hp + 20); q.energy = 100; q.burn = 0; }
+    const q = CC.foeOf(p);
+    if (q && !q.isRemote && q.alive && q.hp > 0 && !CC.coop) { /* a boss would never go down with two of you losing crabs */ q.hp = Math.min(q.maxHp, q.hp + 20); q.energy = 100; q.burn = 0; }
     CC.bus.emit('faint', { p, id: CC.crabOf(p) });
   }
 
   // Hits push a crab back, and enough of them at once stagger it: no attacking for a moment
   CC.STAGGER = { need: 11, time: 0.55, immune: 2.6 };
   function deter(p, amount, src) {
-    const q = CC.players[1 - p.id], x = src.x != null ? src.x : q ? q.pos.x : p.pos.x, z = src.z != null ? src.z : q ? q.pos.z : p.pos.z;
+    const q = CC.foeOf(p), x = src.x != null ? src.x : q ? q.pos.x : p.pos.x, z = src.z != null ? src.z : q ? q.pos.z : p.pos.z;
     const dx = p.pos.x - x, dz = p.pos.z - z, l = Math.hypot(dx, dz) || 1;
     p.vel.x += dx / l * amount * 0.38; p.vel.z += dz / l * amount * 0.38; p.slowT = Math.max(p.slowT || 0, 0.3);
     if (p.stagCd > 0) return;
@@ -83,7 +83,7 @@ window.CC = window.CC || {};
     const owner = src && src.owner != null ? src.owner : null;
     const ownerId = owner && typeof owner === 'object' ? owner.id : owner;
     const own = p.isHuman && ownerId === p.side; // your attacks do everything to your own trainer that they do to the rival's, at half damage
-    if (p.down > 0 || p.safe > 0 || p.hp <= 0) return;
+    if (p.down > 0 || p.safe > 0 || p.hp <= 0 || CC.ally(ownerId, p)) return; // friends in co-op cannot hurt each other
     if (src.debris) { // flying scrap shares one budget, so a pile is not a one-shot
       amount = Math.min(amount, (src.flung ? 26 : 14) - p.debris); if (amount <= 0) return; p.debris += amount;
     }
@@ -174,7 +174,7 @@ window.CC = window.CC || {};
       if (I.swap >= 0 && p.hpOf[I.swap] > 0) { p.pick = I.swap; if (p === CC.me) CC.ui.toast(CC.crabById[p.crabs[p.pick]].name + ' is up next'); }
       I.mx = I.mz = 0; I.fire = I.alt = I.jump = I.net = false; I.swap = -1;
       if ((p.down -= dt) <= 0) { // the trainer sends out the next crab from their side
-        const s = CC.spawns[p.id], i = p.hpOf[p.pick] > 0 ? p.pick : nextUp(p);
+        const s = CC.spawnOf(p.id), i = p.hpOf[p.pick] > 0 ? p.pick : nextUp(p);
         if (i < 0) { p.down = 0.05; return; } // nobody left: the trainer is on their own
         p.pos.set(s.x, W.height(s.x, s.z), s.z); p.vel.set(0, 0, 0);
         CC.sendOut(p, Math.max(0, i)); p.energy = 100; p.safe = 1.2; p.swapCd = 4;
@@ -251,7 +251,7 @@ window.CC = window.CC || {};
     if (!p.alive) return;
 
     // What the arena does to you
-    if (hell && sub > 0.08) { p.wet = 0; p.burn = Math.max(p.burn, 1.2); p.burnOwner = 1 - (p.isHuman ? p.side : p.id); CC.damage(p, 9 * dt, { owner: p.burnOwner, kind: 'fire', atk: 'fable' }); if (Math.random() < 0.2) CC.fx.sparks(p.pos.x, h + depth, p.pos.z, 2, 0xffa03c); }
+    if (hell && sub > 0.08) { p.wet = 0; p.burn = Math.max(p.burn, 1.2); p.burnOwner = CC.foeOf(p.isHuman ? p.owner : p).id; CC.damage(p, 9 * dt, { owner: p.burnOwner, kind: 'fire', atk: 'fable' }); if (Math.random() < 0.2) CC.fx.sparks(p.pos.x, h + depth, p.pos.z, 2, 0xffa03c); }
     if (sub > 0.15 && !hell) p.wet = 1; else p.wet = Math.max(0, p.wet - dt * 0.12);
     p.shock = Math.max(0, p.shock - dt); p.chill = p.burn > 0 ? 0 : Math.max(0, (p.chill || 0) - dt);
     if (p.chill > 0 && Math.random() < 0.12) CC.fx.dust(p.pos.x, p.pos.y + 0.7, p.pos.z, 1, 0xe9fbff);

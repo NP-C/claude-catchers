@@ -19,7 +19,7 @@ var d = new Float64Array(NN);        // water depth
 var qx = new Float64Array(NN);       // flux k -> k+1 (m3/s)
 var qz = new Float64Array(NN);       // flux k -> k+N
 var scl = new Float64Array(NN);      // outflow limiter
-var wet = new Float32Array(NN), scorch = new Float32Array(NN);
+var wet = new Float32Array(NN), scorch = new Float32Array(NN), ash = new Float32Array(NN); // ash: volcanic rock, for good
 var fire = new Float32Array(NN), fireOwn = new Array(NN);
 var charge = new Float32Array(NN), chargeOwn = new Array(NN);
 var colKey = new Int32Array(NN);
@@ -323,7 +323,7 @@ W.reset = function (seed) {
   grove = CC.map === 'grove'; hell = CC.map === 'hell'; open = CC.map === 'canyon' || CC.map === 'reef' ? CC.map : ''; fuel.fill(0);
   if (open) generateOpen(seed); else if (hell) generateHell(seed); else if (grove) generateGrove(seed); else generate(seed);
   theme();
-  qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); snow.fill(0); molten.fill(0); sunk.fill(0); moltenList.length = 0; sinkT = 0; fire.fill(0); charge.fill(0); colKey.fill(0);
+  qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); ash.fill(0); snow.fill(0); molten.fill(0); sunk.fill(0); moltenList.length = 0; sinkT = 0; fire.fill(0); charge.fill(0); colKey.fill(0);
   fireList.length = 0; chargeList.length = 0; tips.length = 0; opening.length = 0; gas.length = 0;
   volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
   markT(0, 0, N - 1, N - 1);
@@ -364,6 +364,16 @@ W.raise = function (x, z, r, amt) {
 W.pile = function (x, z, amt) { var r = 1.5 + 0.3 * clamp(height(x, z) - sample(orig, x, z), 0, 5); W.raise(x, z, r, amt); };
 // A mountain of ice: the ground goes up and turns white
 W.frostUp = function (x, z, r, amt) { W.raise(x, z, r, amt); forDisc(x, z, r, function (k, dist) { snow[k] = Math.min(1, snow[k] + 1.6 * (1 - dist / r)); scorch[k] = 0; }); };
+// The deepest dug spot within r, measured from the ground as it was at the start
+W.deepest = function (x, z, r) { var out = { x: x, z: z, depth: 0 }; forDisc(x, z, r, function (k, dist, wx, wz) { var q = orig[k] - h[k]; if (q > out.depth) { out.depth = q; out.x = wx; out.z = wz; } }); return out; };
+// Swell towards a cone with a crater in the top. k: how much of its full height it has reached
+W.cone = function (x, z, r, top, k) {
+  forDisc(x, z, r, function (c, dist) {
+    var lip = 2, u = Math.max(dist, lip), y = orig[c] + top * k * Math.pow(1 - (u - lip) / (r - lip), 1.25) * (1 + noiseJ[c] * 0.12); if (dist < lip) y -= 1.5 * k * (1 - dist * dist / lip / lip);
+    if (h[c] < y || dist < lip) h[c] = clamp(h[c] + (y - h[c]) * 0.16, HMIN, HMAX); scorch[c] = Math.max(scorch[c], Math.min(1, (1 - dist / r) * 3.5) * k); ash[c] = Math.max(ash[c], Math.min(1, (1 - dist / r) * 5 + noiseJ[c]) * k); snow[c] = 0;
+  });
+  markDisc(x, z, r);
+};
 // Heat that eats the ground away and leaves it glowing, then black glass. floor: never melt below this height
 W.melt = function (x, z, r, depth, floor) {
   if (!(r > 0) || !isFinite(x + z + depth)) return;
@@ -915,6 +925,7 @@ function colorVertex(k) {
   r *= t; g *= t; b *= t;
   if (snow[k] > 0) { t = 0.9 + jit * 0.2; mix({ r: 0.72 * t, g: 0.88 * t, b: 0.97 * t }, Math.min(0.92, snow[k])); }
   if (scorch[k] > 0) mix(P.burnt, scorch[k] * 0.82);
+  if (ash[k] > 0) { t = 0.05 + (Math.floor((y + jit * 0.5 + 20) * 1.7) & 1) * 0.022 + jit * 0.03; mix({ r: t * 1.12, g: t * 0.94, b: t }, Math.min(0.97, ash[k])); }
   if (molten[k] > 0) mix({ r: 1.5, g: 0.3 + 0.35 * molten[k], b: 0.04 }, Math.min(0.95, molten[k] * 1.4));
   if (fire[k] > 0) mix(P.ember, Math.min(0.6, fire[k]));
   if (charge[k] > 0) mix(P.zap, 0.45);
@@ -923,7 +934,7 @@ function colorVertex(k) {
 }
 function updateVertexKey(k) {
   var key = 1 + ((wet[k] * 12) | 0) + 16 * ((scorch[k] * 12) | 0) + 256 * (fire[k] > 0 ? 1 + ((Math.min(fire[k], 0.6) * 8) | 0) : 0) +
-    4096 * (charge[k] > 0 ? 1 : 0) + 8192 * ((snow[k] * 7) | 0) + 65536 * ((molten[k] * 12 + 0.9) | 0);
+    4096 * (charge[k] > 0 ? 1 : 0) + 8192 * ((snow[k] * 7) | 0) + 65536 * ((molten[k] * 12 + 0.9) | 0) + 1048576 * ((ash[k] * 7) | 0);
   if (key === colKey[k]) return false;
   colKey[k] = key;
   return true;

@@ -81,7 +81,7 @@ window.CC = window.CC || {};
       const s = CC.bodies.spawn({ shape: 'sphere', size: 0.2, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(24), spin: d.set(4, 1, 0), mat: 'stone', life: 5, owner: p.id, tag: 'fireball' });
       if (!s) return; s.hot = 1;
       const go = blast(3.4, D('ember', 1), 7, 'fire', p.id);
-      s.onHit = (body, h) => { go(body, h); CC.world.melt(h.x, h.z, 2, 0.55); CC.world.addFire(h.x, h.z, 2.2, 6, p.id); };
+      s.onHit = (body, h) => { go(body, h); CC.volcano.light(p, h.x, h.z); CC.world.melt(h.x, h.z, 2, 0.55); CC.world.addFire(h.x, h.z, 2.2, 6, p.id); };
       shots.push({ s, kind: 'fire' }); snd('throw', m.o[0], m.o[1], m.o[2]);
     },
     wave(p, m) { waves.push({ p, x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, hit: false }); snd('wave', m.o[0], m.o[1], m.o[2]); },
@@ -151,10 +151,10 @@ window.CC = window.CC || {};
       s.onHit = (body, h) => {
         if (body.done) return; body.done = true; const x = h.x, y = h.y, z = h.z;
         delayed.push({ t: 0, fn: () => {
-          CC.bodies.remove(body); const Wd = CC.world, R = 3.6; Wd.douse(x, z, R); CC.foam.freeze(x, z, R, p.id); CC.combos.frost(x, z, R, p.id); if (!p.isRemote && !p.boss) act(p, 'peaks', { o: [+x.toFixed(2), 0, +z.toFixed(2)], d: flat(m.d) }); for (const w of twisters) if (Math.hypot(w.x - x, w.z - z) < R + 2) { if (!w.p.isRemote) act(w.p, 'chill', { o: spot(w), d: [w.dx, 0, w.dz], k: w.k }); CC.foam.react(p.id, 'cold', 'Blizzard!', '#7fcdf0'); } snd('glass', x, y, z, 1, 0.6); snd('steam', x, y, z, 0.7);
+          CC.bodies.remove(body); const Wd = CC.world, R = 3.6; Wd.douse(x, z, R); CC.foam.freeze(x, z, R, p.id); CC.combos.frost(x, z, R, p.id); if (!p.isRemote && !p.boss) act(p, 'peaks', { o: [+x.toFixed(2), 0, +z.toFixed(2)], d: flat(m.d) }); for (const w of twisters) if (Math.hypot(w.x - x, w.z - z) < R + 2) { if (!w.p.isRemote || w.p.boss) act(w.p, 'chill', { o: spot(w), d: [w.dx, 0, w.dz], k: w.k }); CC.foam.react(p.id, 'cold', 'Blizzard!', '#7fcdf0'); } snd('glass', x, y, z, 1, 0.6); snd('steam', x, y, z, 0.7);
           CC.fx.catchRing(x, y + 0.2, z, 0xbfeeff); for (let i = 0; i < 9; i++) CC.fx.dust(x + Math.cos(i * 0.7) * 2.2, y + 0.4, z + Math.sin(i * 0.7) * 2.2, 5, 0xe9fbff);
           if (Wd.waterDepth(x, z) > 0.08) for (let i = 0; i < 5; i++) floe(x + (i ? Math.cos(i * 1.57) * 1.7 : 0), z + (i ? Math.sin(i * 1.57) * 1.7 : 0), 1.5);
-          for (const q of CC.targets()) { if (!q.alive || q.id === p.id) continue; const k = Math.hypot(q.pos.x - x, q.pos.z - z) - q.radius; if (k > R || Math.abs(q.pos.y - y) > 4) continue;
+          for (const q of CC.targets()) { if (!q.alive || q.id === p.id || CC.ally(p.id, q)) continue; const k = Math.hypot(q.pos.x - x, q.pos.z - z) - q.radius; if (k > R || Math.abs(q.pos.y - y) > 4) continue;
             CC.damage(q, D('rime', 1) * CC.clamp(1.25 - k / R, 0.3, 1), { owner: p.id, kind: 'ice', x, y, z }); CC.freeze(q, 3); }
         } });
       };
@@ -176,7 +176,7 @@ window.CC = window.CC || {};
     rush(p) { // Overclock belongs to the player, so it carries over to whichever crab comes out next
       p.boost = CC.BOOST; p.energy = 100; const o = p.pos;
       CC.fx.catchRing(o.x, o.y + 0.4, o.z, 0xffe9a8); CC.fx.flashLight(o.x, o.y + 2, o.z, 0xff6fa8, 6, 0.4); snd('catch', o.x, o.y, o.z, 1, 1.5);
-      if (p === CC.me) CC.ui.toast('Overclock!', '#ff6fa8'); else if (CC.state === 'play') CC.ui.kill('Rival is overclocked');
+      if (p === CC.me) CC.ui.toast('Overclock!', '#ff6fa8'); else if (CC.state === 'play') CC.ui.kill((CC.coop ? 'Your friend' : 'Rival') + ' is overclocked');
     },
     blaze(p, m) { // a twister caught fire: from now on it never ends. m.k says which one
       let w = twisters.find(q => q.p === p && q.k === m.k); if (!w) twisters.push(w = { p, k: m.k, t: 3.6, fire: 0, wet: 0, mesh: null });
@@ -486,6 +486,7 @@ window.CC = window.CC || {};
     for (const q of CC.marks(p)) { const f = cone(p, 10, 0.12, q); if (!f) continue; CC.damage(q, D('ember', 0) * f * dt * (1 - 0.25 * q.wet), { owner: p.id, kind: 'fire', x: p.pos.x, y: p.pos.y, z: p.pos.z }); if (!q.isRemote) { q.wet = Math.max(0, q.wet - dt * 1.2); if (q.wet < 0.5) { q.burn = Math.max(q.burn, 2.4); q.burnOwner = p.id; } } }
     p.tick = (p.tick || 0) + dt; if (p.tick < 0.1) return; p.tick = 0;
     const h = trace(eye, dir, 10, p, 0, true);
+    if (h.kind === 'ground' || h.kind === 'water') CC.volcano.light(p, h.x, h.z);
     if (h.kind === 'ground') { CC.world.addFire(h.x, h.z, 0.8, 3.5, p.id); CC.world.melt(h.x, h.z, 1, 0.05); }
     if (h.kind === 'water') CC.world.boil(h.x, h.z, 1.2, 0.35);
     if (h.body) { h.body.hot = Math.min(1, (h.body.hot || 0) + 0.2); if (h.body.mat === 'wood') CC.bodies.ignite(h.body); if (h.body.tag === 'sodium') h.body.pop = true; }
@@ -663,7 +664,7 @@ window.CC = window.CC || {};
       if ((w.wait -= dt) < 0) { w.wait = 2 + Math.random() * 4; for (let i = 0; i < 12; i++) { const [x, z] = rim(3); if (Math.hypot(x - w.x, z - w.z) < 12 && free(x, z)) { w.tx = x; w.tz = z; break; } } }
       const x = w.tx - w.x, z = w.tz - w.z, l = Math.hypot(x, z); w.dx = l > 0.4 ? x / l : 0; w.dz = l > 0.4 ? z / l : 0;
     }
-    const boss = CC.mode === 'boss', tired = w.wind <= (boss ? RUN.wind * 0.7 : 0) || w.tired; w.tired = tired && w.wind < RUN.wind * (boss ? 0.95 : 0.6);
+    const boss = CC.bossFight(), tired = w.wind <= (boss ? RUN.wind * 0.7 : 0) || w.tired; w.tired = tired && w.wind < RUN.wind * (boss ? 0.95 : 0.6);
     w.wind = w.scared && !tired ? w.wind - dt : Math.min(RUN.wind, w.wind + dt * RUN.wind / RUN.rest);
     const sp = !w.scared ? 1.5 : (tired ? boss ? 3 : RUN.slow : RUN.fast) * (w.boxed ? RUN.boxed : 1), ox = w.x, oz = w.z, nx = w.x + w.dx * sp * dt, nz = w.z + w.dz * sp * dt;
     if (free(nx, nz) || !free(w.x, w.z)) { w.x = nx; w.z = nz; } else if (free(nx, w.z)) w.x = nx; else if (free(w.x, nz)) w.z = nz; else w.wait = 0;
@@ -674,7 +675,7 @@ window.CC = window.CC || {};
     if (w.scared && tired && Math.random() < dt * 5) CC.fx.dust(w.x, y + 0.5, w.z, 1, 0xcfe6f5); // panting
   }
   function stepWild(dt) {
-    if (CC.weapons.clock >= nextWild && CC.wild.filter(w => w.alive).length < (small() ? 3 : 4)) { addWild(); nextWild = CC.weapons.clock + (wildN < (small() ? 2 : 4) ? 0 : CC.mode === 'boss' ? 4 : 8); }
+    if (CC.weapons.clock >= nextWild && CC.wild.filter(w => w.alive).length < (small() ? 3 : 4)) { addWild(); nextWild = CC.weapons.clock + (wildN < (small() ? 2 : 4) ? 0 : CC.bossFight() ? 4 : 8); }
     for (const p of CC.players) {
       const h = p.human; if (!p.out || p.isRemote || !h || !h.alive || CC.state !== 'play' && CC.state !== 'menu') continue;
       const w = CC.wild.find(k => k.alive && Math.hypot(k.x - h.pos.x, k.z - h.pos.z) < 1.6);
@@ -704,10 +705,10 @@ window.CC = window.CC || {};
     w.alive = false; CC.scene.remove(w.mesh);
     const y = CC.world.surface(w.x, w.z) + 0.4, def = CC.crabById[w.id], p = n.p;
     CC.fx.catchRing(w.x, y, w.z, new THREE.Color(def.color).getHex()); snd('catch', w.x, y, w.z);
-    if (p.isRemote) { CC.ui.kill('Rival caught ' + def.name); return; }
+    if (p.isRemote) { CC.ui.kill((CC.coop ? 'Your friend' : 'Rival') + ' caught ' + def.name); return; }
     p.energy = 100; p.crabs.push(w.id); p.hpOf.push(p.maxHp); // no limit on how many
     const msg = def.name + ' joined you';
-    if (p === CC.me) CC.ui.toast(msg, def.color); else if (CC.state === 'play') CC.ui.kill('Rival caught ' + def.name);
+    if (p === CC.me) CC.ui.toast(msg, def.color); else if (CC.state === 'play') CC.ui.kill((CC.coop ? 'Your friend' : 'Rival') + ' caught ' + def.name);
   }
 
   // ---- world-side stepping shared by both players
@@ -722,7 +723,7 @@ window.CC = window.CC || {};
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
-    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt);
+    stepWild(dt); CC.pals.step(dt); CC.isles.step(dt); CC.volcano.step(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;

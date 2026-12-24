@@ -6,7 +6,7 @@ window.CC = window.CC || {};
   // participant the room admits can play, whatever their edit rights.
   // Lost messages are harmless: unacknowledged actions ride along in every send until acked.
 
-  var PROTO = 'cc11';
+  var PROTO = 'cc12';
   var SEND_MS = 70;          // ~14 state sends a second
   var URGENT_MS = 50;        // a pending action may go out this soon after the last send
   var HANDSHAKE_MS = 200;
@@ -108,7 +108,8 @@ window.CC = window.CC || {};
       role: role, code: code, room: null, me: null,
       name: str(name || (CC.settings && CC.settings.name), 16, role === 'h' ? 'Host' : 'Guest'),
       t0: now(), lastSend: -1e9, tick: 0, timer: null, off: [],
-      match: null,           // {g: guest peer, seed} chosen by the host
+      match: null,           // {g: guest peer, seed, b: boss, d: difficulty} chosen by the host
+      coop: null,            // {boss, diff} when it is the two of you against a boss
       opp: null,             // opponent peer label
       oppName: 'Rival', seed: 0, started: false, lastHeard: 0,
       lastPresence: null, lastTick: -1,
@@ -161,7 +162,7 @@ window.CC = window.CC || {};
         var onErr = function () { fail(s, 'connection lost'); };
         s.off.push(room.onPeers(function () { if (S === s) scan(s); }, onErr));
         s.timer = setInterval(function () { if (S === s) pulse(s); }, 100);
-        emit('waiting', { text: s.role === 'h' ? 'waiting for a rival: code ' + s.code : 'looking for match ' + s.code });
+        emit('waiting', { text: s.role === 'h' ? 'waiting for your friend: code ' + s.code : 'looking for match ' + s.code });
         pulse(s);
       }, function (e) {
         fail(s, e && e.code === 'limit_reached' ? 'too many rooms, try again' : 'could not join the room');
@@ -201,7 +202,7 @@ window.CC = window.CC || {};
         if (s.match && !opp) { s.match = null; s.opp = null; }      // chosen guest vanished before readying
         if (!s.match && guest) {
           s.opp = guest.peer;
-          s.match = { g: guest.peer, seed: 8 + 8 * Math.floor(Math.random() * 268000000) + Math.max(0, (CC.MAPS || []).indexOf(CC.settings && CC.settings.map)) }; // the last three bits say which map
+          s.match = { g: guest.peer, seed: 8 + 8 * Math.floor(Math.random() * 268000000) + Math.max(0, (CC.MAPS || []).indexOf(CC.settings && CC.settings.map)), b: s.coop ? s.coop.boss : null, d: s.coop ? s.coop.diff : null }; // the last three bits say which map
           s.dirty = true;
           opp = guest;
         }
@@ -213,13 +214,16 @@ window.CC = window.CC || {};
         var m = host.presence.m;
         if (m.g !== s.me) return fail(s, 'match is full');
         var seed = int(m.seed, 1, 2147483646, 0);
-        if (seed) { s.seed = seed; s.opp = host.peer; return start(s, host); }
+        if (seed) { s.seed = seed; s.opp = host.peer; s.coop = pact(m.b, m.d); return start(s, host); }
       }
       return;
     }
     if (opp && opp.presence !== s.lastPresence) receive(s, opp.presence, t);
   }
 
+  function pact(boss, diff) { // only bosses and levels that exist
+    return typeof boss === 'string' && CC.BOSS && Object.prototype.hasOwnProperty.call(CC.BOSS, boss) ? { boss: boss, diff: diff === 'easy' || diff === 'hard' ? diff : 'normal' } : null;
+  }
   function start(s, p) {
     s.started = true;
     s.oppName = str(p.presence.n, 16, 'Rival');
@@ -228,7 +232,7 @@ window.CC = window.CC || {};
     net.status = 'playing';
     net.id = s.role === 'h' ? 0 : 1;
     send(s);
-    emit('start', { seed: s.seed, id: net.id, name: s.oppName });
+    emit('start', { seed: s.seed, id: net.id, name: s.oppName, boss: s.coop && s.coop.boss, diff: s.coop && s.coop.diff });
     if (S === s) receive(s, p.presence, now());
   }
 
@@ -295,6 +299,8 @@ window.CC = window.CC || {};
       energy: num(v.en, 0, 100, 0), burn: num(v.bu, 0, 30, 0), shock: num(v.sh, 0, 30, 0),
       wet: num(v.we, 0, 1, 0), fire: v.f === 1, alt: v.g === 1,
       wild: Array.isArray(v.wd) ? v.wd.slice(0, 8).filter(Array.isArray).map(function (w) { return { key: int(w[0], 0, 1e6, 0), x: num(w[1], -40, 40, 0), z: num(w[2], -40, 40, 0) }; }) : [],
+      boss: Array.isArray(v.bo) ? { x: num(v.bo[0], -40, 40, 0), y: num(v.bo[1], -15, 60, 0), z: num(v.bo[2], -40, 40, 0), vx: num(v.bo[3], -60, 60, 0), vy: num(v.bo[4], -60, 60, 0), vz: num(v.bo[5], -60, 60, 0),
+        yaw: num(v.bo[6], -1e4, 1e4, 0), hp: num(v.bo[7], 0, 5000, 0), poise: num(v.bo[8], 0, 1000, 0), onGround: v.bo[9] === 1 } : null,
       army: int(v.ar, 0, 400, 0), score: int(v.sc, 0, 99, 0), round: int(v.ro, 0, 999, 0)
     };
     // clock offset = smallest observed delay, drifting up slowly so it can recover
@@ -310,6 +316,7 @@ window.CC = window.CC || {};
   // ---------- send ----------
   function r2(v) { return typeof v === 'number' && isFinite(v) ? Math.round(v * 100) / 100 : 0; }
 
+  function bossState(b) { return [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.vel.x), r2(b.vel.y), r2(b.vel.z), r2(b.yaw), b.alive ? Math.max(0.01, r2(b.hp)) : 0, r2(b.poise), b.onGround ? 1 : 0]; }
   function localState() {
     var p = CC.me || (CC.players && CC.players.find(function (q) { return q && q.isLocal; }));
     if (!p || !p.pos) return null;
@@ -319,7 +326,7 @@ window.CC = window.CC || {};
       yw: r2(p.yaw), pt: r2(p.pitch), hp: r2(p.hp), hu: p.human ? [r2(p.human.pos.x), r2(p.human.pos.y), r2(p.human.pos.z), r2(p.human.yaw), r2(p.human.hp), r2(p.human.vel.x), r2(p.human.vel.z), r2(p.human.burn), r2(p.human.wet)] : null, tm: (p.hpOf || []).slice(0, TEAM_MAX).map(function (h) { return String.fromCharCode(35 + Math.ceil(Math.max(0, Math.min(55, h)))); }).join(''), al: p.alive ? 1 : 0, og: p.onGround ? 1 : 0,
       cr: (p.crabs || []).slice(0, TEAM_MAX).map(function (id) { return CRAB_IDS.indexOf(id); }).filter(function (k) { return k >= 0; }).map(function (k) { return k.toString(36); }).join(''), cu: p.cur | 0, en: r2(p.energy), bu: r2(p.burn),
       sh: r2(p.shock), we: r2(p.wet), f: i.fire && !busy ? 1 : 0, g: i.alt && !busy ? 1 : 0,
-      sc: p.score | 0, ro: localRound(),
+      sc: p.score | 0, ro: localRound(), bo: net.id === 0 && CC.coop ? bossState(CC.players[2]) : null, // the host runs the boss
       ar: CC.pals ? CC.pals.army(CC.players[1 - net.id] || {}) : 0, // your rival's tiny Clawds left on this screen: the one they bite keeps count
       wd: net.id === 0 && CC.wild ? CC.wild.filter(function (w) { return w.alive; }).slice(0, 8).map(function (w) { return [w.key, r2(w.x), r2(w.z)]; }) : null // where the host sees the wild crabs
     };
@@ -397,6 +404,14 @@ window.CC = window.CC || {};
       p.yaw = a.yaw; p.pitch = a.pitch;
     }
 
+    var B = net.id === 1 && CC.coop && CC.players[2];
+    if (B && a.boss && L.boss && L.round === localRound()) { // the same smoothing for the boss
+      var g = b && b.boss, m = a.boss, w = g ? Math.max(0, Math.min(1, (rt - a.st) / Math.max(1, b.st - a.st))) : 0, ex = g ? 0 : Math.max(0, Math.min(EXTRAP_MS, rt - a.st)) / 1000; g = g || m;
+      setv(B, 'pos', m.x + (g.x - m.x) * w + m.vx * ex, m.y + (g.y - m.y) * w, m.z + (g.z - m.z) * w + m.vz * ex); setv(B, 'vel', m.vx, m.vy, m.vz);
+      B.yaw = m.yaw + Math.atan2(Math.sin(g.yaw - m.yaw), Math.cos(g.yaw - m.yaw)) * w;
+      if (L.boss.hp < B.hp - 3) B.hurtGlow = 1;
+      B.hp = L.boss.hp; B.poise = L.boss.poise; B.onGround = m.onGround; B.alive = B.hp > 0;
+    }
     p.name = s.oppName;
     p.onGround = L.onGround;
     if (L.crabs.length) {
@@ -410,7 +425,7 @@ window.CC = window.CC || {};
     inp.fire = L.fire; inp.alt = L.alt;
     // health and score only from a state belonging to the round we are in
     if (L.round === localRound()) {
-      if (CC.pals && CC.me) CC.pals.match(CC.me, L.army);
+      if (CC.pals && CC.me && !CC.coop) CC.pals.match(CC.me, L.army);
       if (net.id === 1 && CC.wild) L.wild.forEach(function (n) { var w = CC.wild.find(function (k) { return k.key === n.key; }); if (w) { w.nx = n.x; w.nz = n.z; } });
       p.hp = L.hp; if (L.team.length === L.crabs.length) p.hpOf = L.team; p.alive = L.alive; p.burn = L.burn; p.shock = L.shock;
       var h = p.human, H = L.human;
@@ -432,10 +447,11 @@ window.CC = window.CC || {};
     id: null,                // 0 host, 1 guest, once started
     remote: null,            // last validated remote snapshot (hp, alive, score, round, ...)
     available: available,
-    host: function (name) {
+    host: function (name, coop) { // coop: {boss, diff} to fight a boss together
       close();
-      var code = makeCode();
-      open(newSession('h', code, name));
+      var code = makeCode(), s = newSession('h', code, name);
+      s.coop = coop ? pact(coop.boss, coop.diff) : null;
+      open(s);
       return { code: code };
     },
     join: function (code, name) {
