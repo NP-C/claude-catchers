@@ -108,7 +108,7 @@
   const burnAll = (y, dt) => { for (const q of CC.targets()) { if (!up(q) || q.boss || q.isRemote || q.pos.y > y - 0.05) continue; if (q.isHuman) CC.damage(q, 3 * dt, { kind: 'fire', atk: 'map' }); else { CC.damage(q, 6 * dt, { kind: 'fire', atk: 'map' }); q.vel.y += 20 * dt; } q.burn = Math.max(q.burn, 0.8); q.burnOwner = null; if (Math.random() < 0.3) CC.fx.flame(v.copy(q.pos), w.set(0, 4, 0), 0.8); } };
   const RUN = {
     quake(e, dt) {
-      if (Math.random() < 0.3) CC.fx.shake(0.35); if (e.t > e.n * 0.8 && e.n < 11) {
+      if (e.t > e.n * 0.8 && e.n < 11) {
         e.n++; const g = dice(Math.floor(e.a * 1e6) + e.n * 7919), a = g() * 6.283, r = Math.sqrt(g()) * CC.ARENA * 0.75, /* its own dice each jolt: what happens to people and blocks below must not change where the next one lands */ x = Math.cos(a) * r, z = Math.sin(a) * r, b = g() * 6.283, hill = g() < 0.4, big = 1.2 + g() * 1.6; snd('rock', x, CC.world.height(x, z), z, 1, 0.4); CC.fx.shake(0.6);
         if (hill) { CC.world.raise(x, z, 3.4, big); CC.bodies.wakeNear(x, CC.world.height(x, z), z, 5); for (let i = 0; i < 8; i++) CC.fx.dust(x + Math.cos(i * 0.8) * 2, CC.world.height(x, z), z + Math.sin(i * 0.8) * 2, 4, 0xc9a070); } else CC.world.fissure(x, z, Math.cos(b), Math.sin(b), 16, null);
         for (const q of CC.targets()) if (up(q) && !q.isRemote && !q.boss && q.onGround) { q.vel.y = q.isHuman ? 3 : 6; q.vel.x += (g() - 0.5) * 7; q.vel.z += (g() - 0.5) * 7; q.onGround = false; q.jumped = 0.2; } else { g(); g(); }
@@ -133,7 +133,7 @@
   function stepFate(dt) {
     if (CC.bossFight() || CC.state !== 'play') return; const decides = CC.mode !== 'online' || CC.me && CC.me.id === 0;
     if (decides && !now && CC.weapons.clock > next) start(pick()); if (!now) return;
-    const was = now.t; now.t += dt; if (now.t < 0) { if (Math.random() < 0.25) CC.fx.shake(0.06 + 0.1 * (1 + now.t / WARN)); return; }
+    const was = now.t; now.t += dt; if (now.t < 0) { return; }
     if (was < 0) { CC.ui.toast(NAMES[now.k][0], NAMES[now.k][2]); CC.fx.shake(0.8); snd('bigboom', 0, 4, 0, 1, 0.5); }
     RUN[now.k](now, dt); if (now.t > LAST[now.k]) { now = null; next = CC.weapons.clock + GAP[0] + Math.random() * (GAP[1] - GAP[0]); }
   }

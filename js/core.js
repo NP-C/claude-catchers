@@ -9,7 +9,7 @@ window.CC = window.CC || {};
   CC.me = null;
   CC.state = 'menu';
   CC.mode = 'bot';
-  CC.settings = { sens: 1, volume: 0.7, difficulty: 'normal', quality: 'high' };
+  CC.settings = { sens: 1, volume: 0.7, shake: 0.15, difficulty: 'normal', quality: 'high' };
 
   const handlers = {};
   CC.bus = {
@@ -106,7 +106,7 @@ window.CC = window.CC || {};
     { id: 'jinx', name: 'Jinx', element: 'Luck', color: '#8a4fb0', color2: '#ffd45e',
       blurb: 'Nobody knows what it will do next, Jinx included.',
       primary: { name: 'Wild card', text: 'Throws a random attack from another crab.', cost: 12, cooldown: 0.6 },
-      alt: { name: 'Jackpot', text: 'Spins three random supers and fires them all. Two of a kind sets off all twelve at once.', cost: 50, cooldown: 9 } },
+      alt: { name: 'Jackpot', text: 'Spins three random supers and fires them all. Two of a kind sets off all twelve at once.', cost: 55, cooldown: 11 } },
     { id: 'boom', name: 'Boom', element: 'Explosion', color: '#3f3d49', color2: '#ff7a2a',
       blurb: 'Solves every problem with a bomb. Then the bomb has bombs.',
       primary: { name: 'Cluster bomb', text: 'Bursts into three bombs, and each of those bursts into three more.', cost: 18, cooldown: 0.9 },

@@ -693,11 +693,12 @@ window.CC = window.CC || {};
   var trauma = 0;
   fx.shake = function (amount) {
     amount = num(amount, 0);
-    if (amount > 0) trauma = Math.min(1, Math.max(trauma, amount) + amount * 0.3);
+    if (amount > 0) trauma = Math.min(1, Math.max(trauma, amount)); // never adds up: many small shakes at once stay small
   };
   fx.shakeOffset = function (out) {
     out = out || { x: 0, y: 0, z: 0 };
-    var k = trauma * trauma * 0.22 * (reduced ? 0.15 : 1);
+    var s = CC.settings && CC.settings.shake; if (!(s >= 0)) s = 0.15;
+    var k = trauma * trauma * 0.22 * s * (reduced ? 0.15 : 1);
     out.x = k * (Math.sin(time * 53) * 0.6 + Math.sin(time * 31.7 + 1.3) * 0.4);
     out.y = k * (Math.sin(time * 47.3 + 2.1) * 0.6 + Math.sin(time * 27.1 + 4) * 0.4);
     out.z = k * Math.sin(time * 39.9 + 0.7) * 0.5;
@@ -1048,7 +1049,7 @@ window.CC = window.CC || {};
     dt = num(dt, 0);
     dt = dt < 0 ? 0 : dt > 0.05 ? 0.05 : dt;
     time += dt;
-    trauma = Math.max(0, trauma - dt * 1.7);
+    trauma = Math.max(0, trauma - dt * 3);
 
     var cam = CC.camera;
     if (cam) { camX = cam.position.x; camY = cam.position.y; camZ = cam.position.z; }

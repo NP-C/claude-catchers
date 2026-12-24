@@ -91,7 +91,7 @@ window.CC = window.CC || {};
     const from = CC.players[ownerId]; if (from && from.boss && from !== p) amount *= CC.boss.level() * (p.isHuman ? CC.BOSSHIT : 1); // a trainer running beside you should be able to last
     const atk = src.atk || BY_KIND[src.kind], eff = atk ? CC.effect(atk, CC.crabOf(p)) : 1;
     amount *= eff;
-    if (from && atk && from !== p && !from.isHuman) { const c = CC.crabOf(from), k = CC.BORROW[c]; if (k && atk !== c) amount *= k; } // Jinx and Echo hit with other crabs' attacks
+    if (from && from !== p && !from.isHuman && !from.boss) { const c = from.jinxT > CC.time ? 'jinx' : CC.crabOf(from), k = CC.BORROW[c]; if (k && atk !== c) amount *= k; } // Jinx and Echo hit with other crabs' attacks
     if (p.big > 1 && !p.isHuman) amount /= Math.sqrt(p.big); // a big Titan shrugs things off
     if (p.isHuman) {
       if (own) amount *= 0.5;

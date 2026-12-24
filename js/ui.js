@@ -49,7 +49,7 @@ window.CC = window.CC || {};
   function settings() { return (CC.settings = CC.settings || { sens: 1, volume: 0.7, difficulty: 'normal', quality: 'high' }); }
   function save() {
     var s = settings();
-    try { localStorage.setItem(KEY, JSON.stringify({ sens: sensMul, volume: s.volume, difficulty: s.difficulty, map: s.map, quality: s.quality })); } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify({ sens: sensMul, volume: s.volume, shake: s.shake, difficulty: s.difficulty, map: s.map, quality: s.quality })); } catch (e) {}
     if (CC.bus) CC.bus.emit('settings', s);
   }
   function applySettings() {
@@ -60,6 +60,7 @@ window.CC = window.CC || {};
     s.sens = baseSens * sensMul;
     if (v.volume >= 0 && v.volume <= 1) s.volume = v.volume;
     if (typeof s.volume !== 'number') s.volume = 0.7;
+    s.shake = v.shake >= 0 && v.shake <= 1 ? v.shake : 0.15;
     if (/^(easy|normal|hard)$/.test(v.difficulty)) s.difficulty = v.difficulty;
     s.map = CC.MAPS.indexOf(v.map) >= 0 ? v.map : 'grove';
     if (/^(high|low)$/.test(v.quality)) s.quality = v.quality;
@@ -67,6 +68,7 @@ window.CC = window.CC || {};
     s.quality = s.quality || 'high';
     $('s-sens').value = sensMul; $('o-sens').textContent = sensMul.toFixed(1);
     $('s-vol').value = s.volume; $('o-vol').textContent = Math.round(s.volume * 100) + '%';
+    $('s-shake').value = s.shake; $('o-shake').textContent = s.shake ? Math.round(s.shake * 100) + '%' : 'Off';
     $('s-quality').value = s.quality;
     markDifficulty();
     if (CC.audio && CC.audio.setVolume) CC.audio.setVolume(s.volume);
@@ -679,6 +681,9 @@ window.CC = window.CC || {};
       var v = +this.value; settings().volume = v;
       if (CC.audio && CC.audio.setVolume) CC.audio.setVolume(v);
       $('o-vol').textContent = Math.round(v * 100) + '%'; save();
+    });
+    $('s-shake').addEventListener('input', function () {
+      var v = +this.value; settings().shake = v; $('o-shake').textContent = v ? Math.round(v * 100) + '%' : 'Off'; save();
     });
     $('s-quality').addEventListener('change', function () { settings().quality = this.value; save(); });
     if (CC.bus) CC.bus.on('net', onNet);

@@ -63,14 +63,14 @@ CC.wind = { value: 0 }; // shared clock for swaying leaves and drifting cloud sh
     waves = waves.filter(w => (w.t += dt) < w.life);
     for (let i = 0; i < 4; i++) {
       const w = waves[waves.length - 1 - i], a = F.wave.value[i], h = o.hot && o.hot[i], b = F.hot.value[i];
-      if (w && spot(w.x, w.y, w.z, cam)) { const k = w.t / w.life, f = 1 / v.z; a.set(v.x, v.y, w.r * Math.pow(k, 0.6) * f * 0.8, Math.min(0.05, w.r * 0.045 * f) * (1 - k) * (1 - k)); } else a.w = 0;
+      if (w && spot(w.x, w.y, w.z, cam)) { const k = w.t / w.life, f = 1 / v.z; a.set(v.x, v.y, w.r * Math.pow(k, 0.6) * f * 0.8, Math.min(0.02, w.r * 0.02 * f) * (1 - k) * (1 - k)); } else a.w = 0;
       if (h && !calm && spot(h.x, h.y, h.z, cam)) b.set(v.x, v.y, 3.6 / v.z, Math.min(1.6, 12 / v.z)); else b.w = 0;
     }
     F.t.value = T.full.texture; F.b1.value = T.a.texture; F.b2.value = T.c.texture; F.ray.value = T.ray.texture; F.soft.value = T.s2.texture; F.asp.value = asp; F.time.value = time;
     F.glow.value = o.glow == null ? 1 : o.glow; F.raysK.value = rk; if (o.rayColor) F.rayC.value.setHex(o.rayColor); F.heat.value = calm ? 0 : o.heat || 0; F.tilt.value = o.tilt || 0; F.focus.value = o.focus == null ? 0.45 : o.focus; F.hurt.value = calm ? 0 : o.hurt || 0; F.sat.value = o.sat || 1.1;
     pass(M.final, null);
   }
-  CC.post = { render, shock(x, y, z, r) { if (calm) return; waves.push({ x, y, z, r: Math.min(9, r * 1.7), t: 0, life: 0.55 }); if (waves.length > 4) waves.shift(); } };
+  CC.post = { render, shock(x, y, z, r) { if (calm || CC.settings.shake === 0 || waves.length && waves[waves.length - 1].t < 0.3) return; waves.push({ x, y, z, r: Math.min(9, r * 1.7), t: 0, life: 0.55 }); if (waves.length > 4) waves.shift(); } };
 
   // Leaves lean in the wind; light catches the edge of shapes
   CC.sway = (m, amp) => { m.onBeforeCompile = s => { s.uniforms.uWind = CC.wind; s.uniforms.uAmp = { value: amp };

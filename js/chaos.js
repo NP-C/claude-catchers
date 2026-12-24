@@ -24,7 +24,7 @@
     return { o: [eye.x + dir.x * 0.75, eye.y + dir.y * 0.75, eye.z + dir.z * 0.75], d: [dir.x, dir.y, dir.z], at: [e.x, CC.world.surface(e.x, e.z), e.z] };
   }
   // A borrowed attack hits for its own damage times this. Checked in CC.damage
-  CC.BORROW = { jinx: 0.6, echo: 1.3 };
+  CC.BORROW = { jinx: 0.37, echo: 1.3 };
 
   // ---------------------------------------------------------------- simple thrown things
   function toss(p, m, kind, speed, size, hit, life) {
@@ -62,7 +62,7 @@
   }
   function trample(p, dt) { // too big to go around things
     if (!isTitan(p) || p.big < 1.3 || p.down > 0) return; const B = p.big, sp = Math.hypot(p.vel.x, p.vel.z);
-    p.stompT = (p.stompT || 0) + dt * (sp > 1 && p.onGround ? 1 : 0); if (p.stompT > 0.34 + B * 0.05) { p.stompT = 0; snd('thud', p.pos.x, p.pos.y, p.pos.z, Math.min(1, 0.3 + B * 0.12), Math.max(0.4, 1.2 - B * 0.12)); CC.fx.dust(p.pos.x, p.pos.y + 0.2, p.pos.z, 4, 0xc9a070); if (CC.me && CC.me.pos.distanceTo(p.pos) < 16) CC.fx.shake(Math.min(0.3, B * 0.03)); }
+    p.stompT = (p.stompT || 0) + dt * (sp > 1 && p.onGround ? 1 : 0); if (p.stompT > 0.34 + B * 0.05) { p.stompT = 0; snd('thud', p.pos.x, p.pos.y, p.pos.z, Math.min(1, 0.3 + B * 0.12), Math.max(0.4, 1.2 - B * 0.12)); CC.fx.dust(p.pos.x, p.pos.y + 0.2, p.pos.z, 4, 0xc9a070); }
     if (B > 1.7 && (p.bashT = (p.bashT || 0) - dt) <= 0) { p.bashT = 0.2; for (const k of CC.bodies.blocks.slice()) if (k.alive && !k.float && Math.hypot(k.x - p.pos.x, k.z - p.pos.z) < p.radius + k.half + 0.25 && k.y + k.half > p.pos.y + 0.3 && k.y - k.half < p.pos.y + p.height) CC.bodies.hitBlock(k, 30 * B, v.set(k.x - p.pos.x, 0, k.z - p.pos.z).normalize(), p.id); }
     for (const q of CC.foes(p)) if (up(q) && !(q.trodT > CC.time) && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < p.radius * 0.85 + q.radius * 0.5 && Math.abs(q.pos.y - p.pos.y) < 1.2) { q.trodT = CC.time + 1; const l = Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) || 1; CC.damage(q, 3 + 2 * B, { owner: p.id, kind: 'impact', atk: 'titan', x: p.pos.x, y: p.pos.y, z: p.pos.z }); shove(q, [(q.pos.x - p.pos.x) / l, 0, (q.pos.z - p.pos.z) / l], 5 + B, 3); react(p.id, 'trod', 'Squashed!', '#d8a26a'); }
   }
@@ -93,7 +93,7 @@
     jackpot(p) { if (p.isRemote) return; const L = look(p); act(p, 'spin', { o: L.o.map(r2), d: L.d.map(r3), at: L.at.map(r2), k: seed() }); },
     spin(p, m) { // three reels, the same three on both screens. Two of a kind and every prize there is goes off
       if (!Array.isArray(m.at) || !CC.inside(m.at[0], m.at[2], -1)) return; let s = Math.abs(m.k | 0) || 1; const next = () => { s = (s * 48271) % 2147483647; return s; }; for (let i = 0; i < 4; i++) next();
-      const R = [0, 1, 2].map(() => REELS[next() % REELS.length]), win = R[0] === R[1] || R[1] === R[2] || R[0] === R[2]; snd('catch', m.o[0], m.o[1], m.o[2], 1, 1.4); for (let i = 0; i < 3; i++) CC.fx.catchRing(m.o[0], m.o[1] + i * 0.4, m.o[2], [0xffd45e, 0xff6fa8, 0x6fd6c2][i]);
+      const R = [0, 1, 2].map(() => REELS[next() % REELS.length]), win = R[0] === R[1] || R[1] === R[2] || R[0] === R[2]; p.jinxT = CC.time + 8; /* its prizes stay weak even if Jinx is swapped out */ snd('catch', m.o[0], m.o[1], m.o[2], 1, 1.4); for (let i = 0; i < 3; i++) CC.fx.catchRing(m.o[0], m.o[1] + i * 0.4, m.o[2], [0xffd45e, 0xff6fa8, 0x6fd6c2][i]);
       if (p === CC.me || win) CC.ui.toast(win ? 'JACKPOT! EVERYTHING AT ONCE!' : R.map(r => r[1]).join(' + '), win ? '#ffd45e' : '#c9a4ff'); if (win) { CC.fx.shake(0.8); snd('thunder', m.o[0], m.o[1], m.o[2], 1, 0.8); }
       (win ? REELS : R).forEach((r, i) => delayed.push({ t: 0.15 + i * 0.28, fn: () => pull(p, r[0], m, i) }));
     },
@@ -146,7 +146,7 @@
     for (const p of CC.players) { stepSize(p, dt); trample(p, dt); }
     for (const f of shots) if (f.kind === 'bomb' && Math.random() < 0.5) CC.fx.sparks(f.s.pos.x, f.s.pos.y + f.r, f.s.pos.z, 1, 0xffb050);
   }
-  function reset() { shots = []; waves = []; log = []; main = {}; held = {}; for (const p of CC.players) { p.grown = 0; p.big = 1; p.stompT = p.bashT = 0; if (!p.boss) { p.radius = 0.5; p.height = 1.2; } for (const q of [p, p.human]) if (q) q.trodT = 0; } }
+  function reset() { shots = []; waves = []; log = []; main = {}; held = {}; for (const p of CC.players) { p.grown = 0; p.big = 1; p.jinxT = 0; p.stompT = p.bashT = 0; if (!p.boss) { p.radius = 0.5; p.height = 1.2; } for (const q of [p, p.human]) if (q) q.trodT = 0; } }
 
   // ---------------------------------------------------------------- drawing
   const lin = c => new THREE.Color(c).convertSRGBToLinear(), INK = lin('#2c2a33'), FUSE = lin('#ffb03c'), RED = lin('#d8432f'), TEAL = lin('#7fe0d4'), PALE = lin('#e6fffb');
