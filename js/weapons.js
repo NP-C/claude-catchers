@@ -138,13 +138,13 @@ window.CC = window.CC || {};
         if (body.done) return; body.done = true;
         CC.fx.sparks(h.x, h.y, h.z, 10, 0xffd9a0); snd('clang', h.x, h.y, h.z, 0.7);
         const o = h.other;
-        if (o && o.input) { CC.damage(o, D('magna', 0) * k, { owner: p.id, kind: 'impact', atk: 'magna', x: m.o[0], y: h.y, z: m.o[2] }); shove(o, m.d, 2 * k, 0.3 * k); }
+        if (o && o.input) { CC.damage(o, D('magna', 0) * k * (o.boss ? 0.55 : 1), { /* a boss is too big to miss, so every scrap lands */ owner: p.id, kind: 'impact', atk: 'magna', x: m.o[0], y: h.y, z: m.o[2] }); shove(o, m.d, 2 * k, 0.3 * k); }
         else if (o && o.half) CC.bodies.hitBlock(o, 12, b.fromArray(m.d), p.id);
       };
       s.onHit = hit(0.7); shots.push({ s, kind: 'steel' }); snd('clang', m.o[0], m.o[1], m.o[2], 0.6, 1.5);
       for (let i = 0; i < 3; i++) { // bolts, cubes and other junk fly along, a little off the line
         const u = m.o[0] * 7.3 + m.o[2] * 3.1 + m.d[0] * 91 + i * 2.1, e = 0.05, j = CC.bodies.spawn({ shape: i === 1 ? 'box' : 'sphere', size: i === 1 ? [0.36, 0.36, 0.36] : 0.17, pos: a.fromArray(m.o).add(c.set(Math.sin(u) * 0.3, 0.12 * i, Math.cos(u) * 0.3)), vel: b.set(m.d[0] + Math.sin(u) * e, m.d[1] + Math.sin(u * 1.7) * e * 0.6, m.d[2] + Math.cos(u) * e).multiplyScalar(50 - i * 3), spin: d.set(7, 3, 9), mat: 'steel', owner: p.id, tag: 'slug' });
-        if (j) { thin(); j.onHit = hit(0.18); shots.push({ s: j, kind: 'steel' }); }
+        if (j) { thin(); j.onHit = hit(0.13); shots.push({ s: j, kind: 'steel' }); }
       }
     },
     shard(p, m) {
