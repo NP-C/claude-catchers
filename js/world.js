@@ -929,6 +929,22 @@ function updateVertexKey(k) {
   return true;
 }
 
+// Everything planted on the ground rides up and down with it: flowers, pebbles, the woods and the spires
+var rooted = [];
+function settle(list) {
+  rooted = list.map(function (m) { var a = m.instanceMatrix.array, off = new Float32Array(m.count); for (var i = 0; i < m.count; i++) off[i] = a[i * 16 + 13] - height(a[i * 16 + 12], a[i * 16 + 14]); return { m: m, off: off }; });
+}
+function follow(i0, i1, j0, j1) {
+  var x0 = -HALF + (i0 - 1) * CELL, x1 = -HALF + (i1 + 1) * CELL, z0 = -HALF + (j0 - 1) * CELL, z1 = -HALF + (j1 + 1) * CELL;
+  rooted.forEach(function (r) {
+    var a = r.m.instanceMatrix.array, hit = false;
+    for (var i = 0; i < r.off.length; i++) {
+      var x = a[i * 16 + 12], z = a[i * 16 + 14]; if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      a[i * 16 + 13] = height(x, z) + r.off[i] - (r.m === R.flowers && scorch[cellI(z) * N + cellI(x)] > 0.5 ? 1 : 0); hit = true; // burnt flowers are gone
+    }
+    if (hit) r.m.instanceMatrix.needsUpdate = true;
+  });
+}
 function flushTerrain() {
   var j, i, k;
   if (dJ1 >= 0) {
@@ -943,7 +959,7 @@ function flushTerrain() {
     }
     upload(R.tPos, dJ0, dJ1);
     upload(R.tNor, dJ0, dJ1);
-    cJ0 = Math.min(cJ0, dJ0); cJ1 = Math.max(cJ1, dJ1);
+    cJ0 = Math.min(cJ0, dJ0); cJ1 = Math.max(cJ1, dJ1); follow(dI0, dI1, dJ0, dJ1);
     dI0 = N; dJ0 = N; dI1 = -1; dJ1 = -1;
   }
   if (cJ1 >= 0) { upload(R.tCol, cJ0, cJ1); cJ0 = N; cJ1 = -1; }
@@ -1276,6 +1292,7 @@ function theme() {
   } else if (hell) plantHell('');
   R.shade.value = hell || snow || open === 'reef' ? 0 : 1;
   if (g) plantGrove();
+  settle(g ? [R.flowers, R.stones, R.woods.trunk, R.woods.leaf] : hell || open ? [R.spires, R.seams] : []);
 }
 // how the finished picture should look on this map, for post.js
 W.mood = function () {

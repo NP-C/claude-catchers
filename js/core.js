@@ -42,7 +42,7 @@ window.CC = window.CC || {};
     { id: 'fault', name: 'Fault', element: 'Earth', color: '#a67c58', color2: '#d9b36c',
       blurb: 'Rips the island open and hurls the pieces.',
       primary: { name: 'Boulder', text: 'A heavy rock. It leaves a pile of dirt where it lands, so build hills.', cost: 14, cooldown: 0.7 },
-      alt: { name: 'Fissure', text: 'Cracks the earth open in a flash. Hit the same spot again and the ditch gets deeper and wider.', cost: 40, cooldown: 3.5 } },
+      alt: { name: 'Fissure', text: 'Cracks the earth open in a flash. Hit the same spot again and the ditch gets deeper and wider.', cost: 55, cooldown: 3.5 } },
     { id: 'volt', name: 'Volt', element: 'Electricity', color: '#eab84a', color2: '#5a4fcf',
       blurb: 'Jumps through steel and charges any connected water.',
       primary: { name: 'Chain arc', text: 'Zaps, then runs through every bit of metal nearby.', cost: 10, cooldown: 0.36 },
@@ -99,12 +99,13 @@ window.CC = window.CC || {};
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
   const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7 };
   // From tournaments between computer players: evens out both attacks of each crab
-  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.82, lumen: 1.1, rime: 1.28, magna: 1.3, orbit: 1.35, fault: 1.35, bloom: 1.4, sonnet: 0.88 };
+  const POWER = { alka: 0.62, ember: 0.7, tide: 0.8, volt: 0.97, gale: 0.82, lumen: 1.1, rime: 1.28, magna: 1.3, orbit: 1.35, fault: 1.5, bloom: 1.4, sonnet: 0.88 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1) * (POWER[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);
     b.dmg = b.cost * CC.DPS / CC.DRAIN * (POWER[id] || 1);
   });
+  CC.crabById.fault.alt.dmg = 24; // Fissure is for reshaping the map, so it hurts less than its price suggests
   CC.crabById.haiku.primary.dmg = 1; // the tiny Clawds do the work
   CC.NIBBLE = { bite: 1, every: 7, max: 200, hp: 2 }; // one bite each every 7 seconds, however big the army is
 

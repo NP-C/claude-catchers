@@ -355,7 +355,7 @@ window.CC = window.CC || {};
     var wet = S.vis && targetWet(e);
     if (id === 'ember') pick = d < a.range ? a : b;
     else if (id === 'tide') pick = d < b.range && r < 0.28 ? b : a;
-    else if (id === 'fault') pick = e.onGround && d > b.min && d < b.range && r < (S.vis ? 0.5 : 0.75) ? b : a;
+    else if (id === 'fault') pick = e.onGround && d > b.min && d < b.range && r < (S.vis ? 0.25 : 0.5) ? b : a;
     else if (id === 'volt') pick = !S.vis || d > a.range || (r < 0.25 && d > b.min) ? b : a;
     else if (id === 'alka') pick = (wet && d > b.min && !easy) || (r < 0.15 && d > b.min && d < b.range) ? b : a;
     else if (id === 'magna') pick = (S.steel || d < 9) && r < 0.35 ? b : a;
