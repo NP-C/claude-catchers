@@ -69,16 +69,16 @@ window.CC = window.CC || {};
       if (i % 11 === 0 && R > 5) bolt(s.p, x, z); }
     for (let i = 0; i < 2 + R * 0.25; i++) { const u = Math.random() * 6.28, l = R * (0.3 + Math.random() * 0.7); if (Math.random() < 0.5) CC.fx.dust(s.x + Math.cos(u) * l, y + 0.3, s.z + Math.sin(u) * l, 1, 0xd6e6ee); else CC.fx.spray(v.set(s.x + Math.cos(u) * l, y + Math.random() * 5, s.z + Math.sin(u) * l), w.set(-Math.sin(u) * 14, 3, Math.cos(u) * 14), 0.25); }
   }
-  function bolt(p, x, z) { if (CC.inside(x, z, 0.5)) DO.strike(p, { o: [x, 0, z], d: [0, 0, 1], at: [x, 0, z] }); }
+  function bolt(p, x, z) { if (CC.inside(x, z, 0.5)) DO.strike(p, { o: [x, 0, z], d: [0, 0, 1], at: [x, 0, z], wild: true }); }
 
   // The permanent storm: rain, wind, floods and lightning until the match ends
   function stepSky(dt) {
     const W = CC.world, s = sky; s.t += dt; const hell = CC.map === 'hell', a = s.k + s.t * 0.12, gust = 0.55 + 0.45 * Math.sin(s.t * 0.7 + s.k), x = Math.cos(a) * gust, z = Math.sin(a) * gust; s.wx = x; s.wz = z;
+    if (!hell) { W.rain((0.022 + s.t * 0.0007) * dt); const l = W.rained(), k = l > 12 ? 3 : l > 4 ? 2 : l > 1 ? 1 : 0; if (k > (s.mark || 0)) { s.mark = k; CC.ui.toast(['', 'The arena is flooding', 'Everything is going under', 'Nothing but sea'][k], '#4aa8f0'); } } // it pours harder and harder, and there is no upper limit
     for (const q of CC.targets()) if (!q.isRemote && q.alive && !q.boss) { q.wet = Math.max(q.wet, 0.55); if (!q.isHuman) { q.vel.x += x * (q.onGround ? 9 : 5) * dt; q.vel.z += z * (q.onGround ? 9 : 5) * dt; } }
     for (const b of CC.bodies.list) if (b.alive && b.mass < 120 && b.vel.lengthSq() > 0.4) { b.vel.x += x * 5 * dt; b.vel.z += z * 5 * dt; }
-    const n = Math.floor(s.t / 0.5); if (n !== s.n) { s.n = n; let best = null, low = 1e9; // water runs to the lowest places
-      for (let i = 0; i < 5; i++) { const e = { x: (rnd(s.k + n, i) - 0.5) * 2 * CC.ARENA, z: (rnd(i, s.k + n) - 0.5) * 2 * CC.ARENA }; if (!CC.inside(e.x, e.z, 1)) continue; W.douse(e.x, e.z, 2.6); const h = W.surface(e.x, e.z); if (h < low && W.waterDepth(e.x, e.z) < 0.7) { low = h; best = e; } }
-      if (best && !hell) W.addWater(best.x, best.z, 1.6, 0.4); if (n % 9 === 0) { const r = CC.ARENA * 0.85 * Math.sqrt(rnd(n, s.k)), u = rnd(s.k, n) * 6.28; bolt(s.p, Math.cos(u) * r, Math.sin(u) * r); }
+    const n = Math.floor(s.t / 0.5); if (n !== s.n) { s.n = n;       for (let i = 0; i < 5; i++) { const e = { x: (rnd(s.k + n, i) - 0.5) * 2 * CC.ARENA, z: (rnd(i, s.k + n) - 0.5) * 2 * CC.ARENA }; if (!CC.inside(e.x, e.z, 1)) continue; W.douse(e.x, e.z, 2.6); }
+      if (n % 9 === 0) { const r = CC.ARENA * 0.85 * Math.sqrt(rnd(n, s.k)), u = rnd(s.k, n) * 6.28; bolt(s.p, Math.cos(u) * r, Math.sin(u) * r); }
       if (n % 8 === 3) snd('wave', 0, 6, 0, 0.7, 0.35); }
   }
   function step(dt) {
@@ -92,7 +92,7 @@ window.CC = window.CC || {};
   const at = (x, z) => { let k = 0; for (const s of storms) k = Math.max(k, Math.min(1, (s.R + 3.5 - Math.hypot(s.x - x, s.z - z)) / 4)); return k; };
 
   // ---------------------------------------------------------------- drawing
-  const time = { value: 0 }, pool = []; let cubes = null, rain = null, veil = null, shade = 0;
+  const time = { value: 0 }, pool = []; let sea = null, level = 0, cubes = null, rain = null, veil = null, shade = 0;
   const lin = c => new THREE.Color(c).convertSRGBToLinear(), GREY = ['#eef4f6', '#c4d3da', '#9fb4c0', '#7f96a6'].map(lin), DARK = ['#59656f', '#46515b', '#6c7882'].map(lin);
   function funnel() {
     const pts = []; for (let i = 0; i <= 18; i++) { const y = i / 18; pts.push(new THREE.Vector2(0.32 + 0.68 * Math.pow(y, 1.5), y)); } const geo = new THREE.LatheGeometry(pts, 40), g = new THREE.Group();
@@ -111,14 +111,16 @@ window.CC = window.CC || {};
       for (let j = 0; j < 90; j++) { const arm = j % 3, u = j / 90, l = s.R * (0.7 + u * 1.25), a = arm * 2.094 + u * 5 - T * (1.5 / (1 + s.R * 0.07)), b = 0.7 + s.R * 0.13 * (1.2 - u * 0.5); put(s.x + Math.cos(a) * l, y + H * 0.96 + Math.sin(j * 5.1) * 0.8, s.z + Math.sin(a) * l, b * 1.5, b * 0.6, b, -a, GREY[(j + arm) % 4]); } // cloud arms
       for (let j = 0; j < 26; j++) { const k = (j / 26 + T * 0.13) % 1, a = j * 2.4 - T * 5, l = s.R * (0.4 + k * 0.6); put(s.x + Math.cos(a) * l, y + k * H * 0.8, s.z + Math.sin(a) * l, 0.35, 0.35, 0.35, a, DARK[j % 3]); } });
     for (let i = storms.length; i < pool.length; i++) pool[i].visible = false;
-    if (sky) for (let j = 0; j < 150; j++) { const arm = j % 4, u = j / 150, l = 6 + u * 44, a = arm * 1.571 + u * 4.2 - T * 0.09, k = Math.min(1, sky.t * 0.5), b = (4 + u * 6) * k; put(Math.cos(a) * l, 27 + Math.sin(j * 3.7) * 1.8 - u * 3, Math.sin(a) * l, b * 1.5, b * 0.38, b, -a, DARK[j % 3]); } // the whole sky turns
+    if (sky) for (let j = 0; j < 150; j++) { const arm = j % 4, u = j / 150, l = 6 + u * 44, a = arm * 1.571 + u * 4.2 - T * 0.09, k = Math.min(1, sky.t * 0.5), b = (4 + u * 6) * k; put(Math.cos(a) * l, 27 + W.rained() + Math.sin(j * 3.7) * 1.8 - u * 3, Math.sin(a) * l, b * 1.5, b * 0.38, b, -a, DARK[j % 3]); } // the whole sky turns
     cubes.count = n; cubes.visible = n > 0; cubes.instanceMatrix.needsUpdate = true; if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
-    const cam = CC.camera && CC.camera.position, big = storms.reduce((m, s) => Math.max(m, s.R / full()), 0), hard = sky ? Math.min(1, sky.t * 0.4) : big * 0.6, num = cam ? Math.floor(520 * hard * (CC.settings.quality === 'low' ? 0.4 : 1)) : 0, snow = CC.map === 'snow', wx = sky ? sky.wx : 0.4, wz = sky ? sky.wz : 0.2;
+    const cam = CC.camera && CC.camera.position, big = storms.reduce((m, s) => Math.max(m, s.R / full()), 0), hard = sky ? Math.min(1, sky.t * 0.4) : big * 0.6, num = cam ? Math.floor(520 * (sky ? 1 : hard) * (CC.settings.quality === 'low' ? 0.4 : 1)) : 0, snow = CC.map === 'snow', wx = sky ? sky.wx : 0.4, wz = sky ? sky.wz : 0.2;
     for (let i = 0; i < num; i++) { const f = snow ? 5 : 26, y = 16 - (T * f + rnd(i, 3) * 20) % 20, d = y / f * 9; const x = cam.x + (rnd(i, 1) - 0.5) * 34 - wx * d, z = cam.z + (rnd(i, 2) - 0.5) * 34 - wz * d; o3.position.set(x, cam.y + y - 6, z); o3.rotation.set(-wz * 0.3, 0, wx * 0.3); if (snow) o3.scale.set(0.09, 0.09, 0.09); else o3.scale.set(0.025, 0.75, 0.025); o3.updateMatrix(); rain.setMatrixAt(i, o3.matrix); rain.setColorAt(i, CC.map === 'hell' ? DARK[2] : GREY[i % 2]); }
+    if (sky && W.rained() > 0.8 && !sea) { sea = new THREE.Mesh(new THREE.RingGeometry(31, 260, 64), new THREE.MeshStandardMaterial({ color: 0x2f7f93, roughness: 0.25, transparent: true, opacity: 0.9 })); sea.rotation.x = -Math.PI / 2; CC.scene.add(sea); } // the flood reaches past the edge of the arena
+    if (sea) { sea.visible = !!sky && W.rained() > 0.8; if (sea.visible) { let s = 0; for (let i = 0; i < 8; i++) s += W.surface(Math.cos(i * 0.785) * 30, Math.sin(i * 0.785) * 30); level += (s / 8 - level) * Math.min(1, dt * 3); sea.position.y = Math.min(level, W.rained() * 1.4) - 0.06; } else level = 0; }
     rain.count = num; rain.visible = num > 0; rain.instanceMatrix.needsUpdate = true; if (rain.instanceColor) rain.instanceColor.needsUpdate = true;
     if (!veil) { veil = document.createElement('div'); veil.id = 'storm'; veil.setAttribute('aria-hidden', 'true'); document.body.insertBefore(veil, document.getElementById('hud')); }
     shade += ((CC.state === 'menu' ? 0 : hard) - shade) * Math.min(1, dt * 1.5); veil.style.opacity = shade < 0.01 ? 0 : shade.toFixed(3);
   }
-  function reset() { clouds = []; storms = []; sky = null; shade = 0; for (const g of pool) g.visible = false; if (cubes) cubes.count = rain.count = 0; if (veil) veil.style.opacity = 0; for (const p of CC.players) p.meetT = 0; }
+  function reset() { clouds = []; storms = []; sky = null; shade = 0; for (const g of pool) g.visible = false; level = 0; if (sea) sea.visible = false; if (cubes) cubes.count = rain.count = 0; if (veil) veil.style.opacity = 0; for (const p of CC.players) p.meetT = 0; }
   CC.storm = { step, sync, reset, at, dark: () => shade, get state() { return { clouds, storms, sky }; } };
 })();

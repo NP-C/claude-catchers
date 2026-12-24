@@ -101,7 +101,7 @@
     },
     meteor(p, m) {
       const x = m.at[0], z = m.at[2], end = m.k === 1, n = m.k === 2 ? 1 : end ? 19 : 9, big = m.k === 2 ? 0.75 : end ? 2.7 : 1.9; if (n > 1) react(p.id, 'shower', end ? 'EXTINCTION EVENT!' : 'Meteor storm!', '#8fb4ff'); snd('wave', x, CC.world.surface(x, z), z, 1, 0.3); if (n > 1) snd('thunder', x, 10, z, 1, 0.5);
-      for (let i = 0; i < n; i++) { const a = rnd(x, z, i) * 6.28, R = i ? 4 + rnd(z, x, i) * (end ? 13 : 7) : 0, e = { x: x + Math.cos(a) * R, z: z + Math.sin(a) * R }; CC.keepIn(e, 1); falls.push({ p, x: e.x, z: e.z, t: i ? -0.5 - i * (end ? 0.22 : 0.26) : 0, s: i ? 0.65 + rnd(x, z, i + 40) * 0.35 : big, hit: i ? 0.22 : m.k === 2 ? 0.3 : end ? 1.3 : 1, fall: i || m.k === 2 ? 1.1 : 1.8 }); }
+      for (let i = 0; i < n; i++) { const a = rnd(x, z, i) * 6.28, R = i ? 4 + rnd(z, x, i) * (end ? 13 : 7) : 0, e = { x: x + Math.cos(a) * R, z: z + Math.sin(a) * R }; CC.keepIn(e, 1); falls.push({ p, x: e.x, z: e.z, t: i ? -0.5 - i * (end ? 0.22 : 0.26) : 0, s: i ? 0.65 + rnd(x, z, i + 40) * 0.35 : big, hit: i ? 0.22 : m.k === 2 ? (m.weak ? 0.14 : 0.3) : end ? 1.3 : 1, fall: i || m.k === 2 ? 1.1 : 1.8 }); }
     },
   });
   // ---------------------------------------------------------------- shadow twins

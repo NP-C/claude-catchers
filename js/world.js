@@ -147,10 +147,10 @@ function cast(o, dir, max, water) {
   if (!l) return null;
   dx /= l; dy /= l; dz /= l;
   if (max === undefined) max = 100;
-  var t = 0, prev = 0;
+  var t = 0, prev = 0, roof = water ? HMAX + rained : HMAX; // rain can lift the water above the highest ground
   for (var n = 0; n < 2000; n++) {
     var x = o.x + dx * t, y = o.y + dy * t, z = o.z + dz * t;
-    if (dy >= 0 && y > HMAX + 0.5) return null;
+    if (dy >= 0 && y > roof + 0.5) return null;
     var g = height(x, z), s = g;
     if (water) { var w = waterDepth(x, z); if (w > 0.05) s = g + w; }
     if (y <= s) {
@@ -166,7 +166,7 @@ function cast(o, dir, max, water) {
     if (t >= max) return null;
     prev = t;
     // big steps only when well above the highest possible ground
-    var step = y > HMAX ? Math.max(0.25, (y - HMAX) * 0.7) : 0.2;
+    var step = y > roof ? Math.max(0.25, (y - roof) * 0.7) : 0.2;
     t = Math.min(max, t + step);
   }
   return null;
@@ -325,7 +325,7 @@ W.reset = function (seed) {
   theme();
   qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); ash.fill(0); snow.fill(0); molten.fill(0); sunk.fill(0); moltenList.length = 0; sinkT = 0; fire.fill(0); charge.fill(0); colKey.fill(0);
   fireList.length = 0; chargeList.length = 0; tips.length = 0; opening.length = 0; gas.length = 0;
-  volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
+  rained = 0; volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
   markT(0, 0, N - 1, N - 1);
   waterDirty = true;
 };
@@ -478,7 +478,9 @@ function advanceFissures(dt) {
 }
 
 // ---------------------------------------------------------------- water
-var volBase = -1, flooded = false, floodN = 0;
+var volBase = -1, flooded = false, floodN = 0, rained = 0; // rained: metres of rain the permanent storm has poured on every spot
+W.rain = function (metres) { if (hell || !(metres > 0)) return; rained += metres; for (var k = 0; k < NN; k++) d[k] += metres; wake(); };
+W.rained = function () { return rained; };
 function simulate(dt) {
   var C = dt * (CC.G || 14), maxq = 0, i, j, k, a, b, q, He;
   for (j = 0; j < N; j++) {
@@ -542,7 +544,7 @@ function simulate(dt) {
     }
   }
   // water stays for the whole match; only a flood beyond about 30 cm over the arena slowly soaks away
-  if (volBase >= 0 && ++floodN > 60) { floodN = 0; flooded = W.volume() > volBase + 0.3 * 3.14 * CC.ARENA * CC.ARENA; }
+  if (rained > 0) flooded = false; else if (volBase >= 0 && ++floodN > 60) { floodN = 0; flooded = W.volume() > volBase + 0.3 * 3.14 * CC.ARENA * CC.ARENA; }
   if (flooded) { b = 1 - 0.02 * dt; for (k = 0; k < NN; k++) d[k] *= b; }
   for (k = 0; k < NN; k++) {
     a = d[k];

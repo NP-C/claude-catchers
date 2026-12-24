@@ -54,7 +54,7 @@ window.CC = window.CC || {};
     build((Math.random() * 1e6) | 0);
   }
   function build(seed) {
-    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.isles.reset(); CC.volcano.reset(); CC.storm.reset(); CC.tricks.reset();
+    CC.seed(seed); CC.fx.clear(); CC.world.reset(seed); CC.bodies.reset(seed); CC.weapons.reset(seed); CC.foam.reset(); CC.combos.reset(); CC.inferno.reset(); CC.pals.reset(); CC.isles.reset(); CC.volcano.reset(); CC.storm.reset(); CC.towers.reset(); CC.chem.reset(); CC.tricks.reset();
     for (const p of CC.players) { p.fell = false; CC.spawnPlayer(p); if (p.isBot) CC.bot.reset(p); }
     if (CC.boss) CC.boss.reset();
     deadT = 0; over = null;
@@ -260,7 +260,7 @@ window.CC = window.CC || {};
 
   function draw(dt) {
     const C = CC.camera;
-    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.volcano.sync(); CC.tricks.sync(); CC.storm.sync(dt); CC.inferno.sync(dt, CC.weapons.tornadoes());
+    CC.world.sync(dt); CC.bodies.sync(dt); CC.env.sync(dt); CC.weapons.sync(dt); CC.foam.sync(); CC.combos.sync(); CC.pals.sync(); CC.volcano.sync(); CC.tricks.sync(); CC.storm.sync(dt); CC.towers.sync(); CC.chem.sync(); CC.inferno.sync(dt, CC.weapons.tornadoes());
     for (const p of CC.players) if (p.rig) {
       const id = CC.crabOf(p), out = p.hp <= 0 || !p.alive, sp = Math.hypot(p.vel.x, p.vel.z);
       if (id !== p.shown) { // sent out
@@ -297,7 +297,7 @@ window.CC = window.CC || {};
         pivot(p, C.position); v4.copy(v2).negate(); let r = p.out ? 6.5 : p.nova > 0 ? 8.5 : 4.3;
         const h = CC.bodies.raycast(C.position, v4, r + 0.3), g = CC.world.raycast(C.position, v4, r + 0.3);
         if (h && !(h.body && h.body.r < 0.5)) r = Math.min(r, h.t - 0.3); if (g) r = Math.min(r, g.t - 0.3);
-        r = Math.max(0.3, r); camR = r < camR ? r : CC.lerp(camR, r, 1 - Math.exp(-6 * dt)); C.position.addScaledVector(v4, camR);
+        r = Math.max(0.3, r); camR = r < camR ? r : CC.lerp(camR, r, 1 - Math.exp(-6 * dt)); C.position.addScaledVector(v4, camR); if (CC.world.rained() > 0 && CC.world.waterDepth(C.position.x, C.position.z) > 1.8) C.position.y = Math.max(C.position.y, CC.world.surface(C.position.x, C.position.z) + 0.45); // keep the view above the flood
       }
       const at = p.out ? p.human.pos : p.pos; if (p.moved && p.moved.distanceTo(at) > 5) eyeY = null; (p.moved = p.moved || new THREE.Vector3()).copy(at);
       eyeY = eyeY == null || Math.abs(C.position.y - eyeY) > 1.5 ? C.position.y : CC.lerp(eyeY, C.position.y, 1 - Math.exp(-22 * dt)); C.position.y = eyeY;

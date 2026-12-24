@@ -41,8 +41,8 @@ window.CC = window.CC || {};
             W('fault', true, { kind: 'ground', speed: 22, min: 3, range: 21, need: 35 })],
     volt: [W('volt', false, { kind: 'direct', min: 0, range: 25, need: 18 }),
            W('volt', true, { kind: 'strike', delay: 0.7, min: 6, range: 34, need: 40 })],
-    alka: [W('alka', false, { kind: 'arc', ball: 'nitro', min: 7.5, range: 30, need: 25 }),
-           W('alka', true, { kind: 'arc', ball: 'sodium', min: 8, range: 22, need: 35 })],
+    alka: [W('alka', false, { kind: 'arc', ball: 'nitro', min: 7.5, range: 30, need: 16 }),
+           W('alka', false, { kind: 'arc', ball: 'nitro', min: 4.5, range: 26, need: 16 })],
     magna: [W('magna', false, { kind: 'arc', ball: 'slug', min: 0, range: 50, need: 20 }),
             W('magna', true, { kind: 'magnet', min: 0, range: 22, need: 20 })],
     rime: [W('rime', false, { kind: 'arc', ball: 'shard', min: 0, range: 32, need: 10 }),
@@ -366,7 +366,7 @@ window.CC = window.CC || {};
     else if (id === 'alka') pick = (wet && d > b.min && !easy) || (r < 0.15 && d > b.min && d < b.range) ? b : a;
     else if (id === 'magna') pick = (S.steel || d < 9) && r < 0.35 ? b : a;
     else if (id === 'rime') pick = d > b.min && d < b.range && (wet || r < 0.25) ? b : a;
-    else if (id === 'gale' || id === 'orbit' || id === 'haiku' || id === 'sonnet' || id === 'bloom' || id === 'lumen' || id === 'warp' || id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet') pick = d > b.min && d < b.range && r < 0.32 ? b : a;
+    else if (id === 'gale' || id === 'orbit' || id === 'haiku' || id === 'sonnet' || id === 'bloom' || id === 'lumen' || id === 'warp' || id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet') pick = d > b.min && d < b.range && r < (id === 'lumen' ? 0.12 : 0.32) ? b : a; // Supernova takes 6 seconds, so not too often
     else if (id === 'tempo') pick = rushReady(p) ? b : a;
     var en = p.energy == null ? 100 : p.energy;
     if (d > pick.range || d < pick.min || en < need(pick)) {

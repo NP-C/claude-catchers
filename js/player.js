@@ -203,7 +203,8 @@ window.CC = window.CC || {};
         W.normal(p.pos.x, p.pos.z, nrm); p.vel.y = nrm.y < STEEP && !ice && !p.boss && p.pos.y < ground + 0.1 ? 3.5 : 7; p.onGround = false; p.jumped = 0.25; // hardly any foothold on a wall
         CC.audio.play('jump', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 });
       }
-      if (sub > 1) p.vel.y += (I.jump ? 26 : 13) * dt; // float, swim up
+      if (depth > 1.8) { if (sub > 0.45) { p.onGround = false; p.jumped = Math.max(p.jumped || 0, 0.05 + dt); } if (sub > 0.45) p.vel.y += (I.jump ? 34 : 24) * Math.min(1.3, sub + 0.3) * dt; if (I.jump && sub > 0.2 && sub < 0.9 && p.vel.y < 2) { p.vel.y = 6.5; p.jumped = 0.25; } } // out of your depth: you float, and jumping leaps out of the water
+      else if (sub > 1) p.vel.y += (I.jump ? 26 : 13) * dt; // float, swim up
     } else {
       p.vel.x *= Math.exp(-4 * dt); p.vel.z *= Math.exp(-4 * dt);
     }

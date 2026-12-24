@@ -383,7 +383,7 @@ window.CC = window.CC || {};
     }
     var poor = !(me.boost > 0) && !!(def && def.cost && me.energy < def.cost);
     if (changed(which + 'poor', poor)) el.classList.toggle('poor', poor);
-    text(which + 'name', el.lastElementChild, (def && def.name) || '');
+    text(which + 'name', el.lastElementChild, def === CC.crabById.alka.primary && CC.me ? CC.chem.name(CC.me) : (def && def.name) || '');
   }
   function pips(key, el, n) {
     if (!changed(key, n)) return;
