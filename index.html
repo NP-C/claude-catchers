@@ -206,6 +206,7 @@
           <ul class="combos">
             <li><b>They follow you everywhere.</b> Beside your crab they take 30% less damage, and it blocks shots with its body.</li>
             <li><b>Lead them out of trouble.</b> Nothing heals them, so where you go matters.</li>
+            <li><b>The giant Clawd</b> is every tiny one fused together. It never dies, but enough damage knocks it over. Keep moving, it is slow.</li>
             <li><b>Tiny Clawds</b> go for them too. Lightning jumps from one to the next, and fire tornadoes, flames and explosions kill them as well.</li>
           </ul>
           <h3>Wreck the arena</h3>
@@ -231,8 +232,9 @@
             <li><b>Water and ice.</b> A wet rival hit by ice freezes solid. Ice on water makes rafts.</li>
             <li><b>Fire tornado.</b> Send a twister through flames. It never burns out and spreads fire wherever it goes. Only a frost bomb stops it.</li>
             <li><b>Monster tornado.</b> Shoot fire, water or air into Gale's twister and it keeps growing until it is half as wide as the map. A big one throws both sides around.</li>
-            <li><b>Steam tornado.</b> Spray water on fire, or fire on water, and keep firing into the steam for about 5 seconds. It scalds, but it can't throw you.</li>
-            <li><b>Hurricane.</b> Drown a fire tornado with Tide's hose or wave. Attack any storm to make it bigger. Once it covers half the map it becomes the weather for the rest of the match: wind, lightning and rain that never stops. The water keeps rising until everyone is swimming. Jump to leap out of it. The eye is calm.</li>
+            <li><b>Steam tornado.</b> Spray water on fire, or fire on water, and keep firing into the steam for about 5 seconds. It scalds rivals, and so does the steam before it, but it can't throw you.</li>
+            <li><b>Hurricane.</b> Drown a fire tornado with Tide's hose or wave. Attack any storm to make it bigger. Once it covers half the map it becomes the weather for the rest of the match: wind, lightning and rain that never stops. The water keeps rising until everyone is swimming. Jump to leap out of it. The eye is calm. From then on new typhoons keep forming, with no limit of three.</li>
+            <li><b>Hellstorm.</b> Grow another storm to full size under the permanent one. The sea catches fire and heaves in giant waves. The surface burns and going under drowns you. Every extra storm makes it worse. Trees, trampolines and floating chunks are your way out.</li>
             <li><b>Lightning towers.</b> Volt's sky strike leaves a tower for the rest of the match. Shoot one, or a rival or steel beside it, and the current jumps to every tower in reach and hits rivals near them. Strike the same tower again to make it taller. Storm lightning powers them too.</li>
             <li><b>Chemistry set.</b> Alka's second attack picks one of eight chemicals. Every vial leaves a puddle for 22 seconds, and a different chemical thrown into it sets off one of 28 reactions: a cheap Supernova, meteors, an ice mountain, a twister, a lightning tower and more.</li>
             <li><b>Watch your aim.</b> Your attacks hit your own trainer too, at half damage. Your own fire tornadoes, fires and explosions also hurt your crab. Knock out your own trainer and you lose.</li>
@@ -243,13 +245,16 @@
             <li><b>Build with dirt.</b> Every boulder leaves a pile where it lands. Stack them into a hill.</li>
             <li><b>Floating islands.</b> When a gravity well ends, chunks of the whole map tear loose and hang in the air for good: 2 metres up the first time, then 4, 6, 8 and on, with more chunks each time. Hold jump beside one to drift up its side.</li>
             <li><b>Melted ground.</b> Fire sinks into whatever it burns, and Lumen's Supernova turns a whole side of the map into a glowing canyon. The burning lines on the ground show where.</li>
-            <li><b>Portals.</b> A linked pair sucks in rivals and loose junk and fires it at your rival. Shots, tornadoes, fire, water and your trainer go through too. Placing a third makes the oldest implode.</li>
-            <li><b>Oil.</b> Your own puddles make you run faster. Fire, lava or lightning burns them all away, and a gusher makes every puddle on the map gush.</li>
-            <li><b>Trampolines.</b> Jelly's pads send any shot back. Lightning or fire on one is passed on to rivals who bounce.</li>
+            <li><b>Portals.</b> Up to six, all linked in a ring. A shot into one comes out of every other, aimed at your rival. Tornadoes, fire, water and your trainer go through too. One portal too many makes the oldest implode.</li>
+            <li><b>Trading places.</b> Warp's bolt swaps you with whoever it hits. Swap with a rival's trainer to pull them away from their crab, or with your own to save them.</li>
+            <li><b>Oil.</b> Every gusher makes each puddle on the map throw out another, so it doubles every time. On its own oil Slick has no friction, no drag and no top speed, and it bounces off the edge of the map. Rivals slip. One spark burns it all.</li>
+            <li><b>Trampolines.</b> Each bounce in a row goes higher, and you slam down where you land. Put one on top of another to make it bigger. They send any shot back, and pass fire and lightning on to rivals who bounce.</li>
+            <li><b>Jelly balls.</b> Every third hit with Jelly's bouncer traps your rival in a ball that bounces around the map.</li>
+            <li><b>Potions.</b> Anyone can drink Tempo's potions, rivals too. Each one doubles attack speed and halves damage, up to 8x.</li>
             <li><b>Shadow twins.</b> Every third dash leaves one, up to four. Each copies your shots and bursts on anyone who touches it. Fire and blasts destroy them.</li>
             <li><b>Meteors.</b> Comet's meteors turn into a shower on Orbit's gravity well, leave steel for Magna, and wake a volcano in a deep hole.</li>
             <li><b>Volcano.</b> Crack the same spot twice or more with Fault, then send Ember's fire into the hole. It erupts, stays for good and keeps spitting lava. Fire into the crater to set it off again.</li>
-            <li><b>Forests.</b> Bloom's trees stay all match. Knocked down or burnt, they grow back.</li>
+            <li><b>Forests.</b> Bloom's trees stay all match and grow back. As Bloom, hold jump beside any tree to climb it, or grow one under your feet. Jump off the top to leap away.</li>
             <li><b>Bouncing sound.</b> Sonnet's waves run along the ground and bounce off the edge of the map until every bit has hit a rival. They pass through Sonnet's own side. Jump over them.</li>
             <li><b>Clean slate.</b> Sonnet's bass drop levels the whole map and washes loose props away. Planted trees, towers, trampolines and floating chunks stay.</li>
             <li><b>Steel.</b> It conducts lightning. Magna's magnet pulls in every loose piece on the map, and old scrap welds into bigger balls.</li>
@@ -324,6 +329,7 @@
 <script src="js/pals.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/tricks.js"></script>
+<script src="js/tonic.js"></script>
 <script src="js/storm.js"></script>
 <script src="js/towers.js"></script>
 <script src="js/chem.js"></script>

@@ -429,7 +429,7 @@ window.CC = window.CC || {};
     var max = me.maxHp || 100, hp = Math.max(0, me.hp || 0);
     var hu = me.human; if (hu) { text('trn', els.trNum, Math.ceil(hu.hp)); bar('trb', els.trBar, hu.hp / hu.maxHp); text('aid', els.aid, 'Swap ' + (me.out ? 'gone' : me.swapCd > 0 ? 'in ' + Math.ceil(me.swapCd) : 'ready')); }
     text('hpl', els.hpLabel, crabInfo(CC.crabOf(me)).name); text('hp', els.hpNum, Math.ceil(hp)); bar('hpb', els.hpBar, hp / max);
-    text('en', els.enNum, me.boost > 0 ? 'Unlimited ' + Math.ceil(me.boost) + 's' : Math.floor(me.energy || 0)); bar('enb', els.enBar, (me.energy || 0) / 100);
+    text('en', els.enNum, me.boost > 0 ? 'Unlimited ' + Math.ceil(me.boost) + 's' + (CC.haste(me) > 4 ? ', ' + CC.haste(me) + 'x' : '') : Math.floor(me.energy || 0) + (CC.haste(me) > 1 ? ', ' + CC.haste(me) + 'x speed' : '')); bar('enb', els.enBar, (me.energy || 0) / 100);
     show('burn', els.burn, me.burn > 0);
     show('wet', els.wet, me.wet > 0.35);
     show('shock', els.shock, me.shock > 0);
@@ -439,7 +439,7 @@ window.CC = window.CC || {};
     var id = (me.crabs && me.crabs[me.cur]) || 'none', def = crabInfo(id);
     attack('primary', me, def.primary);
     attack('alt', me, def.alt);
-    var mob = CC.pals.army(me); show('army', els.army, mob > 0); if (mob) text('armyn', els.army, 'Tiny Clawds: ' + mob);
+    var mob = CC.pals.army(me), big = CC.pals.giant(me); show('army', els.army, mob > 0 || !!big); if (mob || big) text('armyn', els.army, [mob && 'Tiny Clawds: ' + mob, big && 'Giant Clawd: ' + big.n].filter(Boolean).join(', '));
 
     if (changed('cross', id)) buildCross(id);
     var inp = me.input || {}, firing = (inp.fire || inp.alt) && me.alive !== false;

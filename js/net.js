@@ -6,7 +6,7 @@ window.CC = window.CC || {};
   // participant the room admits can play, whatever their edit rights.
   // Lost messages are harmless: unacknowledged actions ride along in every send until acked.
 
-  var PROTO = 'cc24';
+  var PROTO = 'cc25';
   var SEND_MS = 70;          // ~14 state sends a second
   var URGENT_MS = 50;        // a pending action may go out this soon after the last send
   var HANDSHAKE_MS = 200;
@@ -301,6 +301,7 @@ window.CC = window.CC || {};
       wild: Array.isArray(v.wd) ? v.wd.slice(0, 8).filter(Array.isArray).map(function (w) { return { key: int(w[0], 0, 1e6, 0), x: num(w[1], -40, 40, 0), z: num(w[2], -40, 40, 0) }; }) : [],
       boss: Array.isArray(v.bo) ? { x: num(v.bo[0], -40, 40, 0), y: num(v.bo[1], -15, 400, 0), z: num(v.bo[2], -40, 40, 0), vx: num(v.bo[3], -60, 60, 0), vy: num(v.bo[4], -60, 60, 0), vz: num(v.bo[5], -60, 60, 0),
         yaw: num(v.bo[6], -1e4, 1e4, 0), hp: num(v.bo[7], 0, 5000, 0), poise: num(v.bo[8], 0, 1000, 0), onGround: v.bo[9] === 1 } : null,
+      giant: Array.isArray(v.gi) ? [num(v.gi[0], -40, 40, 0), num(v.gi[1], -40, 40, 0)] : null,
       army: int(v.ar, 0, 400, 0), score: int(v.sc, 0, 99, 0), round: int(v.ro, 0, 999, 0)
     };
     // clock offset = smallest observed delay, drifting up slowly so it can recover
@@ -327,6 +328,7 @@ window.CC = window.CC || {};
       cr: (p.crabs || []).slice(0, TEAM_MAX).map(function (id) { return CRAB_IDS.indexOf(id); }).filter(function (k) { return k >= 0; }).map(function (k) { return k.toString(36); }).join(''), cu: p.cur | 0, en: r2(p.energy), bu: r2(p.burn),
       sh: r2(p.shock), we: r2(p.wet), f: i.fire && !busy ? 1 : 0, g: i.alt && !busy ? 1 : 0,
       sc: p.score | 0, ro: localRound(), bo: net.id === 0 && CC.coop ? bossState(CC.players[2]) : null, // the host runs the boss
+      gi: (function () { var g = CC.pals && CC.pals.giant(CC.players[1 - net.id]); return g ? [r2(g.x), r2(g.z)] : null; })(), // and where their giant Clawd is
       ar: CC.pals ? CC.pals.army(CC.players[1 - net.id] || {}) : 0, // your rival's tiny Clawds left on this screen: the one they bite keeps count
       wd: net.id === 0 && CC.wild ? CC.wild.filter(function (w) { return w.alive; }).slice(0, 8).map(function (w) { return [w.key, r2(w.x), r2(w.z)]; }) : null // where the host sees the wild crabs
     };
@@ -390,7 +392,7 @@ window.CC = window.CC || {};
     if (b) {
       var span = b.st - a.st, f = span > 0 ? (rt - a.st) / span : 1;
       var dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
-      if (dx * dx + dy * dy + dz * dz > 36) f = 1;      // respawn/teleport: don't glide
+      if (dx * dx + dy * dy + dz * dz > 36 + (a.vx * a.vx + a.vz * a.vz) * 0.04) f = 1;      // respawn/teleport: don't glide
       setv(p, 'pos', a.x + dx * f, a.y + dy * f, a.z + dz * f);
       setv(p, 'vel', a.vx + (b.vx - a.vx) * f, a.vy + (b.vy - a.vy) * f, a.vz + (b.vz - a.vz) * f);
       var dyaw = b.yaw - a.yaw;
@@ -425,7 +427,7 @@ window.CC = window.CC || {};
     inp.fire = L.fire; inp.alt = L.alt;
     // health and score only from a state belonging to the round we are in
     if (L.round === localRound()) {
-      if (CC.pals && CC.me && !CC.coop) CC.pals.match(CC.me, L.army);
+      if (CC.pals && CC.me && !CC.coop) { CC.pals.match(CC.me, L.army); CC.pals.ease(CC.me, L.giant); }
       if (net.id === 1 && CC.wild) L.wild.forEach(function (n) { var w = CC.wild.find(function (k) { return k.key === n.key; }); if (w) { w.nx = n.x; w.nz = n.z; } });
       p.hp = L.hp; if (L.team.length === L.crabs.length) p.hpOf = L.team; p.alive = L.alive; p.burn = L.burn; p.shock = L.shock;
       var h = p.human, H = L.human;

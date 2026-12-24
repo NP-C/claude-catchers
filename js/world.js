@@ -148,7 +148,7 @@ function cast(o, dir, max, water) {
   if (!l) return null;
   dx /= l; dy /= l; dz /= l;
   if (max === undefined) max = 100;
-  var t = 0, prev = 0, roof = water ? HMAX + rained : HMAX; // rain can lift the water above the highest ground
+  var t = 0, prev = 0, roof = water ? HMAX + rained + heaving : HMAX; // rain can lift the water above the highest ground
   for (var n = 0; n < 2000; n++) {
     var x = o.x + dx * t, y = o.y + dy * t, z = o.z + dz * t;
     if (dy >= 0 && y > roof + 0.5) return null;
@@ -327,7 +327,7 @@ W.reset = function (seed) {
   theme();
   qx.fill(0); qz.fill(0); lip.fill(0); scorch.fill(0); ash.fill(0); snow.fill(0); molten.fill(0); sunk.fill(0); moltenList.length = 0; sinkT = 0; fire.fill(0); charge.fill(0); colKey.fill(0);
   fireList.length = 0; chargeList.length = 0; tips.length = 0; opening.length = 0; gas.length = 0;
-  rained = 0; volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
+  rained = 0; heaving = 0; px = null; volBase = -1; flooded = false; simAcc = 0; asleep = false; calm = 0; flameAcc = smokeAcc = sparkAcc = gasAcc = steamAcc = 0;
   markT(0, 0, N - 1, N - 1);
   waterDirty = true;
 };
@@ -491,6 +491,20 @@ function advanceFissures(dt) {
 var volBase = -1, flooded = false, floodN = 0, rained = 0; // rained: metres of rain the permanent storm has poured on every spot
 W.rain = function (metres) { if (hell || !(metres > 0)) return; rained += metres; for (var k = 0; k < NN; k++) d[k] += metres; wake(); };
 W.rained = function () { return rained; };
+// Hellstorm: the sea itself heaves. Real water moves, so whatever floats moves with it
+var heaving = 0, hx = new Float32Array(N), hz = new Float32Array(N), hd = new Float32Array(2 * N), px = null, pz = null, pd = null;
+W.heave = function (t, amp) {
+  var i, j, k = 0; for (i = 0; i < N; i++) { var c = i * CELL - HALF; hx[i] = Math.sin(c * 0.3 + t * 1.9); hz[i] = Math.cos(c * 0.19 - t * 1.2); } for (i = 0; i < 2 * N; i++) hd[i] = 0.7 * Math.sin((i * CELL - 2 * HALF) * 0.21 + t * 2.4);
+  if (px) for (j = 0; j < N; j++) for (i = 0; i < N; i++, k++) if (d[k] > 0.6) d[k] = Math.max(0.3, d[k] + amp * (hx[i] * hz[j] + hd[i + j] - px[i] * pz[j] - pd[i + j]));
+  px = px || new Float32Array(N); pz = pz || new Float32Array(N); pd = pd || new Float32Array(2 * N); px.set(hx); pz.set(hz); pd.set(hd); heaving = amp * 3; wake();
+};
+// The whole world turns to hell while it lasts
+var saved = null;
+W.scorch = function (on) {
+  if (!R || !R.sky || !!saved === !!on) return; var sky = R.sky.material.uniforms, u = R.waterMat.uniforms, fog = R.scene.fog, L = [[sky.uTop.value, 0x12040a], [sky.uHor.value, 0xb8300c], [fog.color, 0x5e160a], [R.scene.background, 0x5e160a], [W.hemi.color, 0xff9a6a], [W.hemi.groundColor, 0xc23a12], [W.sun.color, 0xffa070]], U = [[u.uShallow.value, 0xffb52e], [u.uDeep.value, 0xf2480c], [u.uFoam.value, 0xffe27a], [u.uSky.value, 0xff5a1f]];
+  if (on) { saved = { c: L.concat(U).map(function (e) { return e[0].clone(); }), near: fog.near, far: fog.far, sun: W.sun.intensity, lava: u.uLava.value }; L.forEach(function (e) { e[0].set(e[1]); }); U.forEach(function (e) { e[0].copy(col(e[1])); }); fog.near = 14; fog.far = 80; W.sun.intensity = 0.62; u.uLava.value = 1; }
+  else { L.concat(U).forEach(function (e, i) { e[0].copy(saved.c[i]); }); fog.near = saved.near; fog.far = saved.far; W.sun.intensity = saved.sun; u.uLava.value = saved.lava; saved = null; }
+};
 function simulate(dt) {
   var C = dt * (CC.G || 14), maxq = 0, i, j, k, a, b, q, He;
   for (j = 0; j < N; j++) {

@@ -96,6 +96,7 @@ window.CC = window.CC || {};
       if (p.owner.open > 0 && !(p.owner.out && from && from.boss)) amount *= 2; // chasing a new crab with a boss about is hard enough
       if (p.watched && !own) amount *= 0.7; // your crab is right there
     }
+    if (from && from !== p && !src.nibble && src.x != null && src.kind !== 'fall') amount *= CC.punch(from); // potions and Overclock trade power for speed
     if (p.boss) { if (ownerId === p.id || src.kind === 'fall') return; amount = CC.boss.struck(p, amount); }
     if (ownerId === p.id && src.kind !== 'fall') amount *= src.chem ? 0.9 : 0.5; // chemistry does not care who made it
     if (CC.me && ownerId === CC.me.id && p !== CC.me && !own) {
@@ -197,9 +198,12 @@ window.CC = window.CC || {};
         const up = -(tx * nrm.x + tz * nrm.z);
         if (up > 0 && nrm.y < 0.8 && !ice && p.pos.y < ground + 0.1) { const f = CC.clamp(nrm.y * 1.1, 0.6, 1); tx *= f; tz *= f; }
       }
-      const k = 1 - Math.exp(-(ice ? 3.6 : p.onGround ? 13 : sub > 0.5 ? 5 : 1.6) * dt);
+      const surf = p.grease > 0 && !p.isBot && CC.surfer(p); p.surf = surf;
+      if (surf) { if (m > 0.05) { p.vel.x += tx / top * 24 * dt; p.vel.z += tz / top * 24 * dt; } } // no friction, no drag, no top speed
+      const k = surf ? 0 : 1 - Math.exp(-(p.slip > 0 && !p.boss ? 1.1 : ice ? 3.6 : p.onGround ? 13 : sub > 0.5 ? 5 : 1.6) * dt);
       if (p.onGround || m > 0.05 || sub > 0.5) { p.vel.x += (tx - p.vel.x) * k; p.vel.z += (tz - p.vel.z) * k; }
-      if (I.jump && p.onGround) {
+      if (!I.jump) p.clung = false;
+      if (I.jump && p.onGround && !p.clung) {
         W.normal(p.pos.x, p.pos.z, nrm); p.vel.y = nrm.y < STEEP && !ice && !p.boss && p.pos.y < ground + 0.1 ? 3.5 : 7; p.onGround = false; p.jumped = 0.25; // hardly any foothold on a wall
         CC.audio.play('jump', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 });
       }
@@ -217,10 +221,17 @@ window.CC = window.CC || {};
     }
     p.vel.y -= (p.boss ? 14 : CC.G) * dt;
     const sp = p.vel.length();
-    if (sp > 40) p.vel.multiplyScalar(40 / sp);
+    if (sp > 40 && !p.surf) p.vel.multiplyScalar(40 / sp);
     const wasGround = p.onGround, vy = p.vel.y;
-    p.pos.x += p.vel.x * dt; p.pos.y += p.vel.y * dt; p.pos.z += p.vel.z * dt;
-    if (!p.boss) climb(p, dt, ground);
+    if (p.surf) { // small steps, so nothing is skipped however fast it goes. It bounces off the edge of the map without slowing down
+      const n = Math.max(1, Math.min(60, Math.ceil(sp * dt / 0.25))), h = dt / n;
+      for (let i = 0; i < n; i++) {
+        p.pos.x += p.vel.x * h; p.pos.y += p.vel.y * h; p.pos.z += p.vel.z * h; const x = p.pos.x, z = p.pos.z;
+        if (CC.keepIn(p.pos)) { const a = p.pos.x - x, b = p.pos.z - z, l = Math.hypot(a, b) || 1, o = (p.vel.x * a + p.vel.z * b) / l; if (o < 0) { p.vel.x -= 2 * o * a / l; p.vel.z -= 2 * o * b / l; } CC.audio.play('thud', { x: x, y: p.pos.y, z: z, vol: 0.6 }); }
+        const g = W.height(p.pos.x, p.pos.z); if (p.pos.y < g) p.pos.y = g; const vx = p.vel.x, vz = p.vel.z; CC.bodies.collidePlayer(p); const a = vx - p.vel.x, b = vz - p.vel.z; if (Math.hypot(a, b) > 0.5) { p.vel.x -= a * 0.9; p.vel.z -= b * 0.9; } // slides off anything solid instead of stopping dead
+      }
+    } else { p.pos.x += p.vel.x * dt; p.pos.y += p.vel.y * dt; p.pos.z += p.vel.z * dt; }
+    if (!p.boss && !p.surf) climb(p, dt, ground);
     const bx = p.pos.x, bz = p.pos.z;
     if (CC.keepIn(p.pos)) { if (p.pos.x !== bx) p.vel.x *= 0.5; if (p.pos.z !== bz) p.vel.z *= 0.5; }
 
@@ -264,8 +275,8 @@ window.CC = window.CC || {};
     }
     if (p.burn > 0) {
       p.burn -= dt;
-      if ((sub > 0.3 && !hell) || p.wet > 0.85) { p.burn = 0; CC.world.boil && CC.fx.steam(p.pos.x, p.pos.y + 1, p.pos.z, 0.6); CC.audio.play('steam', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 }); }
-      else CC.damage(p, 1.4 * dt, { owner: p.burnOwner, kind: 'fire' });
+      if ((sub > 0.3 && !hell || p.wet > 0.85) && !CC.storm.hell()) { p.burn = 0; CC.world.boil && CC.fx.steam(p.pos.x, p.pos.y + 1, p.pos.z, 0.6); CC.audio.play('steam', { x: p.pos.x, y: p.pos.y, z: p.pos.z, vol: 0.5 }); }
+      else CC.damage(p, (CC.storm.hell() ? 3.4 : 2.2) * dt, { owner: p.burnOwner, kind: 'fire' });
     }
     if (inWater && depth > 0.05 && !hell) {
       const c = W.chargeAt(p.pos.x, p.pos.z);
@@ -276,6 +287,6 @@ window.CC = window.CC || {};
     }
     p.netTimer += dt;
     if (p.nets < 1 && p.netTimer > 1) p.nets = 1; // nets never run out
-    p.energy = Math.min(100, p.energy + CC.REGEN * dt);
+    p.energy = Math.min(100, p.energy + CC.REGEN * CC.thrift(p) * dt);
   };
 })();

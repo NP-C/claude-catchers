@@ -68,13 +68,13 @@ window.CC = window.CC || {};
       primary: { name: 'Dark star', text: 'A drifting orb that yanks its target towards you.', cost: 14, cooldown: 0.75 },
       alt: { name: 'Gravity well', text: 'Drags everything in for 3 seconds, then rips chunks out of the whole map. Each well lifts more of them, 2 metres higher.', cost: 36, cooldown: 4.5 } },
     { id: 'tempo', name: 'Tempo', element: 'Time', color: '#d9809a', color2: '#f6dfa6',
-      blurb: 'Weak on its own. Winds your whole team up.',
-      primary: { name: 'Tick', text: 'A tiny pebble that barely hurts.', cost: 10, cooldown: 0.5 },
-      alt: { name: 'Overclock', text: 'Unlimited energy and double attack speed for 30 seconds. It lasts when you swap crabs.', cost: 40, cooldown: 60 } },
+      blurb: 'Brews potions and speeds your whole team up.',
+      primary: { name: 'Speed potion', text: 'Land it on the floor. Anyone can drink it: 2x attack speed and half damage for 12 seconds. They stack up to 8x.', cost: 10, cooldown: 0.5 },
+      alt: { name: 'Overclock', text: '4x attack speed, half damage and unlimited energy for 30 seconds. It lasts when you swap crabs.', cost: 40, cooldown: 60 } },
     { id: 'haiku', name: 'Haiku', element: 'Swarm', color: '#f0a98f', color2: '#fff1dc',
       blurb: 'Never fights alone. Tiny Clawds do the work.',
-      primary: { name: 'Clawd toss', text: 'Barely hurts, but the tiny Clawd gets up and nibbles your rival until something kills it.', cost: 10, cooldown: 0.5 },
-      alt: { name: 'Swarm', text: 'Ten more tiny Clawds. Every one of them bites, so build an army. Lightning, fire tornadoes and blasts kill them. Fire makes them flaming.', cost: 38, cooldown: 7 } },
+      primary: { name: 'Clawd toss', text: 'Throws three tiny Clawds. They barely hurt, but they get up and nibble your rival until something kills them.', cost: 10, cooldown: 0.5 },
+      alt: { name: 'Giant Clawd', text: 'Your tiny Clawds fuse into one giant that never dies. Feed it more and it grows. Enough damage knocks it over for a while.', cost: 38, cooldown: 7 } },
     { id: 'sonnet', name: 'Sonnet', element: 'Sound', color: '#5a6fc0', color2: '#ffd27a',
       blurb: 'Its sound bounces around until it finds you, and its bass flattens the map.',
       primary: { name: 'Power chord', text: 'A wave of sound along the ground. It bounces off the edge of the map until every bit has hit someone. Jump over it.', cost: 12, cooldown: 0.6 },
@@ -82,27 +82,27 @@ window.CC = window.CC || {};
     { id: 'bloom', name: 'Bloom', element: 'Nature', color: '#86cf9c', color2: '#f58fb0',
       blurb: 'Fights up close, heals with every hit and plants forests.',
       primary: { name: 'Vine whip', text: 'Lunges and lashes whatever is in front of it. Every hit heals Bloom.', cost: 10, cooldown: 0.45 },
-      alt: { name: 'Wild growth', text: 'Thorns that slow and sting, and a tree that stays for good. Knock it down and it grows back.', cost: 34, cooldown: 5 } },
+      alt: { name: 'Wild growth', text: 'Thorns that slow and sting, and a tree that stays for good. Hold jump to climb it, or grow one under yourself. Jump off the top to leap away.', cost: 34, cooldown: 5 } },
     { id: 'lumen', name: 'Lumen', element: 'Light', color: '#fbe9a0', color2: '#ffffff',
       blurb: 'Light bounces off steel and ice, straight into your rival.',
       primary: { name: 'Sunbeam', text: 'Hold for a long beam. It bounces off steel and ice and hits harder.', cost: 13, cooldown: 0, hold: true },
       alt: { name: 'Supernova', text: 'Roots you and locks your aim while a small sun grows. Six seconds later a blinding cone wipes out that whole side of the map. Only a knockout stops it.', cost: 85, cooldown: 18 } },
     { id: 'warp', name: 'Warp', element: 'Portal', color: '#4fb8ad', color2: '#f7b267',
-      blurb: 'Opens portals. Crabs, trainers, shots, fire and tornadoes all go through.',
-      primary: { name: 'Rift bolt', text: 'Knocks its target towards the nearest portal.', cost: 12, cooldown: 0.6 },
-      alt: { name: 'Portal', text: 'Two link up, suck in rivals and loose junk, and fire it all out the other side. Open one under a rival to drop them from the sky.', cost: 28, cooldown: 2 } },
+      blurb: 'Swaps places with anyone and builds a web of portals.',
+      primary: { name: 'Rift bolt', text: 'Hit a rival, or either trainer, and you swap places with them.', cost: 12, cooldown: 0.6 },
+      alt: { name: 'Portal', text: 'Up to six, all linked. A shot into one comes out of every other, aimed at your rival. Open one under a rival to drop them from the sky.', cost: 28, cooldown: 2 } },
     { id: 'slick', name: 'Slick', element: 'Oil', color: '#5f5470', color2: '#e8b04a',
-      blurb: 'Covers the map in oil. One spark and it all burns.',
+      blurb: 'Covers the map in oil and surfs it with no top speed.',
       primary: { name: 'Tar glob', text: 'Slows its target and leaves a puddle that floats on water.', cost: 12, cooldown: 0.65 },
-      alt: { name: 'Gusher', text: 'Oil bursts out of the ground, and so does every puddle on the map. Your oil makes you run faster. Fire burns it away.', cost: 36, cooldown: 5 } },
+      alt: { name: 'Gusher', text: 'Every puddle on the map makes another, so the oil doubles each time. On oil Slick has no friction, no drag and no top speed. Ram people.', cost: 36, cooldown: 5 } },
     { id: 'jelly', name: 'Jelly', element: 'Bounce', color: '#f28bb8', color2: '#ffe0ee',
       blurb: 'Everything bounces, even your rival\'s attacks.',
-      primary: { name: 'Bouncer', text: 'Hits harder with each bounce, then keeps bouncing around for the rest of the match.', cost: 12, cooldown: 0.7 },
-      alt: { name: 'Trampoline', text: 'Stays for good. Launches crabs over walls, sends shots back, and soaks up fire and lightning.', cost: 30, cooldown: 3 } },
+      primary: { name: 'Bouncer', text: 'Keeps bouncing for the rest of the match. Every third hit traps your rival in a jelly ball.', cost: 12, cooldown: 0.7 },
+      alt: { name: 'Trampoline', text: 'Each bounce goes higher, and you slam down where you land. Place it on another one to make it bigger. Sends shots back.', cost: 30, cooldown: 3 } },
     { id: 'shade', name: 'Shade', element: 'Shadow', color: '#574b85', color2: '#c3adff',
       blurb: 'Never stops dashing, and leaves an army of shadows behind.',
       primary: { name: 'Dark bolt', text: 'Steals energy. Every shadow twin fires along with you.', cost: 12, cooldown: 0.55 },
-      alt: { name: 'Shadow dash', text: 'Slash straight through rivals and black them out. Nothing can hit you mid-dash. Every third dash leaves a shadow twin.', cost: 9, cooldown: 0.5 } },
+      alt: { name: 'Shadow dash', text: 'Goes wherever you look, even straight up. Slashes through rivals and blacks them out. Nothing can hit you mid-dash. Every third dash leaves a shadow twin.', cost: 9, cooldown: 0.5 } },
     { id: 'comet', name: 'Comet', element: 'Space', color: '#46598f', color2: '#ffe9a8',
       blurb: 'Drops the sky on people.',
       primary: { name: 'Stardust', text: 'Marks its target. Every third hit calls down a meteorite.', cost: 12, cooldown: 0.5 },
@@ -119,7 +119,7 @@ window.CC = window.CC || {};
   // Thrown attacks can miss where beams rarely do, so they get SKILL more per hit.
   const SKILL = { ember: 0.8, fault: 1.5, alka: 1.6, magna: 1.6, rime: 1.3, orbit: 1.15, tempo: 0.4, haiku: 1.1, sonnet: 1.05, bloom: 1.35, lumen: 0.7, warp: 1.3, slick: 1.35, jelly: 1.1, shade: 1.2, comet: 1.2 };
   // From tournaments between computer players: evens out both attacks of each crab
-  const POWER = { alka: 0.49, ember: 0.73, tide: 0.71, volt: 0.87, gale: 0.69, lumen: 2.45, rime: 1.29, magna: 1.5, orbit: 1.33, fault: 1.43, bloom: 1.64, sonnet: 1.6, haiku: 1.1, warp: 1.02, slick: 1.4, jelly: 0.93, shade: 1.88, comet: 1.1 };
+  const POWER = { alka: 0.49, ember: 0.7, tide: 0.71, volt: 0.87, gale: 0.69, lumen: 2.8, rime: 1.29, magna: 1.5, orbit: 1.5, fault: 1.43, bloom: 1.64, sonnet: 1.6, haiku: 1.1, warp: 0.92, slick: 1.4, jelly: 1.07, shade: 1.95, comet: 1.1 };
   CC.CRABS.forEach(({ id, primary: a, alt: b }) => {
     a.dmg = CC.DPS * (a.cooldown || 1) * (SKILL[id] || 1) * (POWER[id] || 1);
     a.cost = CC.DRAIN * (a.cooldown || 1);
@@ -127,6 +127,7 @@ window.CC = window.CC || {};
   });
   CC.crabById.fault.alt.dmg = 24; // Fissure is for reshaping the map, so it hurts less than its price suggests
   CC.crabById.haiku.primary.dmg = 1; // the tiny Clawds do the work
+  CC.GIANT = { seed: 6, stomp: 1.8, every: 1.7, pace: 4.3, tough: 30, nap: 5, tallest: 13 }; // the giant Clawd
   CC.NIBBLE = { bite: 1, every: 7, max: 200, hp: 2 }; // one bite each every 7 seconds, however big the army is
 
   // The first nine beat three each and lose to three; the four newer ones do the same, and each matchup is balanced on both sides

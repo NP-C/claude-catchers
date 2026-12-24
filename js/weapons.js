@@ -166,17 +166,6 @@ window.CC = window.CC || {};
     },
     peaks(p, m) { CC.combos.peaks(m.o[0], m.o[2], m.d[0], m.d[2], p.id); }, // the thrower's screen says where, so both get the same mountains
     twister(p, m) { twisters.push({ p, k: m.k || Math.floor(CC.rand() * 1e9), x: m.o[0], z: m.o[2], dx: m.d[0], dz: m.d[2], t: 0, fire: 0, wet: 0, mesh: null }); snd('wave', m.o[0], m.o[1], m.o[2], 1, 0.6); },
-    tick(p, m) {
-      const s = CC.bodies.spawn({ shape: 'sphere', size: 0.12, pos: a.fromArray(m.o), vel: b.fromArray(m.d).multiplyScalar(40), mat: 'stone', life: 3, owner: p.id, tag: 'tick' });
-      if (!s) return;
-      s.onHit = (body, h) => {
-        if (body.done) return; body.done = true; const o = h.other;
-        CC.fx.sparks(h.x, h.y, h.z, 4, 0xffe9a8);
-        if (o && o.input) CC.damage(o, D('tempo', 0), { owner: p.id, kind: 'impact', atk: 'tempo', x: m.o[0], y: h.y, z: m.o[2] });
-        delayed.push({ t: 0, fn: () => CC.bodies.remove(body) });
-      };
-      shots.push({ s, kind: 'tick' }); snd('throw', m.o[0], m.o[1], m.o[2], 0.4, 2);
-    },
     rush(p) { // Overclock belongs to the player, so it carries over to whichever crab comes out next
       p.boost = CC.BOOST; p.energy = 100; const o = p.pos;
       CC.fx.catchRing(o.x, o.y + 0.4, o.z, 0xffe9a8); CC.fx.flashLight(o.x, o.y + 2, o.z, 0xff6fa8, 6, 0.4); snd('catch', o.x, o.y, o.z, 1, 1.5);
@@ -386,7 +375,7 @@ window.CC = window.CC || {};
   function D(id, i) { const c = CC.crabById[id]; return (i ? c.alt : c.primary).dmg; }
   const TYPES = { ember: [null, 'fireball'], tide: [null, 'wave'], fault: ['boulder', 'fissure'], volt: ['arc', 'strike'], alka: ['vial', 'nextvial'], magna: ['slug', null], rime: ['shard', 'frost'], gale: [null, 'twister'], orbit: ['orb', 'well'], tempo: ['tick', 'rush'] };
 
-  const AT = ['strike', 'well', 'bramble', 'portal', 'gusher', 'pad', 'call', 'meteor', 'storm', 'grow', 'weather', 'tower', 'chem', 'swell', 'rip']; // attacks aimed at a spot
+  const AT = ['strike', 'well', 'bramble', 'portal', 'gusher', 'pad', 'call', 'meteor', 'storm', 'grow', 'weather', 'tower', 'chem', 'swell', 'rip', 'flask', 'trade']; // attacks aimed at a spot
   const TORNADOES = 20;
   const flat = v => { const l = Math.hypot(v[0], v[2]); return l < 0.05 ? [0, 0, 1] : [+(v[0] / l).toFixed(3), 0, +(v[2] / l).toFixed(3)]; };
   const spot = w => [+w.x.toFixed(2), 0, +w.z.toFixed(2)];
@@ -411,7 +400,7 @@ window.CC = window.CC || {};
     if (!def) return;
     const cd = p.cds[id] || (p.cds[id] = [0, 0]);
     if (p.nova > 0) { I.fire = I.alt = I.grab = I.net = false; I.swap = -1; }
-    const fast = p.boost > 0 ? 2 : 1; // Overclock: everything reloads twice as fast, except Overclock itself
+    const fast = CC.haste(p); // Overclock and potions: everything reloads faster, except Overclock itself
     for (const k in p.cds) { p.cds[k][0] = Math.max(0, p.cds[k][0] - dt * fast); p.cds[k][1] = Math.max(0, p.cds[k][1] - dt * (k === 'tempo' ? 1 : fast)); }
     p.cool.primary = def.primary.cooldown ? cd[0] / def.primary.cooldown : 0;
     p.cool.alt = def.alt.cooldown ? cd[1] / def.alt.cooldown : 0;
@@ -443,7 +432,7 @@ window.CC = window.CC || {};
       if (I.alt && T[1]) tryOne(p, T[1], def.alt, cd, 1);
       if (I.net) { I.net = false; throwNet(p); }
     }
-    const held = k => I[k] && (p.isRemote || spend(p, def[k === 'fire' ? 'primary' : 'alt'].cost * dt));
+    const held = k => I[k] && (p.isRemote || spend(p, def[k === 'fire' ? 'primary' : 'alt'].cost * dt / CC.thrift(p)));
     let flame = false, water = false, mag = false, wind = false;
     if (id === 'ember' && held('fire')) { flame = true; flameJet(p, dt * fast); p.fireGlow = 1; }
     if (id === 'tide' && held('fire')) { water = true; waterJet(p, dt * fast); p.fireGlow = 1; }
@@ -462,7 +451,7 @@ window.CC = window.CC || {};
     act(p, 'fling', { o: arr(p.pos), d: arr(dir), at: arr(c.copy(eye).addScaledVector(dir, h.kind === 'body' && h.body.held === p.id ? 25 : far)) });
   }
   function tryOne(p, type, w, cd, i) {
-    if (cd[i] > 0 || !spend(p, w.cost)) return;
+    if (cd[i] > 0 || !spend(p, w.cost / CC.thrift(p))) return;
     cd[i] = w.cooldown;
     if (i) p.altGlow = 1; else p.fireGlow = 1;
     const o = c.copy(eye).addScaledVector(dir, 0.75), m = { o: arr(o), d: arr(dir) };
@@ -477,7 +466,7 @@ window.CC = window.CC || {};
     } else if (type !== 'arc') { // lobbed: aim slightly up so the crosshair is honest up close
       const up = type === 'slug' || type === 'shard' || type === 'orb' || type === 'whip' || type === 'nova' || type === 'dash' || type === 'dark' || type === 'star' ? 0 : 0.045; dir.y += up; dir.normalize(); m.d = arr(dir);
     }
-    if (type === 'vial') m.k = CC.chem.load(p);
+    if (type === 'swarm') m.k = CC.pals.army(p); if (type === 'vial') m.k = CC.chem.load(p);
     act(p, type, m);
   }
 
@@ -745,7 +734,7 @@ window.CC = window.CC || {};
       CC.keepIn(s.pos, 0.7); const l = Math.hypot(s.pos.x, s.pos.z) || 1, out = (s.vel.x * s.pos.x + s.vel.z * s.pos.z) / l;
       if (out > 0) { s.vel.x = -s.vel.x * 0.35; s.vel.z = -s.vel.z * 0.35; if (s.onHit) s.done = true; } CC.bodies.wake(s);
     }
-    stepWild(dt); CC.pals.step(dt); CC.sound.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt); CC.storm.step(dt); CC.towers.step(dt); CC.chem.step(dt); home(dt);
+    stepWild(dt); CC.pals.step(dt); CC.sound.step(dt); CC.isles.step(dt); CC.volcano.step(dt); CC.tricks.step(dt); CC.storm.step(dt); CC.towers.step(dt); CC.chem.step(dt); CC.tonic.step(dt); home(dt);
     for (let i = delayed.length - 1; i >= 0; i--) if ((delayed[i].t -= dt) <= 0) { const f = delayed.splice(i, 1)[0]; f.fn(); }
     for (let i = strikes.length - 1; i >= 0; i--) {
       const s = strikes[i]; s.t -= dt;

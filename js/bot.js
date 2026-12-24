@@ -27,7 +27,7 @@ window.CC = window.CC || {};
   // Launch speeds (m/s) and gravity factor used for aiming. speed 0 = aim straight.
   var BALL = {
     fireball: { v: 24, g: 1 }, boulder: { v: 30, g: 1 }, nitro: { v: 22, g: 1 },
-    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, tick: { v: 40, g: 1 }, bop: { v: 28, g: 1 }, bolt: { v: 34, g: 1 }, glob: { v: 25, g: 1 }, bouncer: { v: 27, g: 1 }, dark: { v: 32, g: 1 }, star: { v: 38, g: 1 }, jet: { v: 0, g: 0 }
+    sodium: { v: 18, g: 1 }, slug: { v: 55, g: 1 }, shard: { v: 48, g: 1 }, frost: { v: 20, g: 1 }, orb: { v: 21, g: 0 }, tick: { v: 19, g: 1 }, bop: { v: 28, g: 1 }, bolt: { v: 34, g: 1 }, glob: { v: 25, g: 1 }, bouncer: { v: 27, g: 1 }, dark: { v: 32, g: 1 }, star: { v: 38, g: 1 }, jet: { v: 0, g: 0 }
   };
 
   // range/min in metres; hold = held stream; need = energy wanted if crabs.js data is missing
@@ -366,7 +366,8 @@ window.CC = window.CC || {};
     else if (id === 'alka') pick = (wet && d > b.min && !easy) || (r < 0.15 && d > b.min && d < b.range) ? b : a;
     else if (id === 'magna') pick = (S.steel || d < 9) && r < 0.35 ? b : a;
     else if (id === 'rime') pick = d > b.min && d < b.range && (wet || r < 0.25) ? b : a;
-    else if (id === 'gale' || id === 'orbit' || id === 'haiku' || id === 'sonnet' || id === 'bloom' || id === 'lumen' || id === 'warp' || id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet') pick = d > b.min && d < b.range && r < (id === 'lumen' ? 0.12 : 0.32) ? b : a; // Supernova takes 6 seconds, so not too often
+    else if (id === 'gale' || id === 'orbit' || id === 'sonnet' || id === 'bloom' || id === 'lumen' || id === 'warp' || id === 'slick' || id === 'jelly' || id === 'shade' || id === 'comet') pick = d > b.min && d < b.range && r < (id === 'lumen' ? 0.12 : 0.32) ? b : a; // Supernova takes 6 seconds, so not too often
+    else if (id === 'haiku') pick = CC.pals.army(p) > 17 ? b : a; // gather a crowd, then fuse it
     else if (id === 'tempo') pick = rushReady(p) ? b : a;
     var en = p.energy == null ? 100 : p.energy;
     if (d > pick.range || d < pick.min || en < need(pick)) {
@@ -453,7 +454,7 @@ window.CC = window.CC || {};
       // one short tap per shot
       S.tap = 0.07; S.tapAlt = w.alt;
       S.weapon = null;
-      S.pause = (w.crab === 'tempo' && w.alt ? 0.4 : cooldown(w)) * (p.boost > 0 ? 0.5 : 1) + rnd(k.pause[0], k.pause[1]);
+      S.pause = (w.crab === 'tempo' && w.alt ? 0.4 : cooldown(w)) / CC.haste(p) + rnd(k.pause[0], k.pause[1]);
     }
   }
 

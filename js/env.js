@@ -129,7 +129,7 @@ window.CC = window.CC || {};
   }
   function act(pl, m) { const p = props.find(q => q.i === (m.i | 0)); if (p && p.up) release(p, m.d[0], m.d[2], m.n ? null : pl.id); }
   // Bloom's trees. Their roots never die: burnt or knocked down, they grow back.
-  const planted = [0, 0], FOREST = 36, REGROW = 10;
+  const planted = [0, 0], FOREST = 36, REGROW = 5;
   function plant(owner, x, z) {
     const W = CC.world; if (!group || !CC.inside(x, z, 1) || CC.map === 'hell' && W.waterDepth(x, z) > 0.05) return false;
     if (props.some(p => (p.kind !== 'tree' || p.up || p.root) && Math.hypot(p.x - x, p.z - z) < 1.7)) return false;
@@ -245,7 +245,7 @@ window.CC = window.CC || {};
       if (p.up && p.kind === 'fuel' && CC.world.fireAt(p.x, p.z) > 0.2) { const o = CC.world.fireOwner(p.x, p.z); want(p, 1, 0, o); continue; }
       p.shake = Math.max(0, p.shake - dt * 2.5);
       if (p.up) {
-        p.grow = Math.min(1, p.grow + dt * 0.6);
+        p.grow = Math.min(1, p.grow + dt * (p.root ? 2.6 : 0.6));
         if (p.kind !== 'dam') { const up = CC.world.height(p.x, p.z) - p.y; if (up > 0.25) { p.y += up; for (const b of p.blocks) { b.y += up; b.pos.y = b.y; } } } // rises with the ground under it
         if (p.kind === 'tree') {
           const f = p.blocks.some(b => b.burning > 0);
