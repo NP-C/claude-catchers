@@ -62,7 +62,7 @@ window.CC = window.CC || {};
     { id: 'gale', name: 'Gale', element: 'Wind', color: '#ece7da', color2: '#3fa08f',
       blurb: 'Blows crabs, crates and flames around.',
       primary: { name: 'Gust', text: 'Hold to blow things away and fan fires.', cost: 14, cooldown: 0, hold: true },
-      alt: { name: 'Twister', text: 'A tornado that lifts everything it meets. Shoot fire, water or air into it and it grows, up to half the map wide. Fire sets it ablaze for good.', cost: 34, cooldown: 4 } },
+      alt: { name: 'Twister', text: 'A tornado that lifts everything it meets. Shoot fire, water or air into it and it grows, up to half the map wide. Fire turns it into a fire tornado for good, water into a typhoon for good.', cost: 34, cooldown: 4 } },
     { id: 'orbit', name: 'Orbit', element: 'Gravity', color: '#7d67b8', color2: '#edb3e6',
       blurb: 'Bends gravity and hangs pieces of the map in the air.',
       primary: { name: 'Dark star', text: 'A drifting orb that yanks its target towards you.', cost: 14, cooldown: 0.75 },
