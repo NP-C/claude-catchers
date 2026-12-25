@@ -533,7 +533,7 @@ window.CC = window.CC || {};
     p.tick = (p.tick || 0) + dt; if (p.tick < 0.066) return; const k = p.tick; p.tick = 0;
     const h = trace(eye, dir, 18, p, 0.1, true);
     const x = CC.clamp(h.x, -31, 31), z = CC.clamp(h.z, -31, 31); // the slopes get wet too
-    W.addWater(x, z, 1.1, 1.7 * k); W.douse(x, z, 1.5);
+    CC.storm.poured(x, z); W.addWater(x, z, 1.1, 1.7 * k); W.douse(x, z, 1.5);
     if (h.kind === 'ground' || h.kind === 'water') W.pushWater(x, z, 1.4, dir.x, dir.z, 2.4);
     if (h.kind !== 'none' && Math.random() < 0.6) CC.fx.splash(h.x, h.y, h.z, 0.5);
     if (h.block && h.block.prop) CC.bodies.hitBlock(h.block, 4, dir, p.id);
@@ -575,8 +575,9 @@ window.CC = window.CC || {};
     }
     CC.keepIn(w, 1);
     const y = Wd.surface(w.x, w.z); w.fire = w.forever ? 1 : Math.max(0, w.fire - dt * 0.35); w.wet = Math.max(0, w.wet - dt * 0.5);
+    if (!w.forever && CC.storm.puddle(w.x, w.z)) CC.storm.drench(w.p, w, 1);
     if (w.forever && Wd.waterDepth(w.x, w.z) > 0.06 && CC.map !== 'hell') { if (Math.random() < 0.03) CC.fx.steam(w.x, y + 0.3, w.z, 0.5); } // too hot to put out
-    else if (Wd.waterDepth(w.x, w.z) > 0.06 && CC.map !== 'hell') { w.wet = 1; w.fire = 0; if (CC.storm.state.sky) CC.storm.drench(w.p, w, dt); Wd.pushWater(w.x, w.z, 1.8, -w.dz, w.dx, 5); if (Math.random() < 0.3) CC.fx.splash(w.x, y, w.z, 1); }
+    else if (Wd.waterDepth(w.x, w.z) > 0.06 && CC.map !== 'hell') { w.wet = 1; w.fire = 0; if (CC.storm.state.sky) CC.storm.drench(w.p, w, 1); Wd.pushWater(w.x, w.z, 1.8, -w.dz, w.dx, 5); if (Math.random() < 0.3) CC.fx.splash(w.x, y, w.z, 1); }
     else if (!w.forever && !(w.cold > 0) && ([[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(o => Wd.fireAt(w.x + o[0], w.z + o[1]) > 0.2) || CC.targets().some(q => q.alive && q.burn > 0 && Math.hypot(q.pos.x - w.x, q.pos.z - w.z) < 2) || CC.map === 'hell' && Wd.waterDepth(w.x, w.z) > 0.06)) {
       if (!w.p.isRemote && !w.p.boss) act(w.p, 'blaze', { o: spot(w), d: [w.dx, 0, w.dz], k: w.k }); // the thrower's screen decides, so both see the same tornado
       else if (w.p.boss) w.fire = 1;
@@ -768,7 +769,7 @@ window.CC = window.CC || {};
       const f = 1 - w.t / 1.6, px = -w.dz, pz = w.dx;
       for (let k = -1; k <= 1; k++) {
         const x = w.x + px * k * 1.5, z = w.z + pz * k * 1.5, y = W.surface(x, z);
-        W.addWater(x, z, 1.1, 5.5 * f * dt); W.pushWater(x, z, 1.5, w.dx, w.dz, 8 * f); W.douse(x, z, 1.4);
+        CC.storm.poured(x, z); W.addWater(x, z, 1.1, 5.5 * f * dt); W.pushWater(x, z, 1.5, w.dx, w.dz, 8 * f); W.douse(x, z, 1.4);
         b.set(w.dx * 9 + (Math.random() - 0.5) * 2, 3 + Math.random() * 2.5, w.dz * 9 + (Math.random() - 0.5) * 2);
         CC.fx.spray(c.set(x + (Math.random() - 0.5), y + 0.3 + Math.random() * f, z + (Math.random() - 0.5)), b, 0.45);
         if (Math.random() < 0.15) CC.fx.splash(x, y, z, 0.9);

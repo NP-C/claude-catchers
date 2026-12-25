@@ -75,7 +75,11 @@ window.CC = window.CC || {};
       if (s.want >= full() && !s.done) { s.done = true; delayed.push({ t: s.R > full() * 0.85 ? 0 : 1.2, fn: () => { if (storms.includes(s)) act(p, 'weather', { at: spot(s.x, 0, s.z), k: s.k }); } }); } // fed very fast, it still gets to be seen at full size first
     }
   }
-  // Water does to Gale's tornado what fire does: a jet for a moment, or a wave, and it is a typhoon that never ends. Once the sky storm is here, any water will do
+  // Water somebody poured on purpose, as opposed to the sea or a pond, by 2 m square. The ground stays wet for 40 s even if the water runs off
+  const wet = new Map(), cell = (x, z) => Math.floor(x / 2) * 1000 + Math.floor(z / 2);
+  function poured(x, z) { wet.set(cell(x, z), CC.time + 40); }
+  function puddle(x, z) { return [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6]].some(o => wet.get(cell(x + o[0], z + o[1])) > CC.time && !(CC.world.fireAt(x + o[0], z + o[1]) > 0.2)); }
+  // Water does to Gale's tornado what fire does: a jet for a moment, a wave, or crossing a puddle Tide left, and it is a typhoon that never ends. Once the sky storm is here, any water will do
   function drench(p, t, dt) { if (p.isRemote || p.boss || t.gone || t.forever || t.cold > 0 || CC.map === 'hell') return false; t.drip = (t.drip || 0) + dt; if (t.drip < 0.5) return false; t.gone = true; delayed.push({ t: 0, fn: () => act(p, 'storm', { at: spot(t.x, Math.max(1, t.R || 1), t.z), k: t.k, s: 1 }) }); return true; }
   // Fire, water or air shot into a tornado makes it bigger, until it is half as wide as the map
   function swell(p, dt) {
@@ -158,6 +162,6 @@ window.CC = window.CC || {};
     if (!veil) { veil = document.createElement('div'); veil.id = 'storm'; veil.setAttribute('aria-hidden', 'true'); document.body.insertBefore(veil, document.getElementById('hud')); }
     shade += ((CC.state === 'menu' ? 0 : sky && sky.hell ? 0.15 : hard) - shade) * Math.min(1, dt * 1.5); veil.style.opacity = shade < 0.01 ? 0 : shade.toFixed(3);
   }
-  function reset() { CC.world.scorch(false); eaten.clear(); for (const q of CC.targets()) q.gasp = q.gaspAt = 0; if (blaze) blaze.count = 0; clouds = []; storms = []; sky = null; shade = 0; for (const g of pool) g.visible = false; level = 0; if (sea) sea.visible = false; if (cubes) cubes.count = rain.count = 0; if (veil) veil.style.opacity = 0; for (const p of CC.players) p.meetT = 0; }
-  CC.storm = { hell: () => sky && sky.hell || 0, step, sync, reset, at, drench, dark: () => shade, get state() { return { clouds, storms, sky }; } };
+  function reset() { wet.clear(); CC.world.scorch(false); eaten.clear(); for (const q of CC.targets()) q.gasp = q.gaspAt = 0; if (blaze) blaze.count = 0; clouds = []; storms = []; sky = null; shade = 0; for (const g of pool) g.visible = false; level = 0; if (sea) sea.visible = false; if (cubes) cubes.count = rain.count = 0; if (veil) veil.style.opacity = 0; for (const p of CC.players) p.meetT = 0; }
+  CC.storm = { hell: () => sky && sky.hell || 0, step, sync, reset, at, drench, poured, puddle, dark: () => shade, get state() { return { clouds, storms, sky }; } };
 })();
