@@ -108,7 +108,8 @@ window.CC = window.CC || {};
         const o = h.other;
         if (o && o.hp != null && o.input) { CC.damage(o, D('fault', 0), { owner: p.id, kind: 'impact', atk: 'fault', x: m.o[0], y: h.y, z: m.o[2] }); shove(o, m.d, 6, 2); if (body.hot > 0.5 && !o.isRemote && o.wet < 0.6) { o.burn = Math.max(o.burn, 2.5); o.burnOwner = p.id; } }
         else if (o && o.half) CC.bodies.hitBlock(o, 65, b.fromArray(m.d), p.id);
-        if (!(o && o.half)) mold(p.id, 'pile', h.x, h.z, o === 'ground' ? 0.75 : 0.4, 0); // every boulder leaves its dirt behind
+        let dirt = !(o && o.half); if (dirt && o && o.input) { p.dirt = (p.dirt || 0) + CC.might(p.id); dirt = p.dirt > 0.999; if (dirt) p.dirt = 0; } // sped-up boulders would bury whoever they hit under a hill that protects them
+        if (dirt) mold(p.id, 'pile', h.x, h.z, o === 'ground' ? 0.75 : 0.4, 0); // every boulder leaves its dirt behind
         if (body.hot > 0.5) CC.world.addFire(h.x, h.z, 1.8, 5, p.id);
         if (h.water && CC.map !== 'hell') { // a rock in the pool soaks everyone around it, ready for lightning or ice
           CC.fx.splash(h.x, h.y, h.z, 2.2); for (let i = 0; i < 6; i++) { const t = i * 1.05; CC.world.pushWater(h.x + Math.cos(t), h.z + Math.sin(t), 1, Math.cos(t), Math.sin(t), 5); }
@@ -346,9 +347,10 @@ window.CC = window.CC || {};
   }
   // No fixed limit on steel. Only when the physics gets too slow on this device do the two oldest balls weld into one bigger one, so none is ever lost
   const SLUGS = 700; let load = 0; const sim = CC.bodies.step; CC.bodies.step = dt => { const t = performance.now(); sim(dt); load += (performance.now() - t - load) * 0.06; };
-  function thin() {
-    let n = 0, x = null, y = null; for (const s of CC.bodies.list) if (s.alive && s.tag === 'slug') { n++; if (s.held == null && s.age > 2) { if (!x) x = s; else if (!y) y = s; } }
-    if (!y || n <= (load > 7 ? 120 : SLUGS)) return; const r = Math.min(0.8, Math.cbrt(x.minH ** 3 + y.minH ** 3)), pos = y.pos.clone(); pos.y += 0.2; CC.bodies.remove(x); CC.bodies.remove(y); CC.bodies.spawn({ shape: 'sphere', size: r, pos, mat: 'steel', owner: y.owner, tag: 'slug' });
+  function thin() { // the slower it gets, the more pairs weld at once, so 25x speed cannot outrun it
+    const L = CC.bodies.list.filter(s => s.alive && s.tag === 'slug'), cap = load > 5 ? 120 : SLUGS; let over = L.length - cap; if (over <= 0) return;
+    const old = L.filter(s => s.held == null && s.age > (load > 5 ? 0.8 : 2) && !(s.onHit && !s.hitDone)); let k = Math.min(over, load > 5 ? 4 : 2, old.length >> 1);
+    for (let i = 0; i < k; i++) { const x = old[i * 2], y = old[i * 2 + 1], r = Math.min(0.8, Math.cbrt(x.minH ** 3 + y.minH ** 3)), pos = y.pos.clone(); pos.y += 0.2; CC.bodies.remove(x); CC.bodies.remove(y); CC.bodies.spawn({ shape: 'sphere', size: r, pos, mat: 'steel', owner: y.owner, tag: 'slug' }); }
   }
 
   function skyStrike(s) {
@@ -419,9 +421,9 @@ window.CC = window.CC || {};
     const cd = p.cds[id] || (p.cds[id] = [0, 0]);
     if (p.nova > 0) { I.fire = I.alt = I.grab = I.net = false; I.swap = -1; }
     const fast = CC.haste(p); // Overclock and potions: everything reloads faster, except Overclock itself
-    for (const k in p.cds) { p.cds[k][0] = Math.max(0, p.cds[k][0] - dt * fast); p.cds[k][1] = Math.max(0, p.cds[k][1] - dt * (k === 'tempo' ? 1 : fast)); }
-    p.cool.primary = def.primary.cooldown ? cd[0] / def.primary.cooldown : 0;
-    p.cool.alt = def.alt.cooldown ? cd[1] / def.alt.cooldown : 0;
+    for (const k in p.cds) { p.cds[k][0] = Math.max(-dt * fast, p.cds[k][0] - dt * fast); { const f = k === 'tempo' ? 1 : fast; p.cds[k][1] = Math.max(-dt * f, p.cds[k][1] - dt * f); } /* the bit of a frame left over counts towards the next shot, or top speed would fire every other frame */ }
+    p.cool.primary = def.primary.cooldown ? Math.max(0, cd[0]) / def.primary.cooldown : 0;
+    p.cool.alt = def.alt.cooldown ? Math.max(0, cd[1]) / def.alt.cooldown : 0;
     p.fireGlow = Math.max(0, p.fireGlow - dt * 5); p.altGlow = Math.max(0, p.altGlow - dt * 4);
     CC.eye(p, eye); CC.aim(p, dir);
 
@@ -470,7 +472,7 @@ window.CC = window.CC || {};
   }
   function tryOne(p, type, w, cd, i) {
     if (cd[i] > 0 || !spend(p, w.cost / CC.thrift(p))) return;
-    cd[i] = w.cooldown;
+    cd[i] = Math.min(0, cd[i]) + w.cooldown;
     if (i) p.altGlow = 1; else p.fireGlow = 1;
     const o = c.copy(eye).addScaledVector(dir, 0.75), m = { o: arr(o), d: arr(dir) };
     if (type === 'wave' || type === 'fissure' || type === 'twister' || type === 'swarm' || type === 'drop' || type === 'chord') {

@@ -580,6 +580,10 @@ window.CC = window.CC || {};
   function isOwner(b, p) { return b.owner !== null && (b.owner === p || b.owner === p.id); }
   function playerBit(p, i) { return 1 << (p.isHuman ? p.side + 2 : p.id !== undefined ? p.id : i); } // trainers count separately from crabs
 
+  // Your own shots pass through each other, and through your own junk, until they hit something. At 25x speed they used to jam in front of you
+  function inFlight(b) { return b.onHit && !b.hitDone && b.age < 1.2; }
+  function sameVolley(b, o) { return b.owner !== null && o.owner === b.owner && (inFlight(b) || inFlight(o) || b.age < 0.15 && o.age < 0.15); }
+
   function hurtPlayer(b, p, i, speed, nx, ny, nz) {
     var bit = playerBit(p, i);
     if (!b.hurt || (b.hitMask & bit) || speed < 5) return;
@@ -731,7 +735,7 @@ window.CC = window.CC || {};
       var lim = dist * 0.5 + c.r + rs, cx = c.pos.x - mx, cy = c.pos.y - my, cz = c.pos.z - mz;
       if (cx * cx + cy * cy + cz * cz > lim * lim) continue;
       // projectiles from the same volley leaving the muzzle together ignore each other
-      if (!c.isBlock && b.owner !== null && c.owner === b.owner && c.age < 0.15 && b.age < 0.15) continue;
+      if (!c.isBlock && sameVolley(b, c)) continue;
       t = c.shape === 'sphere'
         ? raySphere(ox, oy, oz, dx, dy, dz, c.pos.x, c.pos.y, c.pos.z, c.radius + rs, best)
         : rayBox(ox, oy, oz, dx, dy, dz, c, rs, best);
@@ -1042,7 +1046,7 @@ window.CC = window.CC || {};
           if (Math.abs(o.pos.x - b.pos.x) > o.ex + b.ex + MARGIN || Math.abs(o.pos.y - b.pos.y) > o.ey + b.ey + MARGIN ||
               Math.abs(o.pos.z - b.pos.z) > o.ez + b.ez + MARGIN) continue;
           // fresh projectiles from one volley do not collide with each other
-          if (!o.isBlock && b.owner !== null && o.owner === b.owner && o.age < 0.15 && b.age < 0.15) continue;
+          if (!o.isBlock && sameVolley(b, o)) continue;
           var k0 = nC;
           if (!narrow(b, o)) continue;
           var ct = contacts[k0];
