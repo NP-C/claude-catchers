@@ -147,7 +147,7 @@ swarm(p, m) { // all of them pile up into one big Clawd, and it is here to stay.
       for (const n of mob()) if (n.p && n.p !== p && Math.hypot(n.x - m.o[0] - m.d[0] * 2, n.z - m.o[2] - m.d[2] * 2) < 2.2 + (n.w || 0)) hurt(n, 2, p.id);
       const x = m.o[0] + m.d[0] * 2.4, y = m.o[1] + m.d[1] * 2.4, z = m.o[2] + m.d[2] * 2.4; CC.env.by(p.id); CC.bodies.blast(x, y, z, 1.4, 60); CC.env.by(null); CC.combos.shatter(x, z, 1.3);
       if (p.isRemote || p.hp <= 0) return; if (got) p.hp = Math.min(p.maxHp, p.hp + D('bloom', 0) * 0.3 * CC.might(p.id));
-      let near = 9; for (const q of CC.foes(p)) if (q.alive && q.hp > 0) near = Math.min(near, Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z)); const go = CC.clamp(12 - p.vel.x * m.d[0] - p.vel.z * m.d[2], 0, 6); if (near > 2) { p.vel.x += m.d[0] * go; p.vel.z += m.d[2] * go; } // lunges do not add up past 12 m/s, or potions throw it into the sea
+      let near = 9; for (const q of CC.foes(p)) if (q.alive && q.hp > 0) near = Math.min(near, Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z)); if (near > 2) { p.vel.x += m.d[0] * 6; p.vel.z += m.d[2] * 6; } // lunges add up with attack speed on purpose: flying around is fun
     },
     bramble(p, m) { const wet = CC.map !== 'hell' && CC.world.waterDepth(m.at[0], m.at[2]) > 0.04; brambles.push({ p, pw: CC.mint(p.id), x: m.at[0], z: m.at[2], t: 0, R: wet ? 5.4 : 3.9, fire: 0, k: Math.floor(m.at[0] * 7 + m.at[2] * 13) }); snd('rock', m.at[0], m.at[1], m.at[2], 0.6, 1.6); CC.env.plant(p.id, m.at[0], m.at[2]); if (wet) CC.foam.react(p.id, 'grow', 'Watered brambles!', '#8fd0a0'); },
     nova(p, m) { // the aim locks here, and both screens draw the ground it will burn
