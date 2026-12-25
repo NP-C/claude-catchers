@@ -207,7 +207,7 @@ window.CC = window.CC || {};
       p.pitch = CC.clamp(Math.asin(v3.y / l), -1.5, 1.5); p.yaw = Math.atan2(-v3.x, -v3.z);
     }
   }
-  let g_net = false, g_grab = false;
+  let g_net = false, g_grab = false, swell = 0;
   // The camera orbits a point just above the shell
   function hunt(p) { let d = 1e9, b = null; for (const w of CC.wild) if (w.alive) { const k = Math.hypot(w.x - p.human.pos.x, w.z - p.human.pos.z); if (k < d) { d = k; b = w; } } return 'No crabs left! ' + (!b ? 'Wait for a wild one to turn up.' : b.boxed && d < 6 ? 'It is cornered. Grab it!' : b.tired && d < 14 ? 'It is getting tired. Keep chasing!' : 'Chase a wild crab into a corner. Nearest: ' + Math.round(d) + ' m'); }
   function pivot(p, out) { if (p.out) { const h = p.human.pos; return out.set(h.x, h.y + 3.4, h.z); } return out.set(p.pos.x, p.pos.y + 1.75 * (p.big > 1 ? p.big : 1), p.pos.z); }
@@ -297,10 +297,15 @@ window.CC = window.CC || {};
         pivot(p, C.position); v4.copy(v2).negate(); let r = p.out ? 6.5 : p.nova > 0 ? 8.5 : 4.3 * Math.pow(p.big > 1 ? p.big : 1, 0.9);
         const h = CC.bodies.raycast(C.position, v4, r + 0.3), g = CC.world.raycast(C.position, v4, r + 0.3);
         if (h && !(h.body && h.body.r < 0.5)) r = Math.min(r, h.t - 0.3); if (g) r = Math.min(r, g.t - 0.3);
-        r = Math.max(0.3, r); camR = r < camR ? r : CC.lerp(camR, r, 1 - Math.exp(-6 * dt)); C.position.addScaledVector(v4, camR); if (CC.world.rained() > 0 && CC.world.waterDepth(C.position.x, C.position.z) > 1.8) C.position.y = Math.max(C.position.y, CC.world.surface(C.position.x, C.position.z) + 0.45); // keep the view above the flood
+        r = Math.max(0.3, r); camR = r < camR ? r : CC.lerp(camR, r, 1 - Math.exp(-6 * dt)); C.position.addScaledVector(v4, camR); 
       }
       const at = p.out ? p.human.pos : p.pos; if (p.moved && p.moved.distanceTo(at) > 5) eyeY = null; (p.moved = p.moved || new THREE.Vector3()).copy(at);
       eyeY = eyeY == null || Math.abs(C.position.y - eyeY) > 1.5 ? C.position.y : CC.lerp(eyeY, C.position.y, 1 - Math.exp(-22 * dt)); C.position.y = eyeY;
+      if (!fp && CC.world.rained() > 0) { // keep the view above the flood, and above the waves between here and the crab
+        let top = -99; const W = CC.world, dx = at.x - C.position.x, dz = at.z - C.position.z;
+        for (let i = 0; i < 6; i++) { const x = C.position.x + (i === 4 ? 1.1 : i === 5 ? -1.1 : dx * i * 0.25), z = C.position.z + (i > 3 ? 0 : dz * i * 0.25); if (W.waterDepth(x, z) > 0.8) top = Math.max(top, W.surface(x, z)); }
+        const need = Math.max(0, top + 0.9 - C.position.y); swell = need > swell ? need : CC.lerp(swell, need, 1 - Math.exp(-3 * dt)); C.position.y += swell; // eyeY stays as it was, or the lift would add up
+      } else swell = 0;
       C.rotation.set(cam.pitch + (shake.y || 0) * 0.3, cam.yaw + (shake.x || 0) * 0.3, (shake.z || 0) * 0.2);
       C.position.x += (shake.x || 0) * 0.3; C.position.y += (shake.y || 0) * 0.3;
       const w = CC.state === 'play' && p.nets > 0 && p.hp > 0 && CC.weapons.aimed(p, 8.5);
