@@ -44,7 +44,7 @@ window.CC = window.CC || {};
   }
   // The weather makes typhoons of its own, in the same places on both screens
   function brew(dt) {
-    const s = sky, gap = s.hell ? Math.max(0.8, 6 - s.hell * 0.7) : 14, most = s.hell ? 5 + s.hell * 2 : 3; s.bt = (s.bt || 0) + dt; if (s.bt < gap) return; s.bt = 0; const n = s.bn = (s.bn || 0) + 1; if (storms.filter(q => q.wild).length >= most || storms.length >= WILD) return;
+    const s = sky, gap = s.hell ? Math.max(0.8, 2.5 - s.hell * 0.4) : 4; s.bt = (s.bt === undefined ? gap - 2 : s.bt) + dt; if (s.bt < gap) return; s.bt = 0; const n = s.bn = (s.bn || 0) + 1; if (storms.length >= WILD) return; // only what a computer can draw stops them
     const r = CC.ARENA * 0.8 * Math.sqrt(rnd(n, s.k + 5)), u = rnd(s.k + 9, n) * 6.28; storms.push({ p: s.p, k: 5e8 + n * 101, x: Math.cos(u) * r, z: Math.sin(u) * r, R: 1, want: 4 + rnd(n, 7) * (s.hell ? 5 : 2.5), t: 0, beat: 0, hit: 0, sent: 99, wild: 24 }); snd('wave', 0, 6, 0, 0.6, 0.4);
   }
   const spot = (x, y, z) => [+x.toFixed(2), +y.toFixed(2), +z.toFixed(2)];
@@ -62,17 +62,17 @@ window.CC = window.CC || {};
   }
   function steam(p, dt) {
     if (!p.flaming && !p.jetting) return; const W = CC.world;
-    if (p.jetting) for (const t of twisters.slice()) if (t.forever && !t.gone && miss(p, t.x, W.surface(t.x, t.z) + 2, t.z, 15) < 4.5) { soak(p, t, dt); return; }
+    if (p.jetting) for (const t of twisters.slice()) if (t.forever && !t.gone && miss(p, t.x, W.surface(t.x, t.z) + 2, t.z, 15) < 4.5) { soak(p, t, dt * CC.haste(p)); return; }
     let c = clouds.find(c => miss(p, c.x, W.surface(c.x, c.z) + 1, c.z, 18) < 3.2); // once it is rising, keep firing into it
     if (!c) { p.meetT = (p.meetT || 0) - dt; if (p.meetT > 0) return; p.meetT = 0.08; const h = meet(p); if (!h) return; c = clouds.find(c => Math.hypot(c.x - h.x, c.z - h.z) < 4.5); if (!c) clouds.push(c = { x: h.x, z: h.z, n: 0, k: 0 }); }
-    c.p = p; c.n += dt; c.fed = 0.4; if (c.n >= NEED && !p.isRemote && !p.boss) { clouds.splice(clouds.indexOf(c), 1); begin(p, 1 + Math.floor(Math.random() * 1e9), c.x, c.z, 0); }
+    c.p = p; c.n = Math.min(NEED, c.n + dt * CC.haste(p)); c.fed = 0.4; if (c.n >= NEED && !p.isRemote && !p.boss) { clouds.splice(clouds.indexOf(c), 1); begin(p, 1 + Math.floor(Math.random() * 1e9), c.x, c.z, 0); }
   }
   function feed(p, dt) { // any attack aimed at a storm makes it bigger
     if (p.isRemote || p.boss || !p.input || !(p.input.fire || p.input.alt) || p.hold || p.energy < 3) return;
     for (const s of storms) if (s.t > 1 && miss(p, s.x, CC.world.surface(s.x, s.z) + 3, s.z, 30 + s.R) < s.R + 1) {
-      if (s.wild) { s.wild = 0; s.sent = 0; } s.want += GROW * (sky ? 2 : 1) * full() * dt * (p.flaming || p.jetting ? 1.35 : 1); if (Math.random() < 0.3) CC.fx.steam(s.x + (Math.random() - 0.5) * s.R, CC.world.surface(s.x, s.z) + Math.random() * 5, s.z + (Math.random() - 0.5) * s.R, 1.5);
+      if (s.wild) { s.wild = 0; s.sent = 0; } s.want = Math.max(s.want, Math.min(full(), s.want + GROW * (sky ? 2 : 1) * full() * dt * CC.haste(p) * (p.flaming || p.jetting ? 1.35 : 1))); if (Math.random() < 0.3) CC.fx.steam(s.x + (Math.random() - 0.5) * s.R, CC.world.surface(s.x, s.z) + Math.random() * 5, s.z + (Math.random() - 0.5) * s.R, 1.5);
       if (s.want - s.sent > 0.35) { s.sent = s.want; act(p, 'grow', { at: spot(s.x, Math.min(50, s.want), s.z), k: s.k, s: s.steam ? 1 : 0 }); }
-      if (s.want >= full() && !s.done) { s.done = true; act(p, 'weather', { at: spot(s.x, 0, s.z), k: s.k }); }
+      if (s.want >= full() && !s.done) { s.done = true; delayed.push({ t: s.R > full() * 0.85 ? 0 : 1.2, fn: () => { if (storms.includes(s)) act(p, 'weather', { at: spot(s.x, 0, s.z), k: s.k }); } }); } // fed very fast, it still gets to be seen at full size first
     }
   }
   // Fire, water or air shot into a tornado makes it bigger, until it is half as wide as the map
@@ -80,9 +80,9 @@ window.CC = window.CC || {};
     const id = p.crabs[p.cur], shot = p.altGlow === 1 && (id === 'ember' || id === 'tide'); if (p.isRemote || p.boss || p.hold || !(p.flaming || p.jetting || p.gusting || shot)) return;
     for (const t of twisters) {
       if (t.gone || t.cold > 0 || p.jetting && t.forever || miss(p, t.x, CC.world.surface(t.x, t.z) + 2.5, t.z, 24 + (t.R || 3.4)) > (t.R || 3.4) + 0.6) continue;
-      const now = Math.max(t.want || 0, t.R || 3.4); t.want = Math.min(full(), now + GROW * full() * 1.6 * dt + (shot ? 1.2 : 0)); t.keep = 12;
+      const now = Math.max(t.want || 0, t.R || 3.4); t.want = Math.min(full(), now + GROW * full() * 1.6 * dt * CC.haste(p) + (shot ? 1.2 : 0)); t.keep = 12;
       if (t.sentR === undefined || t.want - t.sentR > 0.35 || !(t.sentT > CC.time - 3)) { t.sentR = t.want; t.sentT = CC.time; act(p, 'swell', { at: spot(t.x, t.want, t.z), d: [+t.dx.toFixed(3), 0, +t.dz.toFixed(3)], k: t.k }); }
-      if (p.flaming && t.p === p && !t.forever && (t.heat = (t.heat || 0) + dt) > 0.7) act(p, 'blaze', { o: spot(t.x, 0, t.z), d: [+t.dx.toFixed(3), 0, +t.dz.toFixed(3)], k: t.k });
+      if (p.flaming && t.p === p && !t.forever && (t.heat = (t.heat || 0) + dt * CC.haste(p)) > 0.7) act(p, 'blaze', { o: spot(t.x, 0, t.z), d: [+t.dx.toFixed(3), 0, +t.dz.toFixed(3)], k: t.k });
     }
   }
   function stepStorm(s, dt) {

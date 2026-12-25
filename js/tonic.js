@@ -7,6 +7,7 @@ window.CC = window.CC || {};
   // Overclock is 4x speed for half damage. Each potion is 2x speed for half damage, on top of everything else. The only ceiling is one shot every frame (60 a second); damage follows the speed really reached, so another potion never makes you weaker
   const sips = p => p.tonics ? p.tonics.length : 0;
   CC.haste = p => { const h = (p.boost > 0 ? 4 : 1) * Math.pow(2, sips(p)), c = CC.crabById[CC.crabOf(p)], cd = c && c.primary.cooldown; return cd ? Math.max(1, Math.min(h, Math.round(cd * 60))) : h; };
+  CC.speedText = p => { const h = CC.haste(p); return (h < 10000 ? String(h) : h >= 1e15 ? h.toExponential(0).replace('+', '') : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 0 }).format(h)) + 'x'; }; // 563T, not 562949953421312
   CC.punch = p => (p.boost > 0 ? 2 : 1) / CC.haste(p);
   // An attack keeps the strength it was fired with, however late it lands. CC.power is the stamp of the attack being worked on right now
   CC.power = null;
@@ -24,7 +25,7 @@ window.CC = window.CC || {};
   DO.flask = (p, m) => { const own = flasks.filter(f => f.k); if (own.length >= MOST) flasks.splice(flasks.indexOf(own[0]), 1); flasks.push({ k: m.k, x: m.at[0], z: m.at[2], t: 0 }); snd('glass', m.at[0], CC.world.surface(m.at[0], m.at[2]), m.at[2], 0.4, 1.8); };
   DO.sip = (p, m) => { // whoever walks over it drinks it, and their own screen decides
     flasks = flasks.filter(f => f.k !== m.k); p.tonics = p.tonics || []; if (p.tonics.length >= DEEPEST) p.tonics.shift(); p.tonics.push(LAST); const o = p.pos; CC.fx.catchRing(o.x, o.y + 0.5, o.z, 0xff8fb8); snd('catch', o.x, o.y, o.z, 0.8, 1.7);
-    if (p === CC.me) CC.ui.toast(CC.haste(p) + 'x attack speed, softer hits', '#ff8fb8'); else if (CC.state === 'play' && p.isRemote) CC.ui.toast((CC.coop ? 'Your friend' : 'Your rival') + ' drank a potion', '#ff8fb8');
+    if (p === CC.me) CC.ui.toast(CC.speedText(p) + ' attack speed, softer hits', '#ff8fb8'); else if (CC.state === 'play' && p.isRemote) CC.ui.toast((CC.coop ? 'Your friend' : 'Your rival') + ' drank a potion', '#ff8fb8');
   };
   // ---- Bloom and its trees: stand on the crown, climb by holding jump, leap off the top
   const crown = t => t.y + (CC.map === 'grove' ? 7 : 6.2) * t.grow;
